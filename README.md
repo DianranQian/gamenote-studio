@@ -51,8 +51,8 @@
 npm install
 npm run dev            # http://127.0.0.1:5173
 npm run build          # 类型检查 + 生产构建
-npm run test:mcp       # MCP 服务读写测试（12 条）
-npm run test:e2e       # Playwright 冒烟 + 标题文字
+npm run test:mcp       # MCP 服务读写测试（13 条）
+npm run test:e2e       # Playwright：冒烟 + 标题文字 + 大画布性能
 npm run desktop        # 构建后直接用 Electron 打开
 npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 ```
@@ -66,6 +66,7 @@ npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 - 第一次跑需要 `npx playwright install chromium`；本机已有缓存时会自动回退到缓存里的 Chromium（可用 `PLAYWRIGHT_CHROMIUM_PATH` 覆盖）。
 - 默认端口 5199，避免和正在跑的 dev server 抢 5173。
 - MCP 测试不依赖 SDK，直接 `node mcp/server.ts <临时项目>` 用 JSON-RPC 走 stdio，和真实客户端一致。
+- `e2e/performance.spec.ts` 会造一张 100 节点（90 便签 + 10 精灵）的画布：验证能打开、平移到空白处后不再渲染节点、保存后数据没被截断；另一条验证精灵动画滚出视口后停止绘制、滚回来继续。
 
 ## 打包桌面版
 

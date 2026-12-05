@@ -23,6 +23,7 @@ import type { AppNode, Level3DData, SceneObject, SceneObjectKind } from './types
 import { useI18n } from './lib/i18n';
 import { EditorShell } from './EditorShell';
 import { readBinaryFile } from './lib/media';
+import { disposeRenderer, disposeScene } from './lib/three-dispose';
 import {
   attachSceneModel,
   createSceneObject,
@@ -337,21 +338,8 @@ export function Scene3DEditor({
       transform.detach();
       transform.dispose();
       controls.dispose();
-      scene.traverse((child) => {
-        const object = child as THREE.Mesh & {
-          material?: THREE.Material | THREE.Material[];
-        };
-        if (object.geometry) object.geometry.dispose();
-        if (object.material) {
-          if (Array.isArray(object.material)) {
-            object.material.forEach((material) => material.dispose());
-          } else {
-            object.material.dispose();
-          }
-        }
-      });
-      renderer.dispose();
-      renderer.domElement.remove();
+      disposeScene(scene);
+      disposeRenderer(renderer);
       engineRef.current = null;
     };
   }, []);

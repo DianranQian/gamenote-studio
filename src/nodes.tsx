@@ -68,6 +68,9 @@ import { useUiEditor } from './ui-editor-nav';
 import { UiWireframe } from './ui-wireframe';
 import { useCanvasMeta } from './canvas-meta';
 import { useProjectAsset } from './project-assets';
+import { useInViewport, usePageVisible } from './lib/visibility';
+import { disposeRenderer, disposeScene } from './lib/three-dispose';
+import { loadDecodedImage, loadModelBytes } from './lib/media-cache';
 import {
   DataTableNodeView,
   DiagramNodeView,
@@ -372,7 +375,15 @@ export const ImageNodeView = memo(function ImageNodeView({
       <div className="image-body" onDoubleClick={chooseFile}>
         {data.src ? (
           <>
-            <img src={data.src} alt={data.alt} draggable={false} title={t('双击替换图片')} />
+            <img
+              src={data.src}
+              alt={data.alt}
+              draggable={false}
+              // 画布上可能有几十张图：异步解码 + 懒加载，滚到附近才真正取图。
+              decoding="async"
+              loading="lazy"
+              title={t('双击替换图片')}
+            />
             <div className="image-actions">
               <button
                 className="image-action nodrag"
@@ -434,6 +445,9 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
   const frameRef = useRef(0);
   const startRef = useRef(0);
   const [playing, setPlaying] = useState(true);
+  // 看不见就不画：几十个精灵同时在视口外跑 rAF 会一直占着主线程。
+  const { ref: hostRef, visible } = useInViewport<HTMLDivElement>();
+  const pageVisible = usePageVisible();
   const projectAsset = useProjectAsset(data.ref);
   const spriteSrc = projectAsset.src || data.src || '';
 
@@ -479,30 +493,16 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
     if (!canvas || !host || !spriteSrc) return;
+    // 视口外或标签页在后台时，先画一帧当前帧，然后停下循环。
+    const active = visible && pageVisible;
 
     let animation = 0;
     let lastIndex = -1;
-    const image = new Image();
-    image.decoding = 'async';
-    image.src = spriteSrc;
+    let image: HTMLImageElement | null = null;
+    let cancelled = false;
 
-    const resize = () => {
-      const width = host.clientWidth;
-      const height = host.clientHeight;
-      if (!width || !height) return;
-      const dpr = Math.min(window.devicePixelRatio, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(host);
-    resize();
-
-    const draw = (now: number) => {
-      animation = requestAnimationFrame(draw);
-      if (!image.complete || image.naturalWidth === 0) return;
+    const paint = (now: number) => {
+      if (!image || !image.complete || image.naturalWidth === 0) return;
 
       let index = 0;
       if (playing) {
@@ -548,10 +548,45 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
         Math.round(drawHeight),
       );
     };
-    animation = requestAnimationFrame(draw);
+
+    const resize = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (!width || !height) return;
+      const dpr = Math.min(window.devicePixelRatio, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      // 改尺寸会清空画布，停止状态下要补画一帧，否则静帧也跟着消失。
+      if (!active) paint(performance.now());
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
+    const draw = (now: number) => {
+      animation = requestAnimationFrame(draw);
+      paint(now);
+    };
+
+    if (active) {
+      animation = requestAnimationFrame(draw);
+    }
+
+    // 同一张精灵图只解码一次：滚出视口再滚回来不用重新解析 PNG。
+    void loadDecodedImage(spriteSrc).then((decoded) => {
+      if (cancelled) return;
+      image = decoded;
+      // 解码完补一帧，暂停或视口外也看得见画面。
+      paint(performance.now());
+      if (active && !animation) animation = requestAnimationFrame(draw);
+    });
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(animation);
+      animation = 0;
       observer.disconnect();
     };
   }, [
@@ -562,8 +597,10 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
     frameWidth,
     frames,
     loop,
+    pageVisible,
     playing,
     spriteSrc,
+    visible,
   ]);
 
   return (
@@ -602,6 +639,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
         )}
       </div>
       <div
+        ref={hostRef}
         className="sprite-body nodrag"
         onDoubleClick={spriteSrc ? () => openEditor(id) : chooseFile}
         onDragOver={(event) => {
@@ -680,6 +718,8 @@ export const AudioNodeView = memo(function AudioNodeView({
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState('');
+  const { ref: hostRef, visible } = useInViewport<HTMLDivElement>();
+  const pageVisible = usePageVisible();
 
   useEffect(() => {
     setPlaying(false);
@@ -687,6 +727,12 @@ export const AudioNodeView = memo(function AudioNodeView({
     setDuration(0);
     setError('');
   }, [data.src]);
+
+  // 节点滚出视口就停下，不然会一直有个看不见的音源在放。
+  useEffect(() => {
+    if (visible && pageVisible) return;
+    audioRef.current?.pause();
+  }, [pageVisible, visible]);
 
   const chooseFile = () => fileRef.current?.click();
 
@@ -707,7 +753,10 @@ export const AudioNodeView = memo(function AudioNodeView({
   const progress = duration ? Math.min(current / duration, 1) : 0;
 
   return (
-    <div className={`node-card audio-node ${selected ? 'is-selected' : ''}`}>
+    <div
+      ref={hostRef}
+      className={`node-card audio-node ${selected ? 'is-selected' : ''}`}
+    >
       <NodeResizer minWidth={240} minHeight={130} isVisible={selected} color="#cf755e" />
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
@@ -824,6 +873,14 @@ export const VideoNodeView = memo(function VideoNodeView({
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
+  const { ref: hostRef, visible } = useInViewport<HTMLDivElement>();
+  const pageVisible = usePageVisible();
+
+  // 滚出视口就停下：视频解码比节点渲染贵得多。
+  useEffect(() => {
+    if (visible && pageVisible) return;
+    videoRef.current?.pause();
+  }, [pageVisible, visible]);
 
   const chooseFile = () => fileRef.current?.click();
 
@@ -846,6 +903,7 @@ export const VideoNodeView = memo(function VideoNodeView({
 
   return (
     <div
+      ref={hostRef}
       className={`node-card video-node ${selected ? 'is-selected' : ''}`}
       onDoubleClick={(event) => {
         event.preventDefault();
@@ -1186,7 +1244,9 @@ export const Model3DNodeView = memo(function Model3DNodeView({
   selected,
 }: NodeProps<Model3DNode>) {
   const { updateNodeData } = useReactFlow();
-  const hostRef = useRef<HTMLDivElement>(null);
+  // 看不见就暂停渲染：3D 预览在视口外还在画是最费电的一种情况。
+  const { ref: hostRef, visible } = useInViewport<HTMLDivElement>();
+  const pageVisible = usePageVisible();
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<'empty' | 'loading' | 'ready' | 'error'>(
     data.src ? 'loading' : 'empty',
@@ -1414,7 +1474,9 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       setError('');
       try {
         const loader = new GLTFLoader();
-        const gltf = await loader.loadAsync(data.src);
+        // 走缓存：视口外暂停后重新滚回来时不用再下载、再解码一遍。
+        const bytes = await loadModelBytes(data.src);
+        const gltf = await loader.parseAsync(bytes, '');
         if (disposed) return;
 
         const model = gltf.scene;
@@ -1504,7 +1566,12 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       stage.position.y = Math.sin(now * 0.0009) * 0.035;
       renderer.render(scene, camera);
     };
-    frame = requestAnimationFrame(animate);
+    // 视口外只留最后一帧，不再跑循环。
+    if (visible && pageVisible) {
+      frame = requestAnimationFrame(animate);
+    } else {
+      renderer.render(scene, camera);
+    }
 
     return () => {
       disposed = true;
@@ -1513,24 +1580,11 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      scene.traverse((child) => {
-        const renderable = child as THREE.Mesh & {
-          geometry?: THREE.BufferGeometry;
-          material?: THREE.Material | THREE.Material[];
-        };
-        renderable.geometry?.dispose();
-        const material = renderable.material;
-        if (Array.isArray(material)) {
-          material.forEach((item) => item.dispose());
-        } else {
-          material?.dispose();
-        }
-      });
+      disposeScene(scene);
       shadowTexture.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
+      disposeRenderer(renderer);
     };
-  }, [data.src]);
+  }, [data.src, hostRef, pageVisible, visible]);
 
   const applyModelFile = async (file: File) => {
     try {
@@ -1624,7 +1678,9 @@ export const Level3DNodeView = memo(function Level3DNodeView({
   selected,
 }: NodeProps<Level3DNode>) {
   const openEditor = useEditor();
-  const hostRef = useRef<HTMLDivElement>(null);
+  // 看不见就不渲染：3D 关卡预览同样吃 GPU，视口外没必要一直画。
+  const { ref: hostRef, visible } = useInViewport<HTMLDivElement>();
+  const pageVisible = usePageVisible();
   const count = data.scene?.length ?? 0;
 
   useEffect(() => {
@@ -1740,7 +1796,12 @@ export const Level3DNodeView = memo(function Level3DNodeView({
       if (!dragging) stage.rotation.y += delta * 0.28;
       renderer.render(scene, camera);
     };
-    frame = requestAnimationFrame(animate);
+    // 视口外只保留最后一帧。
+    if (visible && pageVisible) {
+      frame = requestAnimationFrame(animate);
+    } else {
+      renderer.render(scene, camera);
+    }
 
     return () => {
       cancelAnimationFrame(frame);
@@ -1748,23 +1809,10 @@ export const Level3DNodeView = memo(function Level3DNodeView({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      scene.traverse((child) => {
-        const renderable = child as THREE.Mesh & {
-          geometry?: THREE.BufferGeometry;
-          material?: THREE.Material | THREE.Material[];
-        };
-        renderable.geometry?.dispose();
-        const material = renderable.material;
-        if (Array.isArray(material)) {
-          material.forEach((item) => item.dispose());
-        } else {
-          material?.dispose();
-        }
-      });
-      renderer.dispose();
-      renderer.domElement.remove();
+      disposeScene(scene);
+      disposeRenderer(renderer);
     };
-  }, [data.scene]);
+  }, [data.scene, hostRef, pageVisible, visible]);
 
   return (
     <div className={`node-card model-node level3d-node ${selected ? 'is-selected' : ''}`}>

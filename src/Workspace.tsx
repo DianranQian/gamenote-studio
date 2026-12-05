@@ -5927,6 +5927,8 @@ export default function Workspace() {
             fitViewOptions={{ padding: '6%', maxZoom: 0.9 }}
             minZoom={0.15}
             maxZoom={2.5}
+            // 节点多的时候只渲染视口附近的那些，视口外的 3D 预览/精灵不会白跑。
+            onlyRenderVisibleElements={nodes.length > 24}
             deleteKeyCode={null}
             zoomOnDoubleClick={false}
             proOptions={{ hideAttribution: true }}
