@@ -53,7 +53,7 @@ export type NoteData = {
 };
 export type ImageData = { src: string; alt: string; ref?: SourceRef };
 export type MarkdownData = { source: string; editing: boolean; ref?: SourceRef };
-export type SceneObjectKind = 'box' | 'cylinder' | 'cone' | 'sphere';
+export type SceneObjectKind = 'box' | 'cylinder' | 'cone' | 'sphere' | 'model';
 
 export type SceneObject = {
   id: string;
@@ -63,6 +63,10 @@ export type SceneObject = {
   rotation: [number, number, number];
   scale: [number, number, number];
   color: string;
+  /** GLB / glTF 道具；kind === 'model' 时使用。 */
+  src?: string;
+  /** 道具原始文件名。 */
+  sourceName?: string;
 };
 
 export type Model3DData = {

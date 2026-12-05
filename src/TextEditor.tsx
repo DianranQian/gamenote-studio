@@ -20,9 +20,15 @@ type TextEditorProps = {
   node: AppNode;
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
+  active?: boolean;
 };
 
-export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
+export function TextEditor({
+  node,
+  onChange,
+  onClose,
+  active = true,
+}: TextEditorProps) {
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const isText = node.type === 'text';
   const isNote = node.type === 'note';
@@ -30,8 +36,9 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
   const ref = (node.data as { ref?: { path: string } }).ref;
 
   useEffect(() => {
+    if (!active) return;
     areaRef.current?.focus();
-  }, [node.id]);
+  }, [active, node.id]);
 
   if (!isText && !isNote && !isMarkdown) return null;
 
@@ -64,6 +71,7 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
       onSave={onClose}
       showCancel={false}
       saveLabel={t('完成')}
+      active={active}
       footerHint={
         <>
           {t('{count} 个字符', { count })} ·{' '}

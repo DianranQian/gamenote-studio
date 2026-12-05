@@ -27,6 +27,8 @@ export type EditorShellProps = {
   closeTitle?: string;
   footerHint?: ReactNode;
   dirty?: boolean;
+  /** 只有一个窗口是活动窗口；隐藏窗口不应响应全局快捷键。 */
+  active?: boolean;
 };
 
 export function EditorShell({
@@ -48,10 +50,12 @@ export function EditorShell({
   closeTitle,
   footerHint,
   dirty = false,
+  active = true,
 }: EditorShellProps) {
   const { t } = useI18n();
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -66,7 +70,7 @@ export function EditorShell({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, onSave]);
+  }, [active, onClose, onSave]);
 
   return (
     <div

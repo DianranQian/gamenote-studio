@@ -41,6 +41,7 @@ type BoardEditorProps = {
   node: GameBoardNode;
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
+  active?: boolean;
 };
 
 function Field({
@@ -195,7 +196,12 @@ function BuildPreview({ node }: { node: GameBoardNode }) {
   }
 }
 
-export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
+export function BoardEditor({
+  node,
+  onChange,
+  onClose,
+  active = true,
+}: BoardEditorProps) {
   const initial = useMemo(
     () => JSON.parse(JSON.stringify(node.data)) as Record<string, unknown>,
     // 只在打开某个节点时初始化一次。
@@ -236,6 +242,7 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
   );
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
@@ -255,7 +262,7 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [redo, undo]);
+  }, [active, redo, undo]);
 
   return (
     <EditorShell
@@ -272,6 +279,7 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
       saveLabel={t('保存')}
       footerHint={t('修改先留在草稿 · Ctrl/Cmd + Enter 保存')}
       dirty={dirty}
+      active={active}
     >
       <div className="board-editor-stage">
         <DiagramEditContext.Provider

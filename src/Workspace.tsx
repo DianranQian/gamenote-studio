@@ -154,6 +154,7 @@ import {
   type EdgeVisual,
 } from './edge-style';
 import { EditorContext } from './editor-nav';
+import { EditorWindowBar } from './EditorWindowBar';
 import { MediaViewerContext } from './media-viewer-nav';
 import { UiEditorContext } from './ui-editor-nav';
 import { readImageFile, readSpriteFile, spritePatchFromSource } from './lib/image';
@@ -168,6 +169,7 @@ import {
   type GameBoardNode,
   type MindLayout,
   type NodeKind,
+  type UiNode,
   type VideoData,
 } from './types';
 import { translate, useI18n } from './lib/i18n';
@@ -659,6 +661,50 @@ function StatusBar({
   );
 }
 
+const BOARD_WINDOW_TYPES = new Set([
+  'flow',
+  'dialogue',
+  'skilltree',
+  'worldmap',
+  'datatable',
+  'timeline',
+  'character',
+  'quest',
+  'item',
+  'userstory',
+  'api',
+  'testcase',
+  'loop',
+  'relationship',
+  'architecture',
+  'statemachine',
+  'erd',
+  'userflow',
+  'componenttree',
+  'formula',
+  'custom',
+]);
+
+function isBoardWindowNode(node: AppNode): boolean {
+  return BOARD_WINDOW_TYPES.has(node.type ?? '');
+}
+
+function isTextWindowNode(node: AppNode): boolean {
+  return (
+    node.type === 'text' || node.type === 'note' || node.type === 'markdown'
+  );
+}
+
+function editorWindowTitle(node: AppNode, _lang: string): string {
+  const data = node.data as Record<string, unknown>;
+  for (const key of ['title', 'label', 'name']) {
+    const value = data[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  const kind = (node.type ?? 'text') as keyof typeof NODE_LABELS;
+  return t(NODE_LABELS[kind] ?? '节点');
+}
+
 export default function Workspace() {
   const { lang } = useI18n();
   const saved = useMemo(() => loadInitialWorkspace(), []);
@@ -694,11 +740,8 @@ export default function Workspace() {
   const [routeStack, setRouteStack] = useState<CanvasRoute[]>(
     () => saved?.routes ?? [],
   );
-  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
-  const [editingLevelId, setEditingLevelId] = useState<string | null>(null);
-  const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
-  const [editingUiId, setEditingUiId] = useState<string | null>(null);
-  const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
+  const [openEditorIds, setOpenEditorIds] = useState<string[]>([]);
+  const [activeEditorId, setActiveEditorId] = useState<string | null>(null);
   const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
   const [mindMenuOpen, setMindMenuOpen] = useState(false);
   const [mindLayout, setMindLayout] = useState<MindLayout>(() => {
@@ -799,16 +842,33 @@ export default function Workspace() {
     projects.find((entry) => entry.id === activeProjectId) ?? null;
   const currentRoute = routeStack[routeStack.length - 1] ?? null;
   const canvasPath = currentRoute?.path ?? CANVAS_FILE;
-  const editingNode =
-    nodes.find((node) => node.id === editingNodeId) ?? null;
-  const editingLevelNode =
-    nodes.find((node) => node.id === editingLevelId) ?? null;
-  const editingSceneNode =
-    nodes.find((node) => node.id === editingSceneId) ?? null;
-  const editingUiNode = nodes.find((node) => node.id === editingUiId) ?? null;
-  const editingBoardNode =
-    nodes.find((node) => node.id === editingBoardId) ?? null;
+  const openEditorNodes = useMemo(
+    () =>
+      openEditorIds
+        .map((id) => nodes.find((node) => node.id === id))
+        .filter((node): node is AppNode => Boolean(node)),
+    [nodes, openEditorIds],
+  );
   const viewerNode = nodes.find((node) => node.id === viewerNodeId) ?? null;
+
+  const editorWindowTabs = useMemo(
+    () =>
+      openEditorNodes.map((node) => ({
+        id: node.id,
+        title: editorWindowTitle(node, lang),
+        kind: node.type ?? 'text',
+      })),
+    // 语言切换后窗口标题要重新翻译。
+    [openEditorNodes, lang],
+  );
+
+  const effectiveActiveEditorId = useMemo(
+    () =>
+      openEditorNodes.some((node) => node.id === activeEditorId)
+        ? activeEditorId
+        : null,
+    [activeEditorId, openEditorNodes],
+  );
 
   const hiddenByCollapse = useMemo(
     () => collectDescendants(collapsedIds, edges),
@@ -1192,48 +1252,38 @@ export default function Workspace() {
     [setEdges],
   );
 
-  const openTextEditor = useCallback(
+  const openEditorWindow = useCallback(
     (id: string) => {
       const node = nodes.find((entry) => entry.id === id);
-      if (node?.draggable === false) {
+      if (!node) return;
+      if (node.draggable === false) {
         showToast(t('节点已锁定，先解锁再编辑'));
         return;
       }
-      if (node?.type === 'level2d') {
-        setEditingLevelId(id);
-        return;
-      }
-      if (node?.type === 'level3d') {
-        setEditingSceneId(id);
-        return;
-      }
-      setEditingNodeId(id);
+      setOpenEditorIds((current) => {
+        const valid = current.filter((entry) =>
+          nodes.some((node) => node.id === entry),
+        );
+        return valid.includes(id) ? valid : [...valid, id];
+      });
+      setActiveEditorId(id);
     },
     [nodes, showToast],
   );
 
-  const openUiEditor = useCallback(
+  const closeEditorWindow = useCallback(
     (id: string) => {
-      const node = nodes.find((entry) => entry.id === id);
-      if (node?.draggable === false) {
-        showToast(t('节点已锁定，先解锁再编辑'));
-        return;
+      const index = openEditorNodes.findIndex((node) => node.id === id);
+      if (index < 0) return;
+      const next = openEditorNodes
+        .filter((node) => node.id !== id)
+        .map((node) => node.id);
+      setOpenEditorIds(next);
+      if (effectiveActiveEditorId === id) {
+        setActiveEditorId(next[index] ?? next[next.length - 1] ?? null);
       }
-      setEditingUiId(id);
     },
-    [nodes, showToast],
-  );
-
-  const openBoardEditor = useCallback(
-    (id: string) => {
-      const node = nodes.find((entry) => entry.id === id);
-      if (node?.draggable === false) {
-        showToast(t('节点已锁定，先解锁再编辑'));
-        return;
-      }
-      setEditingBoardId(id);
-    },
-    [nodes, showToast],
+    [effectiveActiveEditorId, openEditorNodes],
   );
 
   const openMediaViewer = useCallback(
@@ -3773,11 +3823,19 @@ export default function Workspace() {
   ]);
 
   return (
-    <EditorContext.Provider value={openTextEditor}>
-      <UiEditorContext.Provider value={openUiEditor}>
-      <BoardEditorContext.Provider value={openBoardEditor}>
+    <EditorContext.Provider value={openEditorWindow}>
+      <UiEditorContext.Provider value={openEditorWindow}>
+      <BoardEditorContext.Provider value={openEditorWindow}>
       <MediaViewerContext.Provider value={openMediaViewer}>
       <div className="app">
+      {openEditorNodes.length > 0 && (
+        <EditorWindowBar
+          tabs={editorWindowTabs}
+          activeId={effectiveActiveEditorId}
+          onShowCanvas={() => setActiveEditorId(null)}
+          onSelect={setActiveEditorId}
+        />
+      )}
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">
@@ -4669,10 +4727,10 @@ export default function Workspace() {
             onFileBacked={setNodeFileBacked}
             onAi={() => setAiOpen(true)}
             onOpenLevelEditor={() => {
-              if (selectedNode) setEditingLevelId(selectedNode.id);
+              if (selectedNode) openEditorWindow(selectedNode.id);
             }}
             onOpenSceneEditor={() => {
-              if (selectedNode) setEditingSceneId(selectedNode.id);
+              if (selectedNode) openEditorWindow(selectedNode.id);
             }}
           />
         )}
@@ -4744,45 +4802,57 @@ export default function Workspace() {
         />
       )}
 
-      {editingSceneNode && (
-        <Scene3DEditor
-          node={editingSceneNode}
-          onChange={updateData}
-          onClose={() => setEditingSceneId(null)}
-        />
-      )}
-
-      {editingLevelNode && (
-        <LevelEditor
-          node={editingLevelNode}
-          onChange={updateData}
-          onClose={() => setEditingLevelId(null)}
-        />
-      )}
-
-      {editingNode && (
-        <TextEditor
-          node={editingNode}
-          onChange={updateData}
-          onClose={() => setEditingNodeId(null)}
-        />
-      )}
-
-      {editingUiNode?.type === 'ui' && (
-        <UiEditor
-          node={editingUiNode}
-          onChange={updateData}
-          onClose={() => setEditingUiId(null)}
-        />
-      )}
-
-      {editingBoardNode && (
-        <BoardEditor
-          node={editingBoardNode as GameBoardNode}
-          onChange={updateData}
-          onClose={() => setEditingBoardId(null)}
-        />
-      )}
+      {openEditorNodes.map((node) => {
+        const active = node.id === effectiveActiveEditorId;
+        return (
+          <div
+            key={node.id}
+            className={`editor-window ${active ? 'is-active' : ''}`}
+            aria-hidden={!active}
+          >
+            {node.type === 'level3d' && (
+              <Scene3DEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {node.type === 'level2d' && (
+              <LevelEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {node.type === 'ui' && (
+              <UiEditor
+                node={node as UiNode}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {isBoardWindowNode(node) && (
+              <BoardEditor
+                node={node as GameBoardNode}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {isTextWindowNode(node) && (
+              <TextEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+          </div>
+        );
+      })}
 
       {viewerNode?.type === 'video' && (
         <VideoPlayer

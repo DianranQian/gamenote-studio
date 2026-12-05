@@ -8,9 +8,15 @@ type UiEditorProps = {
   node: UiNode;
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
+  active?: boolean;
 };
 
-export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
+export function UiEditor({
+  node,
+  onChange,
+  onClose,
+  active = true,
+}: UiEditorProps) {
   const data = node.data as UiData;
   const template = UI_TEMPLATES.find((item) => item.id === data.template);
 
@@ -31,6 +37,7 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
       showCancel={false}
       saveLabel={t('完成')}
       closeTitle={t('关闭设计器')}
+      active={active}
       footerHint={t('UI 布局节点 · 双击节点可再次打开')}
     >
           <div className="ui-editor-stage">

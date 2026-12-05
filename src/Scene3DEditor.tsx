@@ -4,14 +4,17 @@ import {
   Circle,
   Copy,
   Cylinder,
+  Download,
   Focus,
   Grid3x3,
   Magnet,
   Maximize2,
   Move,
+  Package,
   RotateCw,
   Trash2,
   Triangle,
+  Upload,
 } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -19,21 +22,27 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import type { AppNode, Level3DData, SceneObject, SceneObjectKind } from './types';
 import { useI18n } from './lib/i18n';
 import { EditorShell } from './EditorShell';
+import { readBinaryFile } from './lib/media';
 import {
+  attachSceneModel,
   createSceneObject,
+  disposeObject3D,
   SCENE_COLORS,
+  SCENE_KIND_LABELS,
   SCENE_KIND_META,
-  sceneMesh,
+  sceneObjectRoot,
 } from './lib/scene3d';
 
 type Scene3DEditorProps = {
   node: AppNode;
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
+  active?: boolean;
 };
 
 type TransformMode = 'translate' | 'rotate' | 'scale';
 type CameraPreset = 'iso' | 'top' | 'front';
+type TransformKey = 'position' | 'rotation' | 'scale';
 
 type Engine = {
   scene: THREE.Scene;
@@ -42,7 +51,7 @@ type Engine = {
   controls: OrbitControls;
   transform: TransformControls;
   group: THREE.Group;
-  meshes: Map<string, THREE.Mesh>;
+  roots: Map<string, THREE.Object3D>;
 };
 
 const SCENE_KIND_ICONS = {
@@ -50,10 +59,20 @@ const SCENE_KIND_ICONS = {
   cylinder: Cylinder,
   cone: Triangle,
   sphere: Circle,
+  model: Package,
 } as const;
 
+const AXIS_LABELS = ['X', 'Y', 'Z'] as const;
+
+const TRANSFORM_ROWS: { key: TransformKey; label: string }[] = [
+  { key: 'position', label: '位置' },
+  { key: 'rotation', label: '旋转' },
+  { key: 'scale', label: '缩放' },
+];
+
 function round(value: number): number {
-  return Math.round(value * 1000) / 1000;
+  const next = Math.round(value * 1000) / 1000;
+  return Object.is(next, -0) ? 0 : next;
 }
 
 function tuple(value: THREE.Vector3): [number, number, number] {
@@ -67,19 +86,42 @@ function normalizeScene(scene: SceneObject[] | undefined): SceneObject[] {
     kind: object.kind ?? 'box',
     name: object.name || `对象 ${index + 1}`,
     position: Array.isArray(object.position)
-      ? [Number(object.position[0]) || 0, Number(object.position[1]) || 0, Number(object.position[2]) || 0]
+      ? [
+          Number(object.position[0]) || 0,
+          Number(object.position[1]) || 0,
+          Number(object.position[2]) || 0,
+        ]
       : [0, 0.5, 0],
     rotation: Array.isArray(object.rotation)
-      ? [Number(object.rotation[0]) || 0, Number(object.rotation[1]) || 0, Number(object.rotation[2]) || 0]
+      ? [
+          Number(object.rotation[0]) || 0,
+          Number(object.rotation[1]) || 0,
+          Number(object.rotation[2]) || 0,
+        ]
       : [0, 0, 0],
     scale: Array.isArray(object.scale)
-      ? [Number(object.scale[0]) || 1, Number(object.scale[1]) || 1, Number(object.scale[2]) || 1]
+      ? [
+          Number(object.scale[0]) || 1,
+          Number(object.scale[1]) || 1,
+          Number(object.scale[2]) || 1,
+        ]
       : [1, 1, 1],
     color: object.color || '#cf9b6b',
+    ...(object.src ? { src: object.src } : {}),
+    ...(object.sourceName ? { sourceName: object.sourceName } : {}),
   }));
 }
 
-export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
+function sanitizeFilename(name: string): string {
+  return (name || 'level3d').replace(/[\\/:*?"<>|]+/g, '-');
+}
+
+export function Scene3DEditor({
+  node,
+  onChange,
+  onClose,
+  active = true,
+}: Scene3DEditorProps) {
   const { t } = useI18n();
   const data = node.data as Level3DData;
   const initial = useMemo(
@@ -101,8 +143,15 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
 
   const objectsRef = useRef(objects);
   objectsRef.current = objects;
+  const activeRef = useRef(active);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
   const engineRef = useRef<Engine | null>(null);
   const mountRef = useRef<HTMLDivElement>(null);
+  const modelFileRef = useRef<HTMLInputElement>(null);
+  const sceneFileRef = useRef<HTMLInputElement>(null);
 
   const dirty = useMemo(
     () => JSON.stringify(objects) !== initialKey || label !== (data.label || t('3D 关卡')),
@@ -168,11 +217,12 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     const group = new THREE.Group();
     scene.add(group);
 
-    const meshes = new Map<string, THREE.Mesh>();
+    const roots = new Map<string, THREE.Object3D>();
     for (const object of objectsRef.current) {
-      const mesh = sceneMesh(object);
-      meshes.set(object.id, mesh);
-      group.add(mesh);
+      const root = sceneObjectRoot(object);
+      roots.set(object.id, root);
+      group.add(root);
+      if (object.kind === 'model') void attachSceneModel(root, object);
     }
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -191,15 +241,19 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     });
     scene.add(transform.getHelper());
 
-    const syncFromMeshes = () => {
+    const syncFromRoots = () => {
       const next = objectsRef.current.map((object) => {
-        const mesh = meshes.get(object.id);
-        if (!mesh) return object;
+        const root = roots.get(object.id);
+        if (!root) return object;
         return {
           ...object,
-          position: tuple(mesh.position),
-          rotation: [round(mesh.rotation.x), round(mesh.rotation.y), round(mesh.rotation.z)] as [number, number, number],
-          scale: tuple(mesh.scale),
+          position: tuple(root.position),
+          rotation: [
+            round(root.rotation.x),
+            round(root.rotation.y),
+            round(root.rotation.z),
+          ] as [number, number, number],
+          scale: tuple(root.scale),
         };
       });
       objectsRef.current = next;
@@ -212,7 +266,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       syncQueued = true;
       requestAnimationFrame(() => {
         syncQueued = false;
-        syncFromMeshes();
+        syncFromRoots();
       });
     });
 
@@ -236,8 +290,9 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...meshes.values()], false);
-      setSelectedId((hits[0]?.object.userData.sceneId as string | undefined) ?? null);
+      const hits = raycaster.intersectObjects([...roots.values()], true);
+      const hitId = hits[0]?.object.userData.sceneId as string | undefined;
+      setSelectedId((current) => (hitId && current === hitId ? current : hitId ?? null));
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -258,6 +313,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
+      if (!activeRef.current) return;
       controls.update();
       renderer.render(scene, camera);
     };
@@ -270,7 +326,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       controls,
       transform,
       group,
-      meshes,
+      roots,
     };
 
     return () => {
@@ -282,7 +338,9 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       transform.dispose();
       controls.dispose();
       scene.traverse((child) => {
-        const object = child as THREE.Mesh & { material?: THREE.Material | THREE.Material[] };
+        const object = child as THREE.Mesh & {
+          material?: THREE.Material | THREE.Material[];
+        };
         if (object.geometry) object.geometry.dispose();
         if (object.material) {
           if (Array.isArray(object.material)) {
@@ -303,8 +361,8 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const mesh = selectedId ? engine.meshes.get(selectedId) : null;
-    if (mesh) engine.transform.attach(mesh);
+    const root = selectedId ? engine.roots.get(selectedId) : null;
+    if (root) engine.transform.attach(root);
     else engine.transform.detach();
     engine.transform.setMode(mode);
     engine.transform.setTranslationSnap(snap ? 0.5 : null);
@@ -317,14 +375,46 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     setObjects(next);
   }, []);
 
+  const applyTransformToRoot = useCallback((object: SceneObject) => {
+    const root = engineRef.current?.roots.get(object.id);
+    if (!root) return;
+    root.position.set(...object.position);
+    root.rotation.set(...object.rotation);
+    root.scale.set(...object.scale);
+    root.userData.name = object.name;
+  }, []);
+
+  const rebuildScene = useCallback(
+    (next: SceneObject[]) => {
+      const engine = engineRef.current;
+      if (engine) {
+        engine.transform.detach();
+        for (const root of engine.roots.values()) {
+          engine.group.remove(root);
+          disposeObject3D(root);
+        }
+        engine.roots.clear();
+        for (const object of next) {
+          const root = sceneObjectRoot(object);
+          engine.roots.set(object.id, root);
+          engine.group.add(root);
+          if (object.kind === 'model') void attachSceneModel(root, object);
+        }
+      }
+      deck(next);
+    },
+    [deck],
+  );
+
   const addObject = useCallback(
     (kind: SceneObjectKind) => {
       const engine = engineRef.current;
       if (!engine) return;
       const object = createSceneObject(kind, objectsRef.current.length);
-      const mesh = sceneMesh(object);
-      engine.meshes.set(object.id, mesh);
-      engine.group.add(mesh);
+      const root = sceneObjectRoot(object);
+      engine.roots.set(object.id, root);
+      engine.group.add(root);
+      if (object.kind === 'model') void attachSceneModel(root, object);
       deck([...objectsRef.current, object]);
       setSelectedId(object.id);
     },
@@ -334,15 +424,12 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   const deleteSelected = useCallback(() => {
     const engine = engineRef.current;
     if (!engine || !selectedId) return;
-    const mesh = engine.meshes.get(selectedId);
-    if (mesh) {
+    const root = engine.roots.get(selectedId);
+    if (root) {
       engine.transform.detach();
-      engine.group.remove(mesh);
-      engine.meshes.delete(selectedId);
-      mesh.geometry.dispose();
-      const material = mesh.material;
-      if (Array.isArray(material)) material.forEach((item) => item.dispose());
-      else material.dispose();
+      engine.group.remove(root);
+      engine.roots.delete(selectedId);
+      disposeObject3D(root);
     }
     deck(objectsRef.current.filter((object) => object.id !== selectedId));
     setSelectedId(null);
@@ -357,62 +444,80 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       ...source,
       id: `scene-${crypto.randomUUID()}`,
       name: `${source.name} 副本`,
-      position: [source.position[0] + 0.9, source.position[1], source.position[2] + 0.9],
+      position: [
+        source.position[0] + 0.9,
+        source.position[1],
+        source.position[2] + 0.9,
+      ],
     };
-    const mesh = sceneMesh(copy);
-    engine.meshes.set(copy.id, mesh);
-    engine.group.add(mesh);
+    const root = sceneObjectRoot(copy);
+    engine.roots.set(copy.id, root);
+    engine.group.add(root);
+    if (copy.kind === 'model') void attachSceneModel(root, copy);
     deck([...objectsRef.current, copy]);
     setSelectedId(copy.id);
   }, [deck, selectedId]);
 
+  const updateSelected = useCallback(
+    (patch: Partial<SceneObject>) => {
+      if (!selectedId) return;
+      const next = objectsRef.current.map((object) =>
+        object.id === selectedId ? { ...object, ...patch } : object,
+      );
+      deck(next);
+      const updated = next.find((object) => object.id === selectedId);
+      if (updated) applyTransformToRoot(updated);
+    },
+    [applyTransformToRoot, deck, selectedId],
+  );
+
+  const setTransformValue = useCallback(
+    (key: TransformKey, axis: number, raw: string) => {
+      if (!selectedId) return;
+      const source = objectsRef.current.find((object) => object.id === selectedId);
+      if (!source) return;
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) return;
+      const vector = [...source[key]] as [number, number, number];
+      vector[axis] = key === 'rotation' ? (parsed * Math.PI) / 180 : parsed;
+      updateSelected({ [key]: vector } as Partial<SceneObject>);
+    },
+    [selectedId, updateSelected],
+  );
+
   const recolor = useCallback(
     (color: string) => {
-      const engine = engineRef.current;
-      if (!engine || !selectedId) return;
-      const mesh = engine.meshes.get(selectedId);
-      const material = mesh?.material;
+      const source = objectsRef.current.find((object) => object.id === selectedId);
+      if (!source || source.kind === 'model') return;
+      const root = engineRef.current?.roots.get(selectedId ?? '');
+      const material = (root as THREE.Mesh | undefined)?.material;
       if (material instanceof THREE.MeshStandardMaterial) {
         material.color.set(color);
         material.needsUpdate = true;
       }
-      deck(
-        objectsRef.current.map((object) =>
-          object.id === selectedId ? { ...object, color } : object,
-        ),
-      );
+      updateSelected({ color });
     },
-    [deck, selectedId],
+    [selectedId, updateSelected],
   );
 
   const clearScene = useCallback(() => {
     if (objectsRef.current.length === 0) return;
     if (!window.confirm(t('清空整个关卡？'))) return;
-    const engine = engineRef.current;
-    if (engine) {
-      engine.transform.detach();
-      for (const mesh of engine.meshes.values()) {
-        engine.group.remove(mesh);
-        mesh.geometry.dispose();
-        const material = mesh.material;
-        if (Array.isArray(material)) material.forEach((item) => item.dispose());
-        else material.dispose();
-      }
-      engine.meshes.clear();
-    }
-    deck([]);
+    rebuildScene([]);
     setSelectedId(null);
-  }, [deck, t]);
+  }, [rebuildScene, t]);
 
   const focusSelected = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const mesh = selectedId ? engine.meshes.get(selectedId) : null;
+    const root = selectedId ? engine.roots.get(selectedId) : null;
     const target = new THREE.Box3();
-    if (mesh) {
-      target.setFromObject(mesh);
+    if (root) {
+      target.setFromObject(root);
     } else {
-      for (const item of engine.meshes.values()) target.union(new THREE.Box3().setFromObject(item));
+      for (const item of engine.roots.values()) {
+        target.union(new THREE.Box3().setFromObject(item));
+      }
     }
     if (target.isEmpty()) {
       engine.controls.target.set(0, 0.8, 0);
@@ -423,7 +528,9 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     const size = target.getSize(new THREE.Vector3()).length();
     engine.controls.target.copy(center);
     const distance = Math.max(size * 1.6, 5);
-    engine.camera.position.copy(center).add(new THREE.Vector3(1, 0.85, 1).normalize().multiplyScalar(distance));
+    engine.camera.position
+      .copy(center)
+      .add(new THREE.Vector3(1, 0.85, 1).normalize().multiplyScalar(distance));
     engine.controls.update();
   }, [selectedId]);
 
@@ -441,6 +548,92 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     engine.controls.update();
   }, []);
 
+  /* ----------------------------- 导入 / 导出 ----------------------------- */
+
+  const importModel = useCallback(
+    async (file: File) => {
+      try {
+        const binary = await readBinaryFile(file);
+        const object: SceneObject = {
+          ...createSceneObject('model', objectsRef.current.length),
+          name: file.name.replace(/\.(glb|gltf)$/i, ''),
+          color: '#c9b6e4',
+          src: binary.src,
+          sourceName: file.name,
+        };
+        const engine = engineRef.current;
+        if (engine) {
+          const root = sceneObjectRoot(object);
+          engine.roots.set(object.id, root);
+          engine.group.add(root);
+          void attachSceneModel(root, object);
+        }
+        deck([...objectsRef.current, object]);
+        setSelectedId(object.id);
+      } catch (error) {
+        window.alert(
+          error instanceof Error ? error.message : t('模型文件读取失败'),
+        );
+      }
+    },
+    [deck, t],
+  );
+
+  const exportScene = useCallback(() => {
+    const payload = {
+      format: 'gamenote/level3d',
+      version: 1,
+      name: label.trim() || t('3D 关卡'),
+      objects,
+    };
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${sanitizeFilename(label)}.g3d.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, [label, objects, t]);
+
+  const importScene = useCallback(
+    async (file: File) => {
+      try {
+        const parsed = JSON.parse(await file.text()) as
+          | { name?: unknown; objects?: unknown }
+          | unknown[];
+        const rawObjects = Array.isArray(parsed) ? parsed : parsed.objects;
+        if (!Array.isArray(rawObjects)) {
+          throw new Error(t('关卡文件里没有 objects 数组'));
+        }
+        if (
+          objectsRef.current.length > 0 &&
+          !window.confirm(t('导入会替换当前关卡，继续吗？'))
+        ) {
+          return;
+        }
+        const next = normalizeScene(rawObjects as SceneObject[]);
+        const name =
+          !Array.isArray(parsed) &&
+          typeof parsed.name === 'string' &&
+          parsed.name.trim()
+            ? parsed.name.trim()
+            : '';
+        if (name) setLabel(name);
+        rebuildScene(next);
+        setSelectedId(null);
+      } catch (error) {
+        window.alert(
+          error instanceof Error ? error.message : t('场景文件读取失败'),
+        );
+      }
+    },
+    [rebuildScene, t],
+  );
+
+  /* ----------------------------- 保存与快捷键 ----------------------------- */
+
   const close = useCallback(() => {
     if (dirty && !window.confirm(t('有未保存的修改，确定关闭吗？'))) return;
     onClose();
@@ -452,6 +645,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   }, [label, node.id, objects, onChange, onClose, t]);
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
@@ -474,7 +668,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [deleteSelected, duplicateSelected, focusSelected]);
+  }, [active, deleteSelected, duplicateSelected, focusSelected]);
 
   const selected = objects.find((object) => object.id === selectedId) ?? null;
 
@@ -485,189 +679,288 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       typeClass="type-scene"
       ariaLabel={t('3D 关卡编辑器')}
       className="scene-editor"
-      source={t('{count} 个体块 · 双击节点重新打开', {
+      source={t('{count} 个对象 · 双击节点重新打开', {
         count: objects.length,
       })}
       onClose={close}
       onSave={save}
       saveLabel={t('保存关卡')}
-      footerHint={t('保存后写回节点，画布上的预览会立即更新。')}
+      footerHint={t('保存后写回节点；.g3d.json 只用于显式导入 / 导出。')}
       dirty={dirty}
+      active={active}
       bodyClassName="level-editor-body"
     >
-          <aside className="level-editor-side scene-side">
-            <label className="level-name">
-              <span>{t('关卡名称')}</span>
+      <aside className="level-editor-side scene-side">
+        <label className="level-name">
+          <span>{t('关卡名称')}</span>
+          <input
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            placeholder={t('3D 关卡')}
+          />
+        </label>
+
+        <div>
+          <span className="level-side-title">{t('场景文件')}</span>
+          <div className="level-tool-row">
+            <button
+              className="level-tool"
+              onClick={() => sceneFileRef.current?.click()}
+              title={t('导入 .g3d.json')}
+            >
+              <Upload size={14} />
+              {t('导入')}
+            </button>
+            <button
+              className="level-tool"
+              onClick={exportScene}
+              title={t('导出 .g3d.json')}
+            >
+              <Download size={14} />
+              {t('导出')}
+            </button>
+            <button
+              className="level-tool"
+              onClick={() => modelFileRef.current?.click()}
+              title={t('导入 GLB / glTF 道具')}
+            >
+              <Package size={14} />
+              {t('道具')}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span className="level-side-title">{t('放置体块')}</span>
+          <div className="scene-add-row">
+            {SCENE_KIND_META.map((meta) => {
+              const Icon = SCENE_KIND_ICONS[meta.kind];
+              return (
+                <button
+                  key={meta.kind}
+                  className="scene-add"
+                  onClick={() => addObject(meta.kind)}
+                  title={t('添加{label}', { label: t(meta.label) })}
+                >
+                  <Icon size={15} />
+                  <span>{t(meta.label)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <span className="level-side-title">{t('变换')}</span>
+          <div className="level-tool-row">
+            <button
+              className={`level-tool ${mode === 'translate' ? 'active' : ''}`}
+              onClick={() => setMode('translate')}
+              title={t('移动 (W)')}
+            >
+              <Move size={14} />
+              {t('移动')}
+            </button>
+            <button
+              className={`level-tool ${mode === 'rotate' ? 'active' : ''}`}
+              onClick={() => setMode('rotate')}
+              title={t('旋转 (E)')}
+            >
+              <RotateCw size={14} />
+              {t('旋转')}
+            </button>
+            <button
+              className={`level-tool ${mode === 'scale' ? 'active' : ''}`}
+              onClick={() => setMode('scale')}
+              title={t('缩放 (R)')}
+            >
+              <Maximize2 size={14} />
+              {t('缩放')}
+            </button>
+          </div>
+          <div className="level-tool-row">
+            <button
+              className={`level-tool ${snap ? 'active' : ''}`}
+              onClick={() => setSnap((value) => !value)}
+              title={t('吸附到 0.5 格')}
+            >
+              <Magnet size={14} />
+              {t('吸附')}
+            </button>
+            <button className="level-tool" onClick={focusSelected} title={t('聚焦 (F)')}>
+              <Focus size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span className="level-side-title">{t('相机')}</span>
+          <div className="level-tool-row">
+            <button className="level-tool" onClick={() => setCamera('iso')}>
+              {t('45°')}
+            </button>
+            <button className="level-tool" onClick={() => setCamera('top')}>
+              {t('顶视')}
+            </button>
+            <button className="level-tool" onClick={() => setCamera('front')}>
+              {t('前视')}
+            </button>
+          </div>
+        </div>
+
+        <div className="scene-objects">
+          <div className="scene-objects-head">
+            <span className="level-side-title">{t('关卡对象')}</span>
+            <span>{objects.length}</span>
+          </div>
+          {objects.length === 0 ? (
+            <p className="scene-empty">{t('从上面选一个体块，或导入 GLB 道具。')}</p>
+          ) : (
+            <div className="scene-object-list">
+              {objects.map((object) => (
+                <button
+                  key={object.id}
+                  className={`scene-object ${selectedId === object.id ? 'active' : ''}`}
+                  onClick={() => setSelectedId(object.id)}
+                  onDoubleClick={focusSelected}
+                >
+                  <span
+                    className="level-swatch"
+                    style={{ background: object.color }}
+                  />
+                  <span className="scene-object-name">{object.name}</span>
+                  <code>{t(SCENE_KIND_LABELS[object.kind])}</code>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {selected && (
+          <div className="scene-selected">
+            <div className="scene-selected-head">
+              <span className="level-side-title">{t('选中对象')}</span>
+              <div>
+                <button
+                  className="level-tool"
+                  onClick={duplicateSelected}
+                  title={t('复制对象')}
+                >
+                  <Copy size={13} />
+                </button>
+                <button
+                  className="level-tool"
+                  onClick={deleteSelected}
+                  title={t('删除对象')}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            </div>
+
+            <label className="level-name scene-name-field">
+              <span>{t('对象名称')}</span>
               <input
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
-                placeholder={t('3D 关卡')}
+                value={selected.name}
+                onChange={(event) => updateSelected({ name: event.target.value })}
               />
             </label>
 
-            <div>
-              <span className="level-side-title">{t('放置体块')}</span>
-              <div className="scene-add-row">
-                {SCENE_KIND_META.map((meta) => {
-                  const Icon = SCENE_KIND_ICONS[meta.kind];
-                  return (
-                    <button
-                      key={meta.kind}
-                      className="scene-add"
-                      onClick={() => addObject(meta.kind)}
-                      title={t('添加{label}', { label: t(meta.label) })}
-                    >
-                      <Icon size={15} />
-                      <span>{t(meta.label)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <span className="level-side-title">{t('变换')}</span>
-              <div className="level-tool-row">
-                <button
-                  className={`level-tool ${mode === 'translate' ? 'active' : ''}`}
-                  onClick={() => setMode('translate')}
-                  title={t('移动 (W)')}
-                >
-                  <Move size={14} />
-                  {t('移动')}
-                </button>
-                <button
-                  className={`level-tool ${mode === 'rotate' ? 'active' : ''}`}
-                  onClick={() => setMode('rotate')}
-                  title={t('旋转 (E)')}
-                >
-                  <RotateCw size={14} />
-                  {t('旋转')}
-                </button>
-                <button
-                  className={`level-tool ${mode === 'scale' ? 'active' : ''}`}
-                  onClick={() => setMode('scale')}
-                  title={t('缩放 (R)')}
-                >
-                  <Maximize2 size={14} />
-                  {t('缩放')}
-                </button>
-              </div>
-              <div className="level-tool-row">
-                <button
-                  className={`level-tool ${snap ? 'active' : ''}`}
-                  onClick={() => setSnap((value) => !value)}
-                  title={t('吸附到 0.5 格')}
-                >
-                  <Magnet size={14} />
-                  {t('吸附')}
-                </button>
-                <button className="level-tool" onClick={focusSelected} title={t('聚焦 (F)')}>
-                  <Focus size={14} />
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <span className="level-side-title">{t('相机')}</span>
-              <div className="level-tool-row">
-                <button className="level-tool" onClick={() => setCamera('iso')}>
-                  {t('45°')}
-                </button>
-                <button className="level-tool" onClick={() => setCamera('top')}>
-                  {t('顶视')}
-                </button>
-                <button className="level-tool" onClick={() => setCamera('front')}>
-                  {t('前视')}
-                </button>
-              </div>
-            </div>
-
-            <div className="scene-objects">
-              <div className="scene-objects-head">
-                <span className="level-side-title">{t('关卡对象')}</span>
-                <span>{objects.length}</span>
-              </div>
-              {objects.length === 0 ? (
-                <p className="scene-empty">{t('从上面选一个体块，放进关卡。')}</p>
-              ) : (
-                <div className="scene-object-list">
-                  {objects.map((object) => (
-                    <button
-                      key={object.id}
-                      className={`scene-object ${selectedId === object.id ? 'active' : ''}`}
-                      onClick={() => setSelectedId(object.id)}
-                    >
-                      <span
-                        className="level-swatch"
-                        style={{ background: object.color }}
-                      />
-                      <span className="scene-object-name">{object.name}</span>
-                      <code>{t(object.kind === 'box' ? '方块' : object.kind === 'cylinder' ? '圆柱' : object.kind === 'cone' ? '圆锥' : '球体')}</code>
-                    </button>
-                  ))}
+            <div className="scene-transform">
+              {TRANSFORM_ROWS.map((row) => (
+                <div key={row.key} className="scene-transform-row">
+                  <span>{t(row.label)}</span>
+                  {AXIS_LABELS.map((axis, index) => {
+                    const value = selected[row.key][index];
+                    return (
+                      <label key={axis}>
+                        <em>{axis}</em>
+                        <input
+                          type="number"
+                          step={row.key === 'rotation' ? 1 : 0.1}
+                          value={
+                            row.key === 'rotation'
+                              ? round((value * 180) / Math.PI)
+                              : value
+                          }
+                          onChange={(event) =>
+                            setTransformValue(row.key, index, event.target.value)
+                          }
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
-              )}
+              ))}
             </div>
 
-            {selected && (
-              <div className="scene-selected">
-                <div className="scene-selected-head">
-                  <span className="level-side-title">{t('选中对象')}</span>
-                  <div>
-                    <button
-                      className="level-tool"
-                      onClick={duplicateSelected}
-                      title={t('复制对象')}
-                    >
-                      <Copy size={13} />
-                    </button>
-                    <button
-                      className="level-tool"
-                      onClick={deleteSelected}
-                      title={t('删除对象')}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-                <strong>{selected.name}</strong>
-                <div className="scene-colors">
-                  {SCENE_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      className={`scene-color ${selected.color === color ? 'active' : ''}`}
-                      style={{ background: color }}
-                      onClick={() => recolor(color)}
-                      title={color}
-                    />
-                  ))}
-                </div>
+            {selected.kind !== 'model' && (
+              <div className="scene-colors">
+                {SCENE_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    className={`scene-color ${selected.color === color ? 'active' : ''}`}
+                    style={{ background: color }}
+                    onClick={() => recolor(color)}
+                    title={color}
+                  />
+                ))}
               </div>
             )}
 
-            <div className="level-tool-row">
-              <button className="level-tool" onClick={clearScene}>
-                <Trash2 size={14} />
-                {t('清空关卡')}
-              </button>
-            </div>
+            {selected.kind === 'model' && (
+              <p className="scene-model-source">
+                {selected.sourceName || t('GLB 道具')}
+              </p>
+            )}
+          </div>
+        )}
 
-            <p className="level-hint">
-              {t('拖动旋转视角 · 滚轮缩放 · 点击选择 · 拖拽轴变换')}
-            </p>
-          </aside>
+        <div className="level-tool-row">
+          <button className="level-tool" onClick={clearScene}>
+            <Trash2 size={14} />
+            {t('清空关卡')}
+          </button>
+        </div>
 
-          <main className="scene-main">
-            <div ref={mountRef} className="scene-viewport" />
-            <div className="scene-overlay">
-              <span>
-                <Grid3x3 size={12} />
-                {t('{count} 个对象', { count: objects.length })}
-              </span>
-              <span>{t('W 移动 · E 旋转 · R 缩放 · F 聚焦')}</span>
-            </div>
-          </main>
+        <p className="level-hint">
+          {t('拖动旋转视角 · 滚轮缩放 · 点击选择 · 拖拽轴变换')}
+        </p>
+      </aside>
+
+      <main className="scene-main">
+        <div ref={mountRef} className="scene-viewport" />
+        <div className="scene-overlay">
+          <span>
+            <Grid3x3 size={12} />
+            {t('{count} 个对象', { count: objects.length })}
+          </span>
+          <span>{t('W 移动 · E 旋转 · R 缩放 · F 聚焦')}</span>
+        </div>
+      </main>
+
+      <input
+        ref={modelFileRef}
+        type="file"
+        accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void importModel(file);
+        }}
+      />
+      <input
+        ref={sceneFileRef}
+        type="file"
+        accept=".json,.g3d.json,application/json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void importScene(file);
+        }}
+      />
     </EditorShell>
   );
 }

@@ -27,6 +27,7 @@ type LevelEditorProps = {
   node: AppNode;
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
+  active?: boolean;
 };
 
 type Tool = 'brush' | 'eraser' | 'fill';
@@ -45,7 +46,12 @@ function clampSize(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
+export function LevelEditor({
+  node,
+  onChange,
+  onClose,
+  active = true,
+}: LevelEditorProps) {
   const { t } = useI18n();
   const data = node.data as Level2DData;
   const ref = data.ref;
@@ -148,6 +154,7 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
   }, [legend, label, node.id, onChange, onClose, rows, t]);
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
@@ -170,7 +177,7 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [redo, undo]);
+  }, [active, redo, undo]);
 
   const cellFromEvent = (event: React.PointerEvent): Cell | null => {
     const grid = gridRef.current;
@@ -293,6 +300,7 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
       saveLabel={t('保存关卡')}
       footerHint={t('空格子会被渲染器忽略 · 保存后写回节点数据')}
       dirty={dirty}
+      active={active}
       bodyClassName="level-editor-body"
     >
           <aside className="level-editor-side">

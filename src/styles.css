@@ -2460,16 +2460,132 @@ button {
 /* 文本编辑器                                                           */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* 窗口条：画布 + 全屏编辑器                                            */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --window-bar-height: 40px;
+}
+
+.window-bar {
+  position: relative;
+  z-index: 80;
+  flex: none;
+  height: var(--window-bar-height);
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--paper-2);
+  border-bottom: 1.5px dashed var(--line);
+}
+
+.window-bar-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.window-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  margin-bottom: 4px;
+  padding: 0 12px;
+  border: 1.5px solid transparent;
+  border-radius: 9px 9px 5px 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.window-tab:hover {
+  background: rgba(var(--surface-1-rgb), 0.72);
+  color: var(--ink-soft);
+}
+
+.window-tab.active {
+  border-color: var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--panel);
+}
+
+.window-canvas-tab {
+  padding-left: 10px;
+}
+
+.window-tab-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.window-tab-dot.type-level2d,
+.window-tab-dot.type-level3d {
+  background: #cf755e;
+}
+
+.window-tab-dot.type-ui {
+  background: #c99a4a;
+}
+
+.window-tab-dot.type-markdown,
+.window-tab-dot.type-text {
+  background: #7f9f7a;
+}
+
+.window-tab-dot.type-note {
+  background: #d2a84c;
+}
+
+.window-bar-hint {
+  margin-left: auto;
+  align-self: center;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.editor-window {
+  display: contents;
+}
+
+.editor-window:not(.is-active) {
+  display: none;
+}
+
 .editor-backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--window-bar-height) 0 0 0;
   z-index: 70;
   display: grid;
-  place-items: center;
-  padding: 26px;
-  background: rgba(74, 55, 40, 0.3);
-  backdrop-filter: blur(5px);
+  place-items: stretch;
+  padding: 0;
+  background: var(--paper);
   animation: fade-in 0.15s ease;
+}
+
+.editor-backdrop .text-editor,
+.editor-backdrop .level-editor {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
 }
 
 .text-editor {
@@ -7220,6 +7336,64 @@ select.setting-input {
   overflow: hidden;
   color: var(--ink-soft);
   font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-name-field {
+  gap: 3px;
+}
+
+.scene-transform {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.scene-transform-row {
+  display: grid;
+  grid-template-columns: 26px 1fr 1fr 1fr;
+  align-items: center;
+  gap: 4px;
+}
+
+.scene-transform-row > span {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.scene-transform-row label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 25px;
+  padding: 0 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-1);
+}
+
+.scene-transform-row em {
+  color: var(--ink-faint);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.scene-transform-row input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 9.5px;
+  outline: none;
+}
+
+.scene-model-source {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
