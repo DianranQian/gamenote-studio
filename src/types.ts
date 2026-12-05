@@ -86,6 +86,19 @@ export type Level2DData = {
   legend?: Record<string, string>;
   ref?: SourceRef;
 };
+export type SpriteClip = {
+  id: string;
+  name: string;
+  /** 0 起的图集行号；一行通常对应一个方向。 */
+  row: number;
+  /** 0 起的行内起始帧。 */
+  from: number;
+  /** 这个动作包含的帧数。 */
+  count: number;
+  fps: number;
+  loop: boolean;
+};
+
 export type Sprite2DData = {
   label: string;
   name?: string;
@@ -96,6 +109,9 @@ export type Sprite2DData = {
   frameHeight?: number;
   fps?: number;
   loop?: boolean;
+  /** 多动作 / 多方向；旧数据不填时由 frames / fps / loop 生成默认动作。 */
+  clips?: SpriteClip[];
+  activeClipId?: string;
   ref?: SourceRef;
 };
 export type AudioData = { src: string; name: string; ref?: SourceRef };

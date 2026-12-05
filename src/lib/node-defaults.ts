@@ -264,6 +264,18 @@ export function createNodeWith(
           frameHeight: 32,
           fps: 8,
           loop: true,
+          clips: [
+            {
+              id: 'clip-default',
+              name: t('默认动作'),
+              row: 0,
+              from: 0,
+              count: 4,
+              fps: 8,
+              loop: true,
+            },
+          ],
+          activeClipId: 'clip-default',
         },
       };
     case 'audio':

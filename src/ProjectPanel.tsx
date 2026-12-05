@@ -49,6 +49,7 @@ type ProjectPanelProps = {
   activeId: string | null;
   busy: boolean;
   onAddFolder: () => void;
+  onCreateProject: () => void;
   onSelect: (id: string) => void;
   onReauthorize: (id: string) => void;
   onRemove: (id: string) => void;
@@ -170,6 +171,7 @@ export function ProjectPanel({
   activeId,
   busy,
   onAddFolder,
+  onCreateProject,
   onSelect,
   onReauthorize,
   onRemove,
@@ -232,14 +234,28 @@ export function ProjectPanel({
               '把游戏工程、代码仓库或参考素材文件夹接进来，当成资源库直接读取。不复制文件，也不改动工程。',
             )}
           </p>
-          <button className="primary-button" onClick={onAddFolder} disabled={busy}>
-            {busy ? (
-              <Loader2 size={14} className="spin" />
-            ) : (
+          <div className="project-empty-actions">
+            <button
+              className="primary-button"
+              onClick={onCreateProject}
+              disabled={busy}
+            >
               <FolderPlus size={14} />
-            )}
-            {busy ? t('正在读取…') : t('添加文件夹')}
-          </button>
+              {t('新建设计项目')}
+            </button>
+            <button
+              className="ghost-button"
+              onClick={onAddFolder}
+              disabled={busy}
+            >
+              {busy ? (
+                <Loader2 size={14} className="spin" />
+              ) : (
+                <FolderOpen size={14} />
+              )}
+              {busy ? t('正在读取…') : t('添加已有文件夹')}
+            </button>
+          </div>
           <small>
             {t(
               '可以接入多个文件夹，每个文件夹是独立项目、独立画布；下次打开会记住它们，读取权限由浏览器确认。',

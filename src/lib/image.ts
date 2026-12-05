@@ -65,11 +65,14 @@ export type SpritePatch = {
 export async function spritePatchFromSource(
   src: string,
   name: string,
-  current?: { columns?: number; frames?: number },
+  current?: { columns?: number; frames?: number; rows?: number },
 ): Promise<SpritePatch> {
   const columns = Math.max(1, Math.round(current?.columns || 4));
   const frames = Math.max(1, Math.round(current?.frames || 4));
-  const rows = Math.max(1, Math.ceil(frames / columns));
+  const rows = Math.max(
+    1,
+    Math.round(current?.rows || Math.ceil(frames / columns)),
+  );
   const size = await imageSizeFromUrl(src);
   return {
     src,
@@ -85,7 +88,7 @@ export async function spritePatchFromSource(
 /** 导入整帧精灵图：保留原始像素，并按当前列数 / 帧数计算单帧尺寸。 */
 export async function readSpriteFile(
   file: File,
-  current?: { columns?: number; frames?: number },
+  current?: { columns?: number; frames?: number; rows?: number },
 ): Promise<SpritePatch> {
   return spritePatchFromSource(await readAsDataUrl(file), file.name, current);
 }

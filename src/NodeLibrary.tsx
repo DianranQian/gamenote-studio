@@ -17,6 +17,9 @@ type Props = {
   recentKinds: NodeKind[];
   onPick: (kind: NodeKind) => void;
   onClose: () => void;
+  /** docked 是左侧常驻面板；popup 是右键在画布上弹出的快速新建面板。 */
+  variant?: 'docked' | 'popup';
+  position?: { x: number; y: number } | null;
 };
 
 export function NodeLibrary({
@@ -25,6 +28,8 @@ export function NodeLibrary({
   recentKinds,
   onPick,
   onClose,
+  variant = 'docked',
+  position,
 }: Props) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
@@ -62,11 +67,24 @@ export function NodeLibrary({
 
   if (!open) return null;
 
-  return (
-    <aside className="node-library" aria-label={t('节点库')}>
+  const popup = variant === 'popup';
+  const style =
+    popup && position
+      ? {
+          left: Math.max(12, Math.min(position.x, window.innerWidth - 334)),
+          top: Math.max(12, Math.min(position.y, window.innerHeight - 540)),
+        }
+      : undefined;
+
+  const panel = (
+    <aside
+      className={`node-library ${popup ? 'node-library-popup' : ''}`.trim()}
+      style={style}
+      aria-label={popup ? t('新建节点') : t('节点库')}
+    >
       <header className="node-library-head">
         <div>
-          <strong>{t('节点库')}</strong>
+          <strong>{popup ? t('新建节点') : t('节点库')}</strong>
           <span>
             {NODE_CATALOG.length} {t('种节点')}
           </span>
@@ -154,8 +172,19 @@ export function NodeLibrary({
       </div>
 
       <footer className="node-library-foot">
-        {t('点选节点后，到画布上点击放置。')}
+        {popup
+          ? t('点选后直接放在右键位置。')
+          : t('点选节点后，到画布上点击放置。')}
       </footer>
     </aside>
+  );
+
+  if (!popup) return panel;
+
+  return (
+    <>
+      <div className="node-library-scrim" onPointerDown={onClose} />
+      {panel}
+    </>
   );
 }

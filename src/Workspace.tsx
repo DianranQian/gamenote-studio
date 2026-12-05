@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
+  type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
@@ -40,6 +41,7 @@ import {
   EyeOff,
   FileJson,
   FolderOpen,
+  FolderPlus,
   GitBranch,
   Group as GroupIcon,
   Hand,
@@ -59,6 +61,7 @@ import {
   Undo2,
   Ungroup,
   Unlock,
+  X,
 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import { AiAssistant } from './AiAssistant';
@@ -82,6 +85,7 @@ import { VideoPlayer } from './VideoPlayer';
 import {
   ASSET_MIME,
   decodeAssetRef,
+  createProjectDirectory,
   findProjectFile,
   folderPermission,
   pickDirectory,
@@ -155,6 +159,7 @@ import {
 } from './edge-style';
 import { EditorContext } from './editor-nav';
 import { EditorWindowBar } from './EditorWindowBar';
+import { SpriteEditor } from './SpriteEditor';
 import { MediaViewerContext } from './media-viewer-nav';
 import { UiEditorContext } from './ui-editor-nav';
 import { readImageFile, readSpriteFile, spritePatchFromSource } from './lib/image';
@@ -783,6 +788,13 @@ export default function Workspace() {
   );
   const [hiddenPanelOpen, setHiddenPanelOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [nodeMenu, setNodeMenu] = useState<{
+    x: number;
+    y: number;
+    flow: { x: number; y: number };
+  } | null>(null);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
   const [layoutLocked, setLayoutLocked] = useState(
     () => localStorage.getItem('gamenote-studio.layout-locked') === '1',
   );
@@ -1870,6 +1882,18 @@ export default function Workspace() {
     [setNodes, createSubCanvasAt, guardLayout],
   );
 
+  const pickNodeFromMenu = useCallback(
+    (kind: NodeKind) => {
+      if (!nodeMenu) return;
+      addNodeAt(kind, nodeMenu.flow);
+      setRecentKinds((current) =>
+        [kind, ...current.filter((item) => item !== kind)].slice(0, 6),
+      );
+      setNodeMenu(null);
+    },
+    [addNodeAt, nodeMenu],
+  );
+
   const chooseTool = useCallback((kind: NodeKind) => {
     setMode('select');
     setActiveTool((current) => (current === kind ? null : kind));
@@ -2002,6 +2026,99 @@ export default function Workspace() {
       setProjectBusy(false);
     }
   }, [openProject, showToast]);
+
+  const openCreateProject = useCallback(() => {
+    setManagerOpen(false);
+    setNodeMenu(null);
+    setNewProjectName(t('我的设计项目'));
+    setNewProjectOpen(true);
+  }, []);
+
+  const createProject = useCallback(async (rawName: string) => {
+    const name = rawName.trim();
+    if (!name) {
+      showToast(t('项目名不能为空'));
+      return;
+    }
+
+    setProjectBusy(true);
+    try {
+      const created = await createProjectDirectory(name);
+      if (!created) return;
+      const { root, existed } = created;
+
+      if (existed) {
+        let hasContent = false;
+        for await (const _entry of root.values()) {
+          hasContent = true;
+          break;
+        }
+        if (
+          hasContent &&
+          !window.confirm(
+            t(
+              '文件夹「{name}」里已有内容。继续会在里面创建 / 更新 canvas.gnote.json，但不会删除已有文件。确定吗？',
+              { name: root.name },
+            ),
+          )
+        ) {
+          return;
+        }
+      }
+
+      const granted = await requestFolderPermission(root, 'readwrite');
+      if (granted !== 'granted') {
+        showToast(t('没有写入权限，无法创建项目'));
+        return;
+      }
+
+      await writeProjectFile(
+        root,
+        CANVAS_FILE,
+        serializeCanvas(name, [], []),
+      );
+      try {
+        await root.getFileHandle('README.md');
+      } catch {
+        await writeProjectFile(
+          root,
+          'README.md',
+          `# ${name}\n\n游戏手记设计项目。\n\n- \`canvas.gnote.json\`：主画布\n- \`docs/\`：设计文档（按需新建）\n- \`levels/\`：2D / 3D 关卡草图（按需新建）\n- \`assets/\`：图片、音频、视频与模型（按需新建）\n\n直接用游戏手记打开这个文件夹即可。\n`,
+        );
+      }
+
+      const next = withSampleAlias(await scanProject(root));
+      try {
+        await saveFolderHandle(next.id, root);
+      } catch {
+        // 记不住句柄不影响本次使用。
+      }
+      setProjects((current) => [...current, next]);
+      setManagerOpen(false);
+      await openProject(next, { persist: true });
+      showToast(t('已创建项目「{name}」', { name: displayProjectName(next) }));
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : t('新项目文件夹创建失败'),
+      );
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [openProject, showToast]);
+
+  const submitCreateProject = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const name = newProjectName.trim();
+      if (!name) {
+        showToast(t('项目名不能为空'));
+        return;
+      }
+      setNewProjectOpen(false);
+      void createProject(name);
+    },
+    [createProject, newProjectName, showToast],
+  );
 
   const removeProject = useCallback(
     async (id: string) => {
@@ -2180,13 +2297,25 @@ export default function Workspace() {
   }, [mode, showToast]);
 
   useEffect(() => {
-    if (!libraryOpen) return;
+    if (!newProjectOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setLibraryOpen(false);
+      if (event.key === 'Escape') setNewProjectOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [libraryOpen]);
+  }, [newProjectOpen]);
+
+  useEffect(() => {
+    if (!libraryOpen && !nodeMenu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLibraryOpen(false);
+        setNodeMenu(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [libraryOpen, nodeMenu]);
 
   const handlePlaceDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -4151,6 +4280,7 @@ export default function Workspace() {
             </div>
           )}
         </div>
+        <span className="topbar-divider" />
         <button
           className={`ghost-button project-button ${
             projectOpen ? 'active' : ''
@@ -4166,6 +4296,15 @@ export default function Workspace() {
           <span className="button-label">{t('项目')}</span>
         </button>
         <button
+          className="ghost-button new-project-button"
+          onClick={openCreateProject}
+          disabled={projectBusy}
+          title={t('新建一个设计项目（在你选择的文件夹里创建子目录）')}
+        >
+          <FolderPlus size={14} />
+          <span className="button-label">{t('新建项目')}</span>
+        </button>
+        <button
           className="ghost-button"
           onClick={() => setManagerOpen(true)}
           title={t('项目管理')}
@@ -4173,14 +4312,7 @@ export default function Workspace() {
           <Settings2 size={14} />
           <span className="button-label">{t('管理')}</span>
         </button>
-        <button
-          className="ghost-button"
-          onClick={() => setSettingsOpen(true)}
-          title={t('打开设置')}
-        >
-          <SlidersHorizontal size={14} />
-          <span className="button-label">{t('设置')}</span>
-        </button>
+        <span className="topbar-divider" />
         <button
           className="ghost-button new-canvas-button"
           onClick={createCanvasAndOpen}
@@ -4198,6 +4330,7 @@ export default function Workspace() {
           <Sparkles size={14} />
           <span className="button-label">{t('生成画布')}</span>
         </button>
+        <span className="topbar-divider" />
         <button
           className={`ghost-button content-file-button ${
             contentFilesEnabled ? 'active' : ''
@@ -4220,6 +4353,15 @@ export default function Workspace() {
           <Trash2 size={14} />
           <span className="button-label">{t('清空')}</span>
         </button>
+        <span className="topbar-divider" />
+        <button
+          className="ghost-button"
+          onClick={() => setSettingsOpen(true)}
+          title={t('打开设置')}
+        >
+          <SlidersHorizontal size={14} />
+          <span className="button-label">{t('设置')}</span>
+        </button>
         <button
           className={`icon-button ${aiOpen ? 'active' : ''}`}
           onClick={() => setAiOpen((value) => !value)}
@@ -4239,6 +4381,7 @@ export default function Workspace() {
       <div className="body">
         <aside className="toolrail">
           <div className="tool-group">
+            <span className="rail-caption">{t('操作')}</span>
             <button
               className={`tool ${mode === 'select' && !activeTool ? 'active' : ''}`}
               onClick={() => chooseMode('select')}
@@ -4275,7 +4418,10 @@ export default function Workspace() {
             className={`tool rail-library-button ${
               libraryOpen ? 'active' : ''
             }`}
-            onClick={() => setLibraryOpen((value) => !value)}
+            onClick={() => {
+              setNodeMenu(null);
+              setLibraryOpen((value) => !value);
+            }}
             title={t('打开节点库（{count} 种节点）', { count: NODE_CATALOG.length })}
           >
             <ListOrdered size={18} />
@@ -4286,37 +4432,46 @@ export default function Workspace() {
           <div className="rail-divider" />
 
           <div className="tool-group">
-            <span className="rail-caption">{t('最近')}</span>
-            {recentKinds.slice(0, 6).map((kind) => {
-              const item = NODE_BY_KIND.get(kind);
-              if (!item) return null;
-              const Icon = item.icon;
-              return (
-                <button
-                  key={kind}
-                  className={`tool ${activeTool === kind ? 'active' : ''}`}
-                  onClick={() => chooseTool(kind)}
-                  title={t('{label}（{key}）：选中后到画布上点击放置', { label: translate(item.label), key: item.shortcut })}
-                >
-                  <Icon size={18} />
-                  <span>{translate(item.shortLabel)}</span>
-                  <kbd className="tool-key">{item.shortcut}</kbd>
-                </button>
-              );
-            })}
+            <span className="rail-caption">{t('常用')}</span>
+            <button
+              className={`tool ${activeTool === 'canvas' ? 'active' : ''}`}
+              onClick={() => chooseTool('canvas')}
+              title={t('画布节点（C）：在画布上放置一个子画布入口，双击打开')}
+            >
+              <PanelsTopLeft size={18} />
+              <span>{t('画布')}</span>
+              <kbd className="tool-key">C</kbd>
+            </button>
           </div>
 
-          <div className="rail-divider" />
-
-          <button
-            className={`tool ${activeTool === 'canvas' ? 'active' : ''}`}
-            onClick={() => chooseTool('canvas')}
-            title={t('画布节点（C）：在画布上放置一个子画布入口，双击打开')}
-          >
-            <PanelsTopLeft size={18} />
-            <span>{t('画布')}</span>
-            <kbd className="tool-key">C</kbd>
-          </button>
+          {recentKinds.some((kind) => kind !== 'canvas') && (
+            <>
+              <div className="rail-divider" />
+              <div className="tool-group">
+                <span className="rail-caption">{t('最近')}</span>
+                {recentKinds
+                  .filter((kind) => kind !== 'canvas')
+                  .slice(0, 6)
+                  .map((kind) => {
+                    const item = NODE_BY_KIND.get(kind);
+                    if (!item) return null;
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={kind}
+                        className={`tool ${activeTool === kind ? 'active' : ''}`}
+                        onClick={() => chooseTool(kind)}
+                        title={t('{label}（{key}）：选中后到画布上点击放置', { label: translate(item.label), key: item.shortcut })}
+                      >
+                        <Icon size={18} />
+                        <span>{translate(item.shortLabel)}</span>
+                        <kbd className="tool-key">{item.shortcut}</kbd>
+                      </button>
+                    );
+                  })}
+              </div>
+            </>
+          )}
 
           <span className="rail-hint">
             {t('打开节点库')}
@@ -4333,12 +4488,23 @@ export default function Workspace() {
           onClose={() => setLibraryOpen(false)}
         />
 
+        <NodeLibrary
+          open={Boolean(nodeMenu)}
+          variant="popup"
+          position={nodeMenu}
+          activeKind={null}
+          recentKinds={recentKinds}
+          onPick={pickNodeFromMenu}
+          onClose={() => setNodeMenu(null)}
+        />
+
         {projectOpen && (
           <ProjectPanel
             projects={projects}
             activeId={activeProjectId}
             busy={projectBusy}
             onAddFolder={() => void addProject()}
+            onCreateProject={openCreateProject}
             onSelect={(id) => {
               const target = projects.find((entry) => entry.id === id);
               if (target) void openProject(target);
@@ -4393,6 +4559,22 @@ export default function Workspace() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onPaneContextMenu={(event) => {
+              event.preventDefault();
+              if (layoutLocked) {
+                showToast(t('布局已锁定，先解锁再添加节点'));
+                return;
+              }
+              setLibraryOpen(false);
+              setNodeMenu({
+                x: event.clientX,
+                y: event.clientY,
+                flow: screenToFlowPosition({
+                  x: event.clientX,
+                  y: event.clientY,
+                }),
+              });
+            }}
             onEdgeDoubleClick={(event) => {
               event.preventDefault();
               setInspectorOpen(true);
@@ -4407,7 +4589,7 @@ export default function Workspace() {
             deleteKeyCode={null}
             zoomOnDoubleClick={false}
             proOptions={{ hideAttribution: true }}
-            panOnDrag={mode === 'hand' ? true : [1, 2]}
+            panOnDrag={mode === 'hand' ? true : [1]}
             selectionOnDrag={mode === 'select' && !activeTool}
             nodesDraggable={mode === 'select' && !layoutLocked}
             nodesConnectable={!layoutLocked}
@@ -4732,6 +4914,9 @@ export default function Workspace() {
             onOpenSceneEditor={() => {
               if (selectedNode) openEditorWindow(selectedNode.id);
             }}
+            onOpenSpriteEditor={() => {
+              if (selectedNode) openEditorWindow(selectedNode.id);
+            }}
           />
         )}
       </div>
@@ -4743,12 +4928,76 @@ export default function Workspace() {
         saveError={saveError}
       />
 
+      {newProjectOpen && (
+        <div
+          className="manager-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setNewProjectOpen(false);
+          }}
+        >
+          <form
+            className="new-project-dialog"
+            onSubmit={submitCreateProject}
+          >
+            <header className="new-project-head">
+              <div>
+                <strong>{t('新建设计项目')}</strong>
+                <span>{t('先选父文件夹，再创建同名子文件夹和空白画布。')}</span>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setNewProjectOpen(false)}
+                title={t('取消')}
+              >
+                <X size={16} />
+              </button>
+            </header>
+
+            <label className="field new-project-name">
+              <span>{t('项目名称')}</span>
+              <input
+                autoFocus
+                value={newProjectName}
+                onChange={(event) => setNewProjectName(event.target.value)}
+                placeholder={t('我的设计项目')}
+              />
+            </label>
+
+            <p className="new-project-hint">
+              {t(
+                '点「选择父文件夹并创建」后，游戏手记会在你选的文件夹里新建同名子文件夹，写入 canvas.gnote.json 和 README.md。已有文件不会被删除。',
+              )}
+            </p>
+
+            <footer className="new-project-foot">
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={() => setNewProjectOpen(false)}
+              >
+                {t('取消')}
+              </button>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={!newProjectName.trim() || projectBusy}
+              >
+                <FolderPlus size={14} />
+                {t('选择父文件夹并创建')}
+              </button>
+            </footer>
+          </form>
+        </div>
+      )}
+
       {managerOpen && (
         <ProjectManager
           projects={projects}
           activeId={activeProjectId}
           busy={projectBusy}
           onAddFolder={() => void addProject()}
+          onCreateProject={openCreateProject}
           onSelect={(id) => {
             const target = projects.find((entry) => entry.id === id);
             if (target) void openProject(target);
@@ -4820,6 +5069,14 @@ export default function Workspace() {
             )}
             {node.type === 'level2d' && (
               <LevelEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {node.type === 'sprite2d' && (
+              <SpriteEditor
                 node={node}
                 active={active}
                 onChange={updateData}

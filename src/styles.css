@@ -169,13 +169,27 @@ button {
 }
 
 .topbar-divider {
+  flex: none;
   width: 1px;
-  height: 22px;
+  height: 24px;
+  margin: 0 2px;
   background: repeating-linear-gradient(
     to bottom,
     var(--line-strong) 0 4px,
     transparent 4px 8px
   );
+}
+
+.topbar .new-project-button {
+  border-style: dashed;
+  color: var(--accent-deep);
+  border-color: rgba(207, 117, 94, 0.5);
+  background: var(--surface-2);
+}
+
+.topbar .new-project-button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .project-name {
@@ -1244,7 +1258,20 @@ button {
     box-shadow 0.15s ease;
 }
 
+.field select {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
 .field input:focus,
+.field select:focus,
 .field-area:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -1560,6 +1587,22 @@ button {
   color: var(--ink-faint);
   font-size: 10.5px;
   line-height: 1.7;
+}
+
+.project-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+  max-width: 230px;
+  margin-top: 3px;
+}
+
+.project-empty-actions .primary-button,
+.project-empty-actions .ghost-button {
+  justify-content: center;
+  margin: 0;
 }
 
 .project-empty.compact {
@@ -1928,6 +1971,75 @@ button {
   animation: fade-in 0.16s ease;
 }
 
+.new-project-dialog {
+  width: min(500px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border: 2px solid var(--surface-highlight);
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow:
+    0 26px 70px rgba(61, 43, 28, 0.3),
+    0 0 0 1px rgba(166, 141, 115, 0.2);
+  animation: pop-in 0.2s ease;
+}
+
+.new-project-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.new-project-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.new-project-head strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.6px;
+}
+
+.new-project-head span {
+  color: var(--ink-faint);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.new-project-name span {
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.new-project-hint {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+  font-size: 9.5px;
+  line-height: 1.8;
+}
+
+.new-project-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.new-project-foot .primary-button {
+  margin: 0;
+}
+
 .project-manager {
   width: min(760px, 100%);
   max-height: min(780px, 92vh);
@@ -2205,6 +2317,82 @@ button {
   border-color: var(--danger);
   color: var(--danger);
   background: var(--accent-soft);
+}
+
+/* 新建项目：虚线卡片，和「添加已有文件夹」区分开 */
+.manager-create {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1.5px dashed rgba(207, 117, 94, 0.5);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, var(--surface-2), var(--surface-1));
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.manager-create:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.manager-create-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(207, 117, 94, 0.45);
+  background: var(--surface-1);
+  color: var(--accent);
+}
+
+.manager-create-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.manager-create-copy strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.4px;
+}
+
+.manager-create-copy small {
+  color: var(--ink-faint);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+.manager-create-action {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px dashed rgba(207, 117, 94, 0.5);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--accent-deep);
+  font-size: 9px;
+}
+
+.manager-create:hover .manager-create-action {
+  border-color: var(--accent);
+  background: var(--surface-2);
 }
 
 .manager-add {
@@ -5690,6 +5878,36 @@ button {
     linear-gradient(180deg, var(--surface-3) 0%, var(--paper) 100%);
 }
 
+.node-library-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 77;
+}
+
+.node-library-popup {
+  position: fixed;
+  z-index: 78;
+  width: 322px;
+  max-height: min(72vh, 560px);
+  border: 2px solid var(--surface-highlight);
+  border-right: 2px solid var(--surface-highlight);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow:
+    0 24px 60px rgba(61, 43, 28, 0.28),
+    0 0 0 1px rgba(166, 141, 115, 0.16);
+  overflow: hidden;
+  animation: pop-in 0.16s ease;
+}
+
+.node-library-popup .node-library-list {
+  max-height: 300px;
+}
+
+.node-library-popup .node-library-foot {
+  border-top: 1px dashed var(--line);
+}
+
 .node-library-head {
   flex: none;
   display: flex;
@@ -7760,6 +7978,319 @@ html[data-theme='dark'] .setting-section {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+
+/* ------------------------------------------------------------------ */
+/* 精灵动画编辑器                                                      */
+/* ------------------------------------------------------------------ */
+
+.editor-type.type-sprite2d {
+  color: #8a6a9c;
+  background: #f8f0fb;
+}
+
+.sprite-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 258px minmax(0, 1fr) 296px;
+}
+
+.sprite-side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--paper-2);
+}
+
+.sprite-side:first-child {
+  border-right: 1.5px dashed var(--line);
+}
+
+.sprite-side-right {
+  border-left: 1.5px dashed var(--line);
+}
+
+.sprite-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--paper);
+}
+
+.sprite-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 16px;
+  background-color: var(--surface-1);
+  background-image:
+    linear-gradient(45deg, rgba(166, 141, 115, 0.09) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(166, 141, 115, 0.09) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(166, 141, 115, 0.09) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(166, 141, 115, 0.09) 75%);
+  background-size: 22px 22px;
+  background-position: 0 0, 0 11px, 11px -11px, -11px 0;
+}
+
+.sprite-stage-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.sprite-stage-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.sprite-stage-empty strong {
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.sprite-stage-empty span {
+  font-size: 10px;
+}
+
+.sprite-stage-meta {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  display: flex;
+  gap: 10px;
+  padding: 4px 9px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: rgba(var(--surface-1-rgb), 0.86);
+  color: var(--ink-faint);
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.sprite-playback {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sprite-playback .level-tool {
+  height: 30px;
+}
+
+.sprite-play {
+  min-width: 78px;
+}
+
+.sprite-playback-loop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.sprite-playback-meta {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.sprite-timeline {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  min-height: 74px;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+}
+
+.sprite-timeline-frame {
+  position: relative;
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 2px 3px;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background-color: var(--surface-2);
+  background-repeat: no-repeat;
+  color: var(--ink-faint);
+  font-size: 8px;
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+
+.sprite-timeline-frame:hover {
+  border-color: var(--line-strong);
+}
+
+.sprite-timeline-frame.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.sprite-grid-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sprite-grid-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.sprite-grid-fields input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 10.5px;
+}
+
+.sprite-file-hint {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 9px;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+}
+
+.sprite-clips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sprite-clips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sprite-clips-head .level-tool {
+  width: 27px;
+  height: 25px;
+  padding: 0;
+}
+
+.sprite-clip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.sprite-clip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sprite-clip:hover {
+  background: rgba(var(--surface-1-rgb), 0.72);
+}
+
+.sprite-clip.active {
+  border-color: rgba(207, 117, 94, 0.45);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.sprite-clip-name {
+  overflow: hidden;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sprite-clip code {
+  color: var(--ink-faint);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 8.5px;
+}
+
+.sprite-selected-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.sprite-side-history {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+@media (max-width: 1100px) {
+  .sprite-editor-body {
+    grid-template-columns: 220px minmax(0, 1fr) 250px;
+  }
+}
+
+@media (max-width: 860px) {
+  .sprite-editor-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(360px, 1fr) auto;
+    overflow-y: auto;
+  }
+
+  .sprite-side:first-child {
+    border-right: none;
+    border-bottom: 1.5px dashed var(--line);
+  }
+
+  .sprite-side-right {
+    border-left: none;
+    border-top: 1.5px dashed var(--line);
+  }
 }
 
 .level3d-host {

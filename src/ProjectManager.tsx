@@ -23,6 +23,7 @@ type ProjectManagerProps = {
   activeId: string | null;
   busy: boolean;
   onAddFolder: () => void;
+  onCreateProject: () => void;
   onSelect: (id: string) => void;
   onReauthorize: (id: string) => void;
   onRemove: (id: string) => void;
@@ -35,6 +36,7 @@ export function ProjectManager({
   activeId,
   busy,
   onAddFolder,
+  onCreateProject,
   onSelect,
   onReauthorize,
   onRemove,
@@ -122,6 +124,25 @@ export function ProjectManager({
               )}
             </div>
           </div>
+
+          <button
+            className="manager-create"
+            onClick={onCreateProject}
+            disabled={busy}
+          >
+            <span className="manager-create-icon">
+              <FolderPlus size={18} />
+            </span>
+            <span className="manager-create-copy">
+              <strong>{t('新建设计项目')}</strong>
+              <small>
+                {t(
+                  '先选父文件夹，游戏手记会在里面新建同名子文件夹并写入空白画布。',
+                )}
+              </small>
+            </span>
+            <span className="manager-create-action">{t('开始')}</span>
+          </button>
 
           <div className="manager-section-title">
             <span>{t('已接入的项目')}</span>

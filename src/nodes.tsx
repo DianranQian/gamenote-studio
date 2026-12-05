@@ -55,6 +55,11 @@ import { parseLevelText } from './lib/project';
 import { DEFAULT_ROLE, LEVEL_MAP, ROLE_COLORS } from './lib/level';
 import { buildSceneGroup } from './lib/scene3d';
 import { readImageFile, readSpriteFile } from './lib/image';
+import {
+  spriteActiveClip,
+  spriteFrameRect,
+  spriteSheetRows,
+} from './lib/sprite';
 import { useCanvasNav } from './canvas-nav';
 import { useEditor } from './editor-nav';
 import { useMediaViewer } from './media-viewer-nav';
@@ -311,6 +316,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
   selected,
 }: NodeProps<Sprite2DNode>) {
   const { updateNodeData } = useReactFlow();
+  const openEditor = useEditor();
   const fileRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
@@ -320,18 +326,22 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
 
   const frameWidth = Math.max(1, Math.round(data.frameWidth || 32));
   const frameHeight = Math.max(1, Math.round(data.frameHeight || 32));
-  const frames = Math.max(1, Math.round(data.frames || 1));
-  const columns = Math.max(1, Math.round(data.columns || frames));
-  const fps = Math.max(1, Math.min(60, Math.round(data.fps || 8)));
-  const loop = data.loop !== false;
+  const columns = Math.max(1, Math.round(data.columns || 4));
+  const activeClip = spriteActiveClip(data);
+  const frames = Math.max(1, Math.round(activeClip.count));
+  const fps = Math.max(1, Math.min(60, Math.round(activeClip.fps)));
+  const loop = activeClip.loop;
 
   const chooseFile = () => fileRef.current?.click();
 
   const applySpriteFile = async (file: File) => {
-    const patch = await readSpriteFile(file, data);
+    const rows = spriteSheetRows(data, columns);
+    const patch = await readSpriteFile(file, { ...data, rows });
     updateNodeData(id, {
       ...data,
       ...patch,
+      clips: data.clips,
+      activeClipId: data.activeClipId,
       fps: data.fps || 8,
       loop: data.loop !== false,
     });
@@ -340,8 +350,10 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
   useEffect(() => {
     frameRef.current = 0;
     startRef.current = performance.now();
-    if (counterRef.current) counterRef.current.textContent = `1/${frames}`;
-  }, [data.src, frames]);
+    if (counterRef.current) {
+      counterRef.current.textContent = `1/${frames} · ${activeClip.name}`;
+    }
+  }, [activeClip.name, data.src, frames]);
 
   useEffect(() => {
     if (playing) {
@@ -388,7 +400,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       }
       frameRef.current = index;
       if (index !== lastIndex && counterRef.current) {
-        counterRef.current.textContent = `${index + 1}/${frames}`;
+        counterRef.current.textContent = `${index + 1}/${frames} · ${activeClip.name}`;
       }
       lastIndex = index;
 
@@ -397,8 +409,13 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingEnabled = false;
 
-      const sourceX = (index % columns) * frameWidth;
-      const sourceY = Math.floor(index / columns) * frameHeight;
+      const rect = spriteFrameRect(
+        activeClip,
+        index,
+        columns,
+        frameWidth,
+        frameHeight,
+      );
       const scale = Math.min(
         canvas.width / frameWidth,
         canvas.height / frameHeight,
@@ -407,10 +424,10 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       const drawHeight = frameHeight * scale;
       context.drawImage(
         image,
-        sourceX,
-        sourceY,
-        frameWidth,
-        frameHeight,
+        rect.sx,
+        rect.sy,
+        rect.sw,
+        rect.sh,
         Math.round((canvas.width - drawWidth) / 2),
         Math.round((canvas.height - drawHeight) / 2),
         Math.round(drawWidth),
@@ -424,6 +441,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       observer.disconnect();
     };
   }, [
+    activeClip,
     columns,
     data.src,
     fps,
@@ -445,6 +463,14 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
           <>
             <button
               className="node-action nodrag"
+              onClick={() => openEditor(id)}
+              title={t('打开精灵动画编辑器')}
+            >
+              <Maximize2 size={11} />
+              {t('编辑')}
+            </button>
+            <button
+              className="node-action nodrag"
               onClick={() => setPlaying((value) => !value)}
               title={playing ? t('暂停动画') : t('播放动画')}
             >
@@ -463,7 +489,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       </div>
       <div
         className="sprite-body nodrag"
-        onDoubleClick={chooseFile}
+        onDoubleClick={data.src ? () => openEditor(id) : chooseFile}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) {
             event.preventDefault();
@@ -479,13 +505,13 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
           event.stopPropagation();
           void applySpriteFile(file);
         }}
-        title={data.src ? t('双击替换精灵图') : t('拖入精灵图或点「选择精灵图」')}
+        title={data.src ? t('双击打开精灵动画编辑器') : t('拖入精灵图或点「选择精灵图」')}
       >
         {data.src ? (
           <>
             <canvas ref={canvasRef} className="sprite-canvas" />
             <div className="sprite-overlay">
-              <span ref={counterRef}>1/{frames}</span>
+              <span ref={counterRef}>1/{frames} · {activeClip.name}</span>
               <span>{fps} FPS</span>
             </div>
           </>

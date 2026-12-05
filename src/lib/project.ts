@@ -363,7 +363,9 @@ type DirectoryPicker = (options?: {
 }) => Promise<FileSystemDirectoryHandle>;
 
 /** 打开系统文件夹选择器；用户取消时返回 null。 */
-export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null> {
+export async function pickDirectory(
+  mode: 'read' | 'readwrite' = 'read',
+): Promise<FileSystemDirectoryHandle | null> {
   const picker = (
     window as typeof window & { showDirectoryPicker?: DirectoryPicker }
   ).showDirectoryPicker;
@@ -373,13 +375,34 @@ export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null>
   }
 
   try {
-    return await picker({ mode: 'read' });
+    return await picker({ mode });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return null;
     }
     throw error;
   }
+}
+
+/**
+ * 新建项目：先在系统选择器里选一个父文件夹，再在里面创建同名子文件夹。
+ * 返回已有标记，方便调用方在重名时让用户确认。
+ */
+export async function createProjectDirectory(
+  name: string,
+): Promise<{ root: FileSystemDirectoryHandle; existed: boolean } | null> {
+  const parent = await pickDirectory('readwrite');
+  if (!parent) return null;
+  const safe =
+    name.replace(/[\\/:*?"<>|]/g, '-').trim().slice(0, 60) || 'design-project';
+  let existed = true;
+  try {
+    await parent.getDirectoryHandle(safe);
+  } catch {
+    existed = false;
+  }
+  const root = await parent.getDirectoryHandle(safe, { create: true });
+  return { root, existed };
 }
 
 /** 兼容旧调用：选文件夹并扫描成一个项目。 */

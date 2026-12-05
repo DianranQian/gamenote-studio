@@ -19,6 +19,11 @@ import {
   type VideoData,
 } from './types';
 import { readImageFile, readSpriteFile } from './lib/image';
+import {
+  normalizeSpriteClips,
+  spriteActiveClip,
+  spriteSheetRows,
+} from './lib/sprite';
 import { useI18n, translate } from './lib/i18n';
 
 type InspectorProps = {
@@ -46,6 +51,7 @@ type InspectorProps = {
   onAi?: () => void;
   onOpenLevelEditor?: () => void;
   onOpenSceneEditor?: () => void;
+  onOpenSpriteEditor?: () => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -268,6 +274,7 @@ export function Inspector({
   onAi,
   onOpenLevelEditor,
   onOpenSceneEditor,
+  onOpenSpriteEditor,
 }: InspectorProps) {
   const { t } = useI18n();
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -278,6 +285,22 @@ export function Inspector({
   const height = Math.round(
     node?.measured?.height ?? Number(node?.style?.height ?? 0),
   );
+
+  const spriteClips =
+    node?.type === 'sprite2d'
+      ? normalizeSpriteClips(node.data as Sprite2DData)
+      : [];
+  const activeSpriteClip =
+    node?.type === 'sprite2d'
+      ? spriteActiveClip(node.data as Sprite2DData)
+      : null;
+  const spriteRows =
+    node?.type === 'sprite2d'
+      ? spriteSheetRows(
+          node.data as Sprite2DData,
+          Math.max(1, Number((node.data as Sprite2DData).columns) || 4),
+        )
+      : 1;
 
   return (
     <aside className="inspector">
@@ -630,18 +653,8 @@ export function Inspector({
                     />
                   </label>
                   <label className="field">
-                    <span>{t('总帧数')}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={512}
-                      value={(node.data as Sprite2DData).frames ?? 4}
-                      onChange={(event) =>
-                        onData(node.id, {
-                          frames: Math.max(1, Number(event.target.value) || 1),
-                        })
-                      }
-                    />
+                    <span>{t('动作数')}</span>
+                    <input type="number" value={spriteClips.length} disabled />
                   </label>
                 </div>
                 <div className="field-row">
@@ -673,31 +686,28 @@ export function Inspector({
                   </label>
                 </div>
                 <label className="field">
-                  <span>
-                    {t('播放速度')} · {(node.data as Sprite2DData).fps ?? 8} FPS
-                  </span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={30}
-                    step={1}
-                    value={(node.data as Sprite2DData).fps ?? 8}
-                    onChange={(event) =>
+                  <span>{t('当前动作')}</span>
+                  <select
+                    value={activeSpriteClip?.id ?? ''}
+                    onChange={(event) => {
+                      const clip = spriteClips.find(
+                        (item) => item.id === event.target.value,
+                      );
+                      if (!clip) return;
                       onData(node.id, {
-                        fps: Math.max(1, Number(event.target.value) || 1),
-                      })
-                    }
-                  />
-                </label>
-                <label className="field edge-check">
-                  <input
-                    type="checkbox"
-                    checked={(node.data as Sprite2DData).loop !== false}
-                    onChange={(event) =>
-                      onData(node.id, { loop: event.target.checked })
-                    }
-                  />
-                  <span>{t('循环播放')}</span>
+                        activeClipId: clip.id,
+                        frames: clip.count,
+                        fps: clip.fps,
+                        loop: clip.loop,
+                      });
+                    }}
+                  >
+                    {spriteClips.map((clip) => (
+                      <option key={clip.id} value={clip.id}>
+                        {clip.name} · {t('行 {row}', { row: clip.row + 1 })}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <input
                   ref={spriteInputRef}
@@ -708,16 +718,16 @@ export function Inspector({
                     const file = event.target.files?.[0];
                     event.target.value = '';
                     if (!file) return;
-                    const patch = await readSpriteFile(
-                      file,
-                      node.data as Sprite2DData,
-                    );
+                    const patch = await readSpriteFile(file, {
+                      ...(node.data as Sprite2DData),
+                      rows: spriteRows,
+                    });
                     onData(node.id, patch);
                   }}
                 />
                 <p className="inspector-hint">
                   {t(
-                    '整张精灵图按「列数 × 行数」切帧。导入后会自动按列数算单帧宽高，也可以手动改。',
+                    '一个动作取图集同一行的一段连续帧。详细切帧、时间轴和多方向动作在精灵动画编辑器里。',
                   )}
                 </p>
               </>
@@ -758,6 +768,16 @@ export function Inspector({
           )}
 
           <div className="inspector-actions">
+            {onOpenSpriteEditor && node.type === 'sprite2d' && (
+              <button
+                className="ghost-button sprite-entry"
+                onClick={onOpenSpriteEditor}
+                title={t('打开精灵动画编辑器')}
+              >
+                <PersonStanding size={14} />
+                {t('编辑精灵')}
+              </button>
+            )}
             {onOpenSceneEditor && node.type === 'level3d' && (
               <button
                 className="ghost-button scene-entry"
