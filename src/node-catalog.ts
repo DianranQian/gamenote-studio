@@ -121,7 +121,7 @@ export const NODE_CATALOG: NodeCatalogItem[] = [
     kind: 'level2d',
     label: '2D 关卡',
     shortLabel: '2D',
-    description: '瓦片地图、关卡草图与图层预览。',
+    description: '可编辑的瓦片地图：画笔、填充、增删行列。',
     category: 'media',
     icon: Layers,
     shortcut: '2',

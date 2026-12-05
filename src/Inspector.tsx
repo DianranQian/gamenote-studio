@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Edge } from '@xyflow/react';
-import { ArrowLeftRight, Bot, Copy, Image as ImageIcon, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Bot, Copy, Grid3x3, Image as ImageIcon, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import { isFileCapableNode } from './lib/node-files';
 import {
@@ -42,6 +42,7 @@ type InspectorProps = {
   contentFilesEnabled?: boolean;
   onFileBacked?: (id: string, fileBacked: boolean | undefined) => void;
   onAi?: () => void;
+  onOpenLevelEditor?: () => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -262,6 +263,7 @@ export function Inspector({
   contentFilesEnabled = true,
   onFileBacked,
   onAi,
+  onOpenLevelEditor,
 }: InspectorProps) {
   const { t } = useI18n();
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -596,6 +598,16 @@ export function Inspector({
           )}
 
           <div className="inspector-actions">
+            {onOpenLevelEditor && node.type === 'level2d' && (
+              <button
+                className="ghost-button level-entry"
+                onClick={onOpenLevelEditor}
+                title={t('打开 2D 关卡编辑器')}
+              >
+                <Grid3x3 size={14} />
+                {t('编辑关卡')}
+              </button>
+            )}
             {onAi && isFileCapableNode(node) && (
               <button
                 className="ghost-button ai-entry"

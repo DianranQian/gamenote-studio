@@ -48,6 +48,7 @@ import type {
 } from './types';
 import { renderMarkdown } from './lib/markdown';
 import { parseLevelText } from './lib/project';
+import { DEFAULT_ROLE, LEVEL_MAP, ROLE_COLORS } from './lib/level';
 import { readImageFile } from './lib/image';
 import { useCanvasNav } from './canvas-nav';
 import { useEditor } from './editor-nav';
@@ -1245,46 +1246,6 @@ export const Model3DNodeView = memo(function Model3DNodeView({
 /* 2D 关卡                                                              */
 /* ------------------------------------------------------------------ */
 
-const LEVEL_MAP = [
-  '####################',
-  '#....T.....~~~~....#',
-  '#..........~~~~....#',
-  '#..####....~~~~..T.#',
-  '#..#..#...........#.#',
-  '#..#..#..=====....#.#',
-  '#..####..=...=....#.#',
-  '#........=...=......#',
-  '#...T....=====..###.#',
-  '#................#..#',
-  '#....~~~~........#..#',
-  '#....~~~~...........#',
-  '####################',
-];
-
-const DEFAULT_ROLE: Record<string, string> = {
-  '#': 'stone',
-  '.': 'grass',
-  '~': 'water',
-  '=': 'path',
-  T: 'tree',
-};
-
-const ROLE_COLORS: Record<string, string> = {
-  stone: '#a89377',
-  frame: '#a89377',
-  grass: '#a9c487',
-  canvas: '#a9c487',
-  water: '#8fc0cf',
-  info: '#8fc0cf',
-  path: '#d9b98a',
-  panel: '#d9b98a',
-  tree: '#a6c185',
-  accent: '#e8b56a',
-  spawn: '#e8b56a',
-  note: '#d9695a',
-  memory: '#e2a94a',
-};
-
 export const Level2DNodeView = memo(function Level2DNodeView({
   id,
   data,
@@ -1293,6 +1254,7 @@ export const Level2DNodeView = memo(function Level2DNodeView({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { updateNodeData } = useReactFlow();
+  const openEditor = useEditor();
   const [error, setError] = useState('');
 
   const chooseFile = () => fileRef.current?.click();
@@ -1528,6 +1490,13 @@ export const Level2DNodeView = memo(function Level2DNodeView({
         <span className="node-badge">{t('瓦片')}</span>
         <button
           className="node-action nodrag"
+          onClick={() => openEditor(id)}
+          title={t('打开 2D 关卡编辑器')}
+        >
+          {t('编辑')}
+        </button>
+        <button
+          className="node-action nodrag"
           onClick={chooseFile}
           title={t('替换 2D 地图')}
         >
@@ -1550,9 +1519,9 @@ export const Level2DNodeView = memo(function Level2DNodeView({
         className="level-host"
         onDoubleClick={(event) => {
           event.stopPropagation();
-          chooseFile();
+          openEditor(id);
         }}
-        title={t('双击替换地图')}
+        title={t('拖动移动 · 双击打开编辑器')}
       >
         <canvas ref={canvasRef} />
       </div>

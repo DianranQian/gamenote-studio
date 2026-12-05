@@ -1,0 +1,513 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Brush,
+  Check,
+  Download,
+  Eraser,
+  FolderOpen,
+  Grid3x3,
+  PaintBucket,
+  Redo2,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
+import type { AppNode, Level2DData } from './types';
+import { useI18n } from './lib/i18n';
+import {
+  charForRole,
+  floodFillRows,
+  LEVEL_ROLE_META,
+  normalizeLevel,
+  resizeRows,
+  roleColor,
+  roleForChar,
+} from './lib/level';
+
+type LevelEditorProps = {
+  node: AppNode;
+  onChange: (id: string, patch: Record<string, unknown>) => void;
+  onClose: () => void;
+};
+
+type Tool = 'brush' | 'eraser' | 'fill';
+
+type Snapshot = {
+  rows: string[];
+  legend: Record<string, string>;
+};
+
+type Cell = { x: number; y: number };
+
+const MAX_HISTORY = 60;
+
+function clampSize(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
+  const { t } = useI18n();
+  const data = node.data as Level2DData;
+  const ref = data.ref;
+
+  const initial = useMemo(
+    () => normalizeLevel(data.rows, data.legend),
+    // 只在打开某个节点时初始化一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.id],
+  );
+  const initialKey = useMemo(
+    () =>
+      JSON.stringify({
+        label: data.label,
+        rows: initial.rows,
+        legend: initial.legend,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.id],
+  );
+
+  const [rows, setRows] = useState(initial.rows);
+  const [legend, setLegend] = useState(initial.legend);
+  const [label, setLabel] = useState(data.label || t('2D 关卡'));
+  const [tool, setTool] = useState<Tool>('brush');
+  const [role, setRole] = useState('canvas');
+  const [paintChar, setPaintChar] = useState('.');
+  const [hover, setHover] = useState<Cell | null>(null);
+  const [past, setPast] = useState<Snapshot[]>([]);
+  const [future, setFuture] = useState<Snapshot[]>([]);
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  const paintingRef = useRef(false);
+  const width = rows[0]?.length ?? 0;
+  const height = rows.length;
+
+  const [widthDraft, setWidthDraft] = useState(String(width));
+  const [heightDraft, setHeightDraft] = useState(String(height));
+  useEffect(() => setWidthDraft(String(width)), [width]);
+  useEffect(() => setHeightDraft(String(height)), [height]);
+
+  const dirty = useMemo(
+    () => JSON.stringify({ label, rows, legend }) !== initialKey,
+    [label, rows, legend, initialKey],
+  );
+
+  const pushHistory = useCallback(() => {
+    setPast((current) => [
+      ...current.slice(-(MAX_HISTORY - 1)),
+      { rows, legend },
+    ]);
+    setFuture([]);
+  }, [rows, legend]);
+
+  const undo = useCallback(() => {
+    if (past.length === 0) return;
+    const previous = past[past.length - 1];
+    setPast(past.slice(0, -1));
+    setFuture([...future, { rows, legend }]);
+    setRows(previous.rows);
+    setLegend(previous.legend);
+  }, [past, future, rows, legend]);
+
+  const redo = useCallback(() => {
+    if (future.length === 0) return;
+    const next = future[future.length - 1];
+    setFuture(future.slice(0, -1));
+    setPast([...past, { rows, legend }]);
+    setRows(next.rows);
+    setLegend(next.legend);
+  }, [past, future, rows, legend]);
+
+  const chooseRole = useCallback(
+    (nextRole: string) => {
+      const char = charForRole(nextRole, legend);
+      setRole(nextRole);
+      setPaintChar(char);
+      setLegend((current) =>
+        current[char] === nextRole
+          ? current
+          : { ...current, [char]: nextRole },
+      );
+      setTool('brush');
+    },
+    [legend],
+  );
+
+  const close = useCallback(() => {
+    if (dirty && !window.confirm(t('有未保存的修改，确定关闭吗？'))) return;
+    onClose();
+  }, [dirty, onClose, t]);
+
+  const save = useCallback(() => {
+    onChange(node.id, {
+      label: label.trim() || t('2D 关卡'),
+      rows,
+      legend,
+    });
+    onClose();
+  }, [legend, label, node.id, onChange, onClose, rows, t]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        save();
+        return;
+      }
+      if (typing) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
+      }
+      if (event.key.toLowerCase() === 'b') setTool('brush');
+      if (event.key.toLowerCase() === 'e') setTool('eraser');
+      if (event.key.toLowerCase() === 'g') setTool('fill');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [close, redo, save, undo]);
+
+  const cellFromEvent = (event: React.PointerEvent): Cell | null => {
+    const grid = gridRef.current;
+    if (!grid) return null;
+    const rect = grid.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const x = Math.floor(((event.clientX - rect.left) / rect.width) * width);
+    const y = Math.floor(((event.clientY - rect.top) / rect.height) * height);
+    if (x < 0 || y < 0 || x >= width || y >= height) return null;
+    return { x, y };
+  };
+
+  const onPointerDown = (event: React.PointerEvent) => {
+    const cell = cellFromEvent(event);
+    if (!cell) return;
+    event.preventDefault();
+
+    if (event.altKey) {
+      const char = rows[cell.y]?.[cell.x] ?? ' ';
+      const picked = roleForChar(char, legend);
+      if (picked) {
+        setRole(picked);
+        setPaintChar(char);
+        setTool('brush');
+      }
+      return;
+    }
+
+    gridRef.current?.setPointerCapture(event.pointerId);
+    pushHistory();
+
+    if (tool === 'fill') {
+      setRows((current) => floodFillRows(current, cell.x, cell.y, paintChar));
+      return;
+    }
+
+    paintingRef.current = true;
+    const char = tool === 'eraser' ? ' ' : paintChar;
+    setRows((current) =>
+      current.map((row, y) =>
+        y === cell.y ? `${row.slice(0, cell.x)}${char}${row.slice(cell.x + 1)}` : row,
+      ),
+    );
+  };
+
+  const onPointerMove = (event: React.PointerEvent) => {
+    const cell = cellFromEvent(event);
+    setHover(cell);
+    if (!paintingRef.current || !cell || tool === 'fill') return;
+    const char = tool === 'eraser' ? ' ' : paintChar;
+    setRows((current) => {
+      if (current[cell.y]?.[cell.x] === char) return current;
+      return current.map((row, y) =>
+        y === cell.y ? `${row.slice(0, cell.x)}${char}${row.slice(cell.x + 1)}` : row,
+      );
+    });
+  };
+
+  const endStroke = (event: React.PointerEvent) => {
+    paintingRef.current = false;
+    gridRef.current?.releasePointerCapture?.(event.pointerId);
+  };
+
+  const applySize = () => {
+    const nextWidth = clampSize(Number(widthDraft), 4, 80);
+    const nextHeight = clampSize(Number(heightDraft), 4, 60);
+    if (nextWidth === width && nextHeight === height) return;
+    pushHistory();
+    setRows((current) => resizeRows(current, nextWidth, nextHeight, ' '));
+  };
+
+  const clearMap = () => {
+    if (!window.confirm(t('清空整张地图？'))) return;
+    pushHistory();
+    setRows((current) => current.map((row) => ' '.repeat(row.length)));
+  };
+
+  const exportLevel = () => {
+    const payload = {
+      name: label.trim() || t('2D 关卡'),
+      width,
+      height,
+      legend,
+      rows,
+    };
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${(label || 'level').replace(/[\\/:*?"<>|]+/g, '-')}.glevel.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const tools: { id: Tool; label: string; icon: typeof Brush; key: string }[] = [
+    { id: 'brush', label: t('画笔'), icon: Brush, key: 'B' },
+    { id: 'eraser', label: t('橡皮'), icon: Eraser, key: 'E' },
+    { id: 'fill', label: t('填充'), icon: PaintBucket, key: 'G' },
+  ];
+
+  return (
+    <div
+      className="editor-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <section
+        className="level-editor"
+        role="dialog"
+        aria-label={t('2D 关卡编辑器')}
+      >
+        <header className="editor-head">
+          <div className="editor-head-title">
+            <span className="editor-type type-level">
+              <Grid3x3 size={15} />
+            </span>
+            <div>
+              <strong>{t('2D 关卡编辑器')}</strong>
+              {ref?.path && (
+                <span className="editor-source" title={ref.path}>
+                  <FolderOpen size={10} />
+                  {ref.path}
+                </span>
+              )}
+            </div>
+          </div>
+          <button className="icon-button" onClick={close} title={t('关闭编辑器')}>
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="level-editor-body">
+          <aside className="level-editor-side">
+            <label className="level-name">
+              <span>{t('关卡名称')}</span>
+              <input
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+                placeholder={t('2D 关卡')}
+              />
+            </label>
+
+            <div className="level-tool-row">
+              {tools.map((entry) => {
+                const Icon = entry.icon;
+                return (
+                  <button
+                    key={entry.id}
+                    className={`level-tool ${tool === entry.id ? 'active' : ''}`}
+                    onClick={() => setTool(entry.id)}
+                    title={`${entry.label} (${entry.key})`}
+                  >
+                    <Icon size={14} />
+                    {entry.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="level-tool-row level-history-row">
+              <button
+                className="level-tool"
+                onClick={undo}
+                disabled={past.length === 0}
+                title={t('撤销')}
+              >
+                <Undo2 size={14} />
+              </button>
+              <button
+                className="level-tool"
+                onClick={redo}
+                disabled={future.length === 0}
+                title={t('重做')}
+              >
+                <Redo2 size={14} />
+              </button>
+              <button
+                className="level-tool"
+                onClick={clearMap}
+                title={t('清空整张地图')}
+              >
+                <Trash2 size={14} />
+                {t('清空')}
+              </button>
+              <button
+                className="level-tool"
+                onClick={exportLevel}
+                title={t('导出 .glevel.json')}
+              >
+                <Download size={14} />
+                {t('导出')}
+              </button>
+            </div>
+
+            <div className="level-palette">
+              <span className="level-side-title">{t('调色板')}</span>
+              {LEVEL_ROLE_META.map((item) => {
+                const active = role === item.role;
+                return (
+                  <button
+                    key={item.role}
+                    className={`level-palette-item ${active ? 'active' : ''}`}
+                    onClick={() => chooseRole(item.role)}
+                  >
+                    <span
+                      className="level-swatch"
+                      style={{ background: item.color }}
+                    />
+                    <span className="level-palette-label">{t(item.label)}</span>
+                    <code>{charForRole(item.role, legend)}</code>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="level-size">
+              <span className="level-side-title">{t('地图尺寸')}</span>
+              <label>
+                <span>{t('宽')}</span>
+                <input
+                  type="number"
+                  min={4}
+                  max={80}
+                  value={widthDraft}
+                  onChange={(event) => setWidthDraft(event.target.value)}
+                  onBlur={applySize}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                  }}
+                />
+              </label>
+              <label>
+                <span>{t('高')}</span>
+                <input
+                  type="number"
+                  min={4}
+                  max={60}
+                  value={heightDraft}
+                  onChange={(event) => setHeightDraft(event.target.value)}
+                  onBlur={applySize}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                  }}
+                />
+              </label>
+              <small>{t('{width} × {height} 格', { width, height })}</small>
+            </div>
+
+            <p className="level-hint">
+              {t('拖动涂格子 · Alt 点击吸取角色 · 双击节点重新打开')}
+            </p>
+          </aside>
+
+          <main className="level-editor-main">
+            <div className="level-grid-meta">
+              <span>
+                {hover
+                  ? t('坐标 {x}, {y}', {
+                      x: hover.x + 1,
+                      y: hover.y + 1,
+                    })
+                  : t('把鼠标移到格子上查看坐标')}
+              </span>
+              <span>
+                {t('{width} × {height}', { width, height })}
+              </span>
+            </div>
+            <div className="level-grid-wrap">
+              <div
+                ref={gridRef}
+                className={`level-grid tool-${tool}`}
+                style={{
+                  gridTemplateColumns: `repeat(${width}, 1fr)`,
+                  aspectRatio: `${width} / ${height}`,
+                }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={endStroke}
+                onPointerCancel={endStroke}
+                onPointerLeave={() => {
+                  paintingRef.current = false;
+                  setHover(null);
+                }}
+              >
+                {rows.map((row, y) =>
+                  [...row].map((char, x) => {
+                    const cellRole = roleForChar(char, legend);
+                    return (
+                      <div
+                        key={`${x}-${y}`}
+                        className={`level-cell ${
+                          cellRole ? `role-${cellRole}` : 'is-empty'
+                        } ${
+                          hover?.x === x && hover?.y === y ? 'is-hover' : ''
+                        }`}
+                        style={
+                          cellRole
+                            ? { background: roleColor(cellRole) }
+                            : undefined
+                        }
+                      />
+                    );
+                  }),
+                )}
+              </div>
+            </div>
+          </main>
+        </div>
+
+        <footer className="editor-foot">
+          <span className="level-foot-hint">
+            {t('空格子会被渲染器忽略 · 保存后写回节点数据')}
+          </span>
+          <div className="level-foot-actions">
+            <button className="ghost-button" onClick={close}>
+              {t('取消')}
+            </button>
+            <button className="primary-button" onClick={save}>
+              <Check size={14} />
+              {t('保存关卡')}
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
+  );
+}

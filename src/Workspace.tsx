@@ -74,6 +74,7 @@ import {
 import { NodeLibrary } from './NodeLibrary';
 import { ProjectManager } from './ProjectManager';
 import { ProjectPanel } from './ProjectPanel';
+import { LevelEditor } from './LevelEditor';
 import { TextEditor } from './TextEditor';
 import { UiEditor } from './UiEditor';
 import { VideoPlayer } from './VideoPlayer';
@@ -680,6 +681,7 @@ export default function Workspace() {
     () => saved?.routes ?? [],
   );
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [editingLevelId, setEditingLevelId] = useState<string | null>(null);
   const [editingUiId, setEditingUiId] = useState<string | null>(null);
   const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
   const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
@@ -784,6 +786,8 @@ export default function Workspace() {
   const canvasPath = currentRoute?.path ?? CANVAS_FILE;
   const editingNode =
     nodes.find((node) => node.id === editingNodeId) ?? null;
+  const editingLevelNode =
+    nodes.find((node) => node.id === editingLevelId) ?? null;
   const editingUiNode = nodes.find((node) => node.id === editingUiId) ?? null;
   const editingBoardNode =
     nodes.find((node) => node.id === editingBoardId) ?? null;
@@ -1166,6 +1170,10 @@ export default function Workspace() {
       const node = nodes.find((entry) => entry.id === id);
       if (node?.draggable === false) {
         showToast(t('节点已锁定，先解锁再编辑'));
+        return;
+      }
+      if (node?.type === 'level2d') {
+        setEditingLevelId(id);
         return;
       }
       setEditingNodeId(id);
@@ -4580,6 +4588,9 @@ export default function Workspace() {
             contentFilesEnabled={contentFilesEnabled}
             onFileBacked={setNodeFileBacked}
             onAi={() => setAiOpen(true)}
+            onOpenLevelEditor={() => {
+              if (selectedNode) setEditingLevelId(selectedNode.id);
+            }}
           />
         )}
       </div>
@@ -4643,6 +4654,14 @@ export default function Workspace() {
           onClose={() => setAiOpen(false)}
           onOpenSettings={() => setSettingsOpen(true)}
           onApply={applyAiProposal}
+        />
+      )}
+
+      {editingLevelNode && (
+        <LevelEditor
+          node={editingLevelNode}
+          onChange={updateData}
+          onClose={() => setEditingLevelId(null)}
         />
       )}
 
