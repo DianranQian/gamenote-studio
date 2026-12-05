@@ -53,7 +53,7 @@ export function ProjectManager({
         <header className="manager-head">
           <div>
             <strong>项目管理</strong>
-            <span>接入本地文件夹，资源原地读取，不复制。</span>
+            <span>一个文件夹 = 一个独立项目，各自一张画布，资源原地读取不复制。</span>
           </div>
           <button className="icon-button" onClick={onClose} title="关闭项目管理">
             <X size={16} />
@@ -170,7 +170,7 @@ export function ProjectManager({
                             className="mini-button"
                             onClick={() => onSelect(project.id)}
                           >
-                            设为当前
+                            切换到此项目
                           </button>
                         )}
                         <button
@@ -215,8 +215,8 @@ export function ProjectManager({
           </div>
 
           <p className="manager-foot">
-            文件夹句柄保存在本地 IndexedDB；下次打开会尝试恢复并查询读取权限。
-            桌面版会改为原生目录选择，不再需要浏览器授权。
+            每个项目的画布与子画布分别保存在本地，互不合并。
+            文件夹句柄保存在本地 IndexedDB，下次打开会尝试恢复并查询读取权限。
           </p>
         </div>
       </section>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   Box,
   ChevronDown,
@@ -237,21 +237,27 @@ export function ProjectPanel({
             {busy ? '正在读取…' : '添加文件夹'}
           </button>
           <small>
-            可以同时接入多个文件夹；下次打开会记住它们，读取权限由浏览器确认。
+            可以接入多个文件夹，每个文件夹是独立项目、独立画布；
+            下次打开会记住它们，读取权限由浏览器确认。
           </small>
         </div>
       ) : (
         <>
           <div className="folder-tabs">
-            {projects.map((project) => {
+            <div className="folder-tabs-label">
+              <span>项目</span>
+              <small>{projects.length} 个 · 各自独立画布</small>
+            </div>
+            {projects.map((project, index) => {
               const isActive = project.id === activeId;
               return (
-                <div
-                  key={project.id}
-                  className={`folder-tab ${isActive ? 'active' : ''} ${
-                    project.authorized ? '' : 'locked'
-                  }`}
-                >
+                <Fragment key={project.id}>
+                  {index > 0 && <span className="folder-tab-sep" />}
+                  <div
+                    className={`folder-tab ${isActive ? 'active' : ''} ${
+                      project.authorized ? '' : 'locked'
+                    }`}
+                  >
                   <button
                     className="folder-tab-main"
                     onClick={() =>
@@ -280,7 +286,8 @@ export function ProjectPanel({
                   >
                     <X size={11} />
                   </button>
-                </div>
+                  </div>
+                </Fragment>
               );
             })}
           </div>
@@ -327,7 +334,7 @@ export function ProjectPanel({
                   </div>
 
                   <div className="project-foot">
-                    拖到画布 · 双击放到中间 · 多个文件夹可并排
+                    这是「{displayProjectName(active)}」的画布与资源 · 拖到画布或双击居中
                   </div>
                 </>
               ) : (

@@ -6185,3 +6185,31 @@ button {
     padding: 14px;
   }
 }
+
+/* 资源库：项目之间用分界线明确隔开 */
+.folder-tabs {
+  max-height: 176px;
+  gap: 0;
+}
+
+.folder-tabs-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 6px 6px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  letter-spacing: 0.4px;
+}
+
+.folder-tabs-label small {
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
+
+.folder-tab-sep {
+  height: 1px;
+  flex: none;
+  margin: 4px 8px;
+  border-top: 1px dashed var(--line);
+}

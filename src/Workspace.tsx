@@ -97,6 +97,7 @@ import {
   saveFolderHandle,
 } from './lib/folders';
 import {
+  SAMPLE_FOLDER,
   buildSampleCanvas,
   displayProjectName,
   withSampleAlias,
@@ -150,8 +151,21 @@ import {
 import './styles.css';
 
 const STORAGE_KEY = 'gamenote-studio.workspace.v2';
+/** 旧版把所有项目画布塞进一个键；保留它只用于一次性迁移。 */
+const LEGACY_PROJECT_WORKSPACES_KEY = 'gamenote-studio.project-workspaces.v1';
+const PROJECT_WORKSPACE_PREFIX = 'gamenote-studio.workspace.project.';
+const ACTIVE_PROJECT_KEY = 'gamenote-studio.active-project';
+const SCRATCH_PROJECT = '__scratch';
 
 type Snapshot = { nodes: AppNode[]; edges: Edge[] };
+
+type CanvasRoute = {
+  projectId: string;
+  path: string;
+  title: string;
+};
+
+type WorkspaceSnapshot = Snapshot & { routes: CanvasRoute[] };
 
 type EditMode = 'select' | 'hand' | 'connect';
 
@@ -233,17 +247,141 @@ const MIND_LAYOUTS: { id: MindLayout; label: string; hint: string }[] = [
   { id: 'radial', label: '放射状', hint: '根在中心，向四周扩散' },
 ];
 
-type CanvasRoute = {
-  projectId: string;
-  path: string;
-  title: string;
-};
-
-function serializeWorkspace(nodes: AppNode[], edges: Edge[]): string {
+function serializeWorkspace(
+  nodes: AppNode[],
+  edges: Edge[],
+  routes: CanvasRoute[],
+): string {
   return JSON.stringify({
     nodes: stripTransient(stripReferencedMedia(nodes)),
     edges: edges.map((edge) => ({ ...edge, selected: false })),
+    routes,
   });
+}
+
+function isCanvasRoute(value: unknown): value is CanvasRoute {
+  if (!value || typeof value !== 'object') return false;
+  const route = value as Record<string, unknown>;
+  return (
+    typeof route.projectId === 'string' &&
+    typeof route.path === 'string' &&
+    typeof route.title === 'string'
+  );
+}
+
+function parseWorkspace(raw: string | null): WorkspaceSnapshot | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<WorkspaceSnapshot>;
+    if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+      return null;
+    }
+    return {
+      nodes: (parsed.nodes as AppNode[]).map((node) => ({
+        ...node,
+        selected: false,
+      })),
+      edges: (parsed.edges as Edge[]).map((edge) => ({
+        ...edge,
+        selected: false,
+      })),
+      routes: Array.isArray(parsed.routes)
+        ? parsed.routes.filter(isCanvasRoute)
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function projectWorkspaceKey(id: string): string {
+  return id === SCRATCH_PROJECT
+    ? STORAGE_KEY
+    : `${PROJECT_WORKSPACE_PREFIX}${id}`;
+}
+
+/** 读取旧版合集键，只为把已有项目画布迁移到各自的键。 */
+function readLegacyProjectWorkspaces(): Record<string, WorkspaceSnapshot> {
+  try {
+    const raw = localStorage.getItem(LEGACY_PROJECT_WORKSPACES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const result: Record<string, WorkspaceSnapshot> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      const snapshot = parseWorkspace(JSON.stringify(value));
+      if (snapshot) result[id] = snapshot;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function loadInitialWorkspace(): WorkspaceSnapshot | null {
+  const activeId = localStorage.getItem(ACTIVE_PROJECT_KEY);
+  if (activeId) {
+    const own = parseWorkspace(
+      localStorage.getItem(projectWorkspaceKey(activeId)),
+    );
+    if (own) return own;
+    const legacy = readLegacyProjectWorkspaces()[activeId];
+    if (legacy) return legacy;
+    // 升级前的全局画布，归给当时记下的活动项目。
+    return parseWorkspace(localStorage.getItem(STORAGE_KEY));
+  }
+  return parseWorkspace(localStorage.getItem(STORAGE_KEY));
+}
+
+function readProjectWorkspace(id: string | null): WorkspaceSnapshot | null {
+  if (!id) return null;
+  const own = parseWorkspace(localStorage.getItem(projectWorkspaceKey(id)));
+  if (own) return own;
+  const legacy = readLegacyProjectWorkspaces()[id];
+  if (legacy) {
+    try {
+      localStorage.setItem(projectWorkspaceKey(id), JSON.stringify(legacy));
+    } catch {
+      // 迁移失败也能继续用，只是下次再试。
+    }
+    return legacy;
+  }
+  return null;
+}
+
+function deleteProjectWorkspace(id: string): void {
+  try {
+    localStorage.removeItem(projectWorkspaceKey(id));
+    const legacy = readLegacyProjectWorkspaces();
+    if (id in legacy) {
+      delete legacy[id];
+      localStorage.setItem(
+        LEGACY_PROJECT_WORKSPACES_KEY,
+        JSON.stringify(legacy),
+      );
+    }
+  } catch {
+    // 本地缓存损坏时忽略，不影响断开文件夹。
+  }
+}
+
+/**
+ * 活动项目写到自己的键，不把所有项目塞进同一个大字符串。
+ * 没有项目时才写全局暂存键。
+ */
+function writeWorkspaceCache(
+  nodes: AppNode[],
+  edges: Edge[],
+  routes: CanvasRoute[],
+  activeProjectId: string | null,
+): void {
+  const serialized = serializeWorkspace(nodes, edges, routes);
+  if (activeProjectId) {
+    localStorage.setItem(projectWorkspaceKey(activeProjectId), serialized);
+    localStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId);
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, serialized);
 }
 
 function hydratePatch(payload: AssetPayload): Record<string, unknown> | null {
@@ -259,27 +397,6 @@ function hydratePatch(payload: AssetPayload): Record<string, unknown> | null {
       return { rows: payload.rows, legend: payload.legend };
     default:
       return null;
-  }
-}
-
-function loadWorkspace(): Snapshot | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<Snapshot>;
-    if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) return null;
-    return {
-      nodes: (parsed.nodes as AppNode[]).map((node) => ({
-        ...node,
-        selected: false,
-      })),
-      edges: (parsed.edges as Edge[]).map((edge) => ({
-        ...edge,
-        selected: false,
-      })),
-    };
-  } catch {
-    return null;
   }
 }
 
@@ -514,7 +631,7 @@ function StatusBar({
 }
 
 export default function Workspace() {
-  const saved = useMemo(loadWorkspace, []);
+  const saved = useMemo(() => loadInitialWorkspace(), []);
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(
     saved?.nodes ?? INITIAL_NODES,
   );
@@ -531,14 +648,18 @@ export default function Workspace() {
   const [activeTool, setActiveTool] = useState<NodeKind | null>(null);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [projects, setProjects] = useState<GameProject[]>([]);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(() =>
+    localStorage.getItem(ACTIVE_PROJECT_KEY),
+  );
   const [projectOpen, setProjectOpen] = useState(
     () => window.innerWidth >= 1180,
   );
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [projectBusy, setProjectBusy] = useState(false);
-  const [routeStack, setRouteStack] = useState<CanvasRoute[]>([]);
+  const [routeStack, setRouteStack] = useState<CanvasRoute[]>(
+    () => saved?.routes ?? [],
+  );
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editingUiId, setEditingUiId] = useState<string | null>(null);
   const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
@@ -615,9 +736,28 @@ export default function Workspace() {
   const lastSnapshotRef = useRef<Snapshot | null>(null);
   const restoringRef = useRef(false);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const switchingProjectRef = useRef(false);
   const connectLineRef = useRef<SVGLineElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const { zoom } = useViewport();
+
+  // 点画布或点顶栏以外的地方时，收起顶栏浮层，不用再点一次按钮。
+  useEffect(() => {
+    if (!mindMenuOpen && !edgeMenuOpen && !hiddenPanelOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.mind-menu')) return;
+      if (target?.closest('.edge-menu')) return;
+      if (target?.closest('.hidden-menu')) return;
+      setMindMenuOpen(false);
+      setEdgeMenuOpen(false);
+      setHiddenPanelOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [mindMenuOpen, edgeMenuOpen, hiddenPanelOpen]);
 
   const activeProject =
     projects.find((entry) => entry.id === activeProjectId) ?? null;
@@ -764,11 +904,26 @@ export default function Workspace() {
     return () => window.clearTimeout(timer);
   }, [fitView]);
 
+  const persistCurrentWorkspace = useCallback(() => {
+    try {
+      writeWorkspaceCache(nodes, edges, routeStack, activeProjectId);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [nodes, edges, routeStack, activeProjectId]);
+
   useEffect(() => {
+    if (switchingProjectRef.current) {
+      setIsSaved(true);
+      return;
+    }
     setIsSaved(false);
     const timer = window.setTimeout(() => {
+      // 切换项目期间，旧画布不能写进新项目。
+      if (switchingProjectRef.current) return;
       try {
-        localStorage.setItem(STORAGE_KEY, serializeWorkspace(nodes, edges));
+        writeWorkspaceCache(nodes, edges, routeStack, activeProjectId);
         setIsSaved(true);
         setSaveError(false);
       } catch {
@@ -777,7 +932,7 @@ export default function Workspace() {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [nodes, edges]);
+  }, [nodes, edges, routeStack, activeProjectId]);
 
   // 历史记录：改动停下来之后记一个快照，拖拽过程不会塞满撤销栈。
   useEffect(() => {
@@ -1178,19 +1333,39 @@ export default function Workspace() {
           showToast('画布文件格式无法识别');
           return;
         }
-        setNodes(document.nodes);
-        setEdges(
-          document.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        const nextNodes = document.nodes;
+        const nextEdges = document.edges.map((edge) =>
+          withEdgeVisual(edge, edgeVisual),
         );
-        setActiveProjectId(project.id);
         const route: CanvasRoute = {
           projectId: project.id,
           path: entry.path,
           title: document.title,
         };
-        setRouteStack((current) =>
-          mode === 'push' ? [...current, route] : [route],
-        );
+        const crossProject = project.id !== activeProjectId;
+        const nextRoutes =
+          mode === 'push' && !crossProject
+            ? [...routeStack, route]
+            : [route];
+
+        // 跨项目打开画布时，先把当前画布收进它自己的快照。
+        if (crossProject) persistCurrentWorkspace();
+
+        switchingProjectRef.current = true;
+        setNodes(nextNodes);
+        setEdges(nextEdges);
+        setActiveProjectId(project.id);
+        localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
+        setRouteStack(nextRoutes);
+        try {
+          writeWorkspaceCache(nextNodes, nextEdges, nextRoutes, project.id);
+          setSaveError(false);
+        } catch {
+          setSaveError(true);
+        }
+        setIsSaved(true);
+        switchingProjectRef.current = false;
+
         showToast(`已打开「${document.title}」`);
         window.setTimeout(() => {
           void fitView({ padding: '6%', duration: 300, maxZoom: 0.85 });
@@ -1201,7 +1376,16 @@ export default function Workspace() {
         );
       }
     },
-    [setNodes, setEdges, showToast, fitView, edgeVisual],
+    [
+      setNodes,
+      setEdges,
+      showToast,
+      fitView,
+      edgeVisual,
+      activeProjectId,
+      routeStack,
+      persistCurrentWorkspace,
+    ],
   );
 
   const openCanvasRef = useCallback(
@@ -1233,7 +1417,6 @@ export default function Workspace() {
         showToast('这张画布暂时不可用');
         return;
       }
-      setRouteStack(routeStack.slice(0, index + 1));
       try {
         const document = await readCanvasFile(
           entry,
@@ -1249,11 +1432,29 @@ export default function Workspace() {
           },
         );
         if (!document) return;
-        setNodes(document.nodes);
-        setEdges(
-          document.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        const nextNodes = document.nodes;
+        const nextEdges = document.edges.map((edge) =>
+          withEdgeVisual(edge, edgeVisual),
         );
+        const nextRoutes = routeStack.slice(0, index + 1);
+        const crossProject = project.id !== activeProjectId;
+        if (crossProject) persistCurrentWorkspace();
+
+        switchingProjectRef.current = true;
+        setNodes(nextNodes);
+        setEdges(nextEdges);
         setActiveProjectId(project.id);
+        localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
+        setRouteStack(nextRoutes);
+        try {
+          writeWorkspaceCache(nextNodes, nextEdges, nextRoutes, project.id);
+          setSaveError(false);
+        } catch {
+          setSaveError(true);
+        }
+        setIsSaved(true);
+        switchingProjectRef.current = false;
+
         showToast(`已回到「${document.title}」`);
         window.setTimeout(() => {
           void fitView({ padding: '6%', duration: 280, maxZoom: 0.85 });
@@ -1265,6 +1466,142 @@ export default function Workspace() {
     [
       routeStack,
       projects,
+      setNodes,
+      setEdges,
+      showToast,
+      fitView,
+      edgeVisual,
+      activeProjectId,
+      persistCurrentWorkspace,
+    ],
+  );
+
+  /**
+   * 切换项目：先把当前画布收进项目快照，再打开目标项目自己的画布。
+   * 目标项目没有快照时，优先读它文件夹里的 canvas.gnote.json，否则给一张空白画布。
+   */
+  const openProject = useCallback(
+    async (
+      project: GameProject,
+      options?: {
+        persist?: boolean;
+        force?: boolean;
+        closeManager?: boolean;
+        silent?: boolean;
+      },
+    ) => {
+      const closeManager = options?.closeManager !== false;
+      if (!options?.force && project.id === activeProjectId) {
+        setProjectOpen(true);
+        if (closeManager) setManagerOpen(false);
+        return;
+      }
+
+      // 先把当前画布收进它自己的快照，再切走。
+      if (options?.persist !== false) persistCurrentWorkspace();
+
+      setProjectOpen(true);
+      if (closeManager) setManagerOpen(false);
+
+      if (!project.authorized) {
+        // 没拿到权限就不切换活动项目，避免旧画布被写进新项目。
+        if (!options?.silent) {
+          showToast(`「${displayProjectName(project)}」需要重新授权读取`);
+        }
+        return;
+      }
+
+      /** 一次性提交目标项目的画布，避免切换过程中旧画布被写进新项目。 */
+      const commit = (
+        nextNodes: AppNode[],
+        nextEdges: Edge[],
+        nextRoutes: CanvasRoute[],
+      ) => {
+        switchingProjectRef.current = true;
+        setNodes(nextNodes);
+        setEdges(nextEdges);
+        setRouteStack(nextRoutes);
+        setActiveProjectId(project.id);
+        localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
+        try {
+          writeWorkspaceCache(nextNodes, nextEdges, nextRoutes, project.id);
+          setSaveError(false);
+        } catch {
+          setSaveError(true);
+        }
+        setIsSaved(true);
+        switchingProjectRef.current = false;
+      };
+
+      const reveal = () => {
+        window.setTimeout(() => {
+          void fitView({ padding: '6%', duration: 280, maxZoom: 0.85 });
+        }, 100);
+      };
+
+      const snapshot = readProjectWorkspace(project.id);
+      if (snapshot) {
+        const routes = snapshot.routes.filter(
+          (route) => route.projectId === project.id,
+        );
+        commit(snapshot.nodes, snapshot.edges, routes);
+        if (!options?.silent) {
+          showToast(`已切换到「${displayProjectName(project)}」`);
+        }
+        reveal();
+        return;
+      }
+
+      // 本地没有快照时，优先读项目文件夹里的画布文件。
+      const canvasEntry = findCanvasFile(project.entries);
+      if (canvasEntry) {
+        try {
+          const document = await readCanvasFile(
+            canvasEntry,
+            project.id,
+            async (path) => {
+              const file = findProjectFile(project.entries, path);
+              if (!file) return null;
+              try {
+                return await readProjectText(file);
+              } catch {
+                return null;
+              }
+            },
+          );
+          if (document) {
+            commit(
+              document.nodes,
+              document.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+              [
+                {
+                  projectId: project.id,
+                  path: canvasEntry.path,
+                  title: document.title,
+                },
+              ],
+            );
+            if (!options?.silent) {
+              showToast(`已打开「${document.title}」`);
+            }
+            reveal();
+            return;
+          }
+        } catch {
+          // 读文件失败就退回空白画布，不让切换卡住。
+        }
+      }
+
+      commit([], [], []);
+      if (!options?.silent) {
+        showToast(
+          `已切换到「${displayProjectName(project)}」：这是它自己的空白画布`,
+        );
+      }
+    },
+    [
+      activeProjectId,
+      persistCurrentWorkspace,
       setNodes,
       setEdges,
       showToast,
@@ -1540,51 +1877,59 @@ export default function Workspace() {
         // 记不住句柄不影响本次使用。
       }
       setProjects((current) => [...current, next]);
-      setActiveProjectId(next.id);
-      setProjectOpen(true);
-      if (window.innerWidth < 1280) setInspectorOpen(false);
+      await openProject(next, { persist: true });
       showToast(
-        next.name === 'GameStudioDesign'
+        next.name === SAMPLE_FOLDER
           ? '已接入示例项目「游戏手记 · 自举设计」'
           : `已接入「${next.name}」`,
       );
-
-      const canvasEntry = findCanvasFile(next.entries);
-      if (canvasEntry) {
-        const shouldOpen = window.confirm(
-          `「${displayProjectName(next)}」里有画布文件 ${canvasEntry.path}，现在打开？`,
-        );
-        if (shouldOpen) {
-          await loadCanvasEntry(next, canvasEntry, 'replace');
-        } else {
-          setRouteStack([]);
-        }
-      } else {
-        setRouteStack([]);
-      }
     } catch (error) {
       showToast(error instanceof Error ? error.message : '无法读取文件夹');
     } finally {
       setProjectBusy(false);
     }
-  }, [showToast, loadCanvasEntry]);
+  }, [openProject, showToast]);
 
   const removeProject = useCallback(
-    (id: string) => {
+    async (id: string) => {
       const target = projects.find((entry) => entry.id === id);
       if (!target) return;
-      if (!window.confirm(`断开「${target.name}」？画布上的节点不会被删除。`)) {
+      if (
+        !window.confirm(
+          `断开「${target.name}」？\n\n它的本地画布快照会一起移除；项目文件夹里的文件不会被删除。`,
+        )
+      ) {
         return;
       }
+      const wasActive = activeProjectId === id;
       const remaining = projects.filter((entry) => entry.id !== id);
       setProjects(remaining);
-      setActiveProjectId((current) =>
-        current === id ? (remaining[0]?.id ?? null) : current,
-      );
+      deleteProjectWorkspace(id);
       void deleteFolderHandle(id).catch(() => undefined);
+
+      if (wasActive) {
+        const next = remaining[0];
+        if (next) {
+          await openProject(next, { persist: false, force: true });
+        } else {
+          setActiveProjectId(null);
+          localStorage.removeItem(ACTIVE_PROJECT_KEY);
+          setNodes(INITIAL_NODES);
+          setEdges(INITIAL_EDGES);
+          setRouteStack([]);
+          setIsSaved(true);
+        }
+      }
       showToast(`已断开「${target.name}」`);
     },
-    [projects, showToast],
+    [
+      projects,
+      activeProjectId,
+      openProject,
+      setNodes,
+      setEdges,
+      showToast,
+    ],
   );
 
   const reauthorizeProject = useCallback(async (id: string) => {
@@ -1605,14 +1950,14 @@ export default function Workspace() {
       setProjects((current) =>
         current.map((entry) => (entry.id === id ? next : entry)),
       );
-      setActiveProjectId(id);
+      await openProject(next, { persist: false, force: true });
       showToast(`已重新读取「${next.name}」`);
     } catch (error) {
       showToast(error instanceof Error ? error.message : '重新授权失败');
     } finally {
       setProjectBusy(false);
     }
-  }, [showToast]);
+  }, [openProject, showToast]);
 
   const addAssetAt = useCallback(
     async (
@@ -2851,7 +3196,7 @@ export default function Workspace() {
 
   const saveNow = useCallback(async () => {
     try {
-      localStorage.setItem(STORAGE_KEY, serializeWorkspace(nodes, edges));
+      writeWorkspaceCache(nodes, edges, routeStack, activeProjectId);
       setIsSaved(true);
       setSaveError(false);
     } catch {
@@ -2864,7 +3209,15 @@ export default function Workspace() {
     } else {
       showToast('已保存到浏览器缓存');
     }
-  }, [nodes, edges, activeProject, saveCanvasToProject, showToast]);
+  }, [
+    nodes,
+    edges,
+    routeStack,
+    activeProjectId,
+    activeProject,
+    saveCanvasToProject,
+    showToast,
+  ]);
 
   const generateFromProject = useCallback(
     async (projectId?: string) => {
@@ -2900,17 +3253,33 @@ export default function Workspace() {
           showToast('项目里没有可用的设计资源');
           return;
         }
-        setNodes(canvas.nodes);
-        setEdges(
-          canvas.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        const nextEdges = canvas.edges.map((edge) =>
+          withEdgeVisual(edge, edgeVisual),
         );
-        setRouteStack([
+        const nextRoutes: CanvasRoute[] = [
           {
             projectId: target.id,
             path: CANVAS_FILE,
             title: '主画布',
           },
-        ]);
+        ];
+        const crossProject = target.id !== activeProjectId;
+        if (crossProject) persistCurrentWorkspace();
+
+        switchingProjectRef.current = true;
+        setNodes(canvas.nodes);
+        setEdges(nextEdges);
+        setRouteStack(nextRoutes);
+        setActiveProjectId(target.id);
+        localStorage.setItem(ACTIVE_PROJECT_KEY, target.id);
+        try {
+          writeWorkspaceCache(canvas.nodes, nextEdges, nextRoutes, target.id);
+          setSaveError(false);
+        } catch {
+          setSaveError(true);
+        }
+        setIsSaved(true);
+        switchingProjectRef.current = false;
         showToast(`已从「${displayProjectName(target)}」生成画布`);
         window.setTimeout(() => {
           void fitView({ padding: '6%', duration: 320, maxZoom: 0.85 });
@@ -2954,6 +3323,7 @@ export default function Workspace() {
     [
       projects,
       activeProjectId,
+      persistCurrentWorkspace,
       nodes,
       setNodes,
       setEdges,
@@ -3762,7 +4132,10 @@ export default function Workspace() {
             activeId={activeProjectId}
             busy={projectBusy}
             onAddFolder={() => void addProject()}
-            onSelect={setActiveProjectId}
+            onSelect={(id) => {
+              const target = projects.find((entry) => entry.id === id);
+              if (target) void openProject(target);
+            }}
             onReauthorize={(id) => void reauthorizeProject(id)}
             onRemove={removeProject}
             onManage={() => setManagerOpen(true)}
@@ -4155,8 +4528,8 @@ export default function Workspace() {
           busy={projectBusy}
           onAddFolder={() => void addProject()}
           onSelect={(id) => {
-            setActiveProjectId(id);
-            setProjectOpen(true);
+            const target = projects.find((entry) => entry.id === id);
+            if (target) void openProject(target);
           }}
           onReauthorize={(id) => void reauthorizeProject(id)}
           onRemove={removeProject}
