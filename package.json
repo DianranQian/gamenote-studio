@@ -110,7 +110,7 @@
       "artifactName": "GameNote-Studio-Setup-${version}-${arch}.${ext}"
     }
   },
-  "homepage": "https://gamenote.studio",
+  "homepage": "https://github.com/DianranQian/gamenote-studio",
   "desktopName": "gamenote-studio.desktop",
   "license": "MIT"
 }
