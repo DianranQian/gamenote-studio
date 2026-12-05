@@ -37,6 +37,7 @@ import {
   Copy,
   ClipboardPaste,
   EyeOff,
+  FileJson,
   FolderOpen,
   GitBranch,
   Group as GroupIcon,
@@ -51,6 +52,7 @@ import {
   Save,
   SendToBack,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Undo2,
@@ -81,8 +83,10 @@ import {
   pickDirectory,
   requestFolderPermission,
   scanProject,
+  readProjectText,
   readAsset,
   writeProjectFile,
+  writeProjectFileAt,
   type AssetPayload,
   type GameProject,
   type ProjectFile,
@@ -105,6 +109,12 @@ import {
   stripReferencedMedia,
   stripTransient,
 } from './lib/canvas-file';
+import {
+  buildNodeContentFiles,
+  isFileBackedNode,
+  isFileCapableNode,
+} from './lib/node-files';
+import { SettingsPanel } from './SettingsPanel';
 import { CanvasNavContext } from './canvas-nav';
 import { BoardEditorContext } from './board-editor-nav';
 import { CanvasMetaContext } from './canvas-meta';
@@ -133,6 +143,7 @@ import {
   createNode,
   type AppNode,
   type GameBoardNode,
+  type MindLayout,
   type NodeKind,
   type VideoData,
 } from './types';
@@ -143,8 +154,6 @@ const STORAGE_KEY = 'gamenote-studio.workspace.v2';
 type Snapshot = { nodes: AppNode[]; edges: Edge[] };
 
 type EditMode = 'select' | 'hand' | 'connect';
-
-type MindLayout = 'lr' | 'rl' | 'tb' | 'radial';
 
 const EDGE_TYPES = { floating: FloatingEdge };
 
@@ -527,6 +536,7 @@ export default function Workspace() {
     () => window.innerWidth >= 1180,
   );
   const [managerOpen, setManagerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [projectBusy, setProjectBusy] = useState(false);
   const [routeStack, setRouteStack] = useState<CanvasRoute[]>([]);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
@@ -575,6 +585,9 @@ export default function Workspace() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [layoutLocked, setLayoutLocked] = useState(
     () => localStorage.getItem('gamenote-studio.layout-locked') === '1',
+  );
+  const [contentFilesEnabled, setContentFilesEnabled] = useState(
+    () => localStorage.getItem('gamenote-studio.content-files') !== '0',
   );
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
   const [recentKinds, setRecentKinds] = useState<NodeKind[]>(() => {
@@ -724,6 +737,16 @@ export default function Workspace() {
       target: target ? displayNodeName(target) : '终点',
     };
   }, [selectedEdges, nodes]);
+  const fileStorageStats = useMemo(() => {
+    let fileBacked = 0;
+    let inline = 0;
+    for (const node of nodes) {
+      if (!isFileCapableNode(node)) continue;
+      if (isFileBackedNode(node, contentFilesEnabled)) fileBacked += 1;
+      else inline += 1;
+    }
+    return { fileBacked, inline };
+  }, [nodes, contentFilesEnabled]);
   const allLocked =
     selectedNodes.length > 0 &&
     selectedNodes.every((node) => node.draggable === false);
@@ -925,6 +948,18 @@ export default function Workspace() {
     });
   }, [guardLayout, selectedEdges, setEdges]);
 
+  const updateDefaultEdgeVisual = useCallback(
+    (patch: Partial<EdgeVisual>) => {
+      const next = { ...edgeVisual, ...patch };
+      setEdgeVisual(next);
+      localStorage.setItem(
+        'gamenote-studio.edge-visual',
+        JSON.stringify(next),
+      );
+    },
+    [edgeVisual],
+  );
+
   const updatePairLabel = useCallback(
     (label: string) => {
       setEdges((current) => {
@@ -1044,7 +1079,11 @@ export default function Workspace() {
           return false;
         }
 
-        const text = serializeCanvas(title, nextNodes, nextEdges);
+        const prepared = buildNodeContentFiles(nextNodes, contentFilesEnabled);
+        for (const file of prepared.files) {
+          await writeProjectFileAt(target.handle, file.path, file.text);
+        }
+        const text = serializeCanvas(title, prepared.nodes, nextEdges);
         const entry = findProjectFile(target.entries, path);
         if (entry) {
           const writable = await entry.handle.createWritable();
@@ -1064,7 +1103,7 @@ export default function Workspace() {
         return false;
       }
     },
-    [showToast],
+    [showToast, contentFilesEnabled],
   );
 
   const saveCanvasToProject = useCallback(
@@ -1122,7 +1161,19 @@ export default function Workspace() {
       mode: 'replace' | 'push',
     ) => {
       try {
-        const document = await readCanvasFile(entry, project.id);
+        const document = await readCanvasFile(
+          entry,
+          project.id,
+          async (path) => {
+            const file = findProjectFile(project.entries, path);
+            if (!file) return null;
+            try {
+              return await readProjectText(file);
+            } catch {
+              return null;
+            }
+          },
+        );
         if (!document) {
           showToast('画布文件格式无法识别');
           return;
@@ -1184,7 +1235,19 @@ export default function Workspace() {
       }
       setRouteStack(routeStack.slice(0, index + 1));
       try {
-        const document = await readCanvasFile(entry, project.id);
+        const document = await readCanvasFile(
+          entry,
+          project.id,
+          async (path) => {
+            const file = findProjectFile(project.entries, path);
+            if (!file) return null;
+            try {
+              return await readProjectText(file);
+            } catch {
+              return null;
+            }
+          },
+        );
         if (!document) return;
         setNodes(document.nodes);
         setEdges(
@@ -1405,6 +1468,17 @@ export default function Workspace() {
         : '布局已解锁，可以自由整理',
     );
   }, [layoutLocked, showToast]);
+
+  const toggleContentFiles = useCallback(() => {
+    const next = !contentFilesEnabled;
+    setContentFilesEnabled(next);
+    localStorage.setItem('gamenote-studio.content-files', next ? '1' : '0');
+    showToast(
+      next
+        ? '节点内容文件化已开启：保存时写入 nodes/ 目录'
+        : '节点内容文件化已关闭：内容内联在画布 JSON',
+    );
+  }, [contentFilesEnabled, showToast]);
 
   // 启动时从 IndexedDB 取回上次接入的文件夹。
   useEffect(() => {
@@ -1725,6 +1799,19 @@ export default function Workspace() {
                 ...node,
                 data: { ...node.data, ...patch },
               } as AppNode)
+            : node,
+        ),
+      );
+    },
+    [setNodes],
+  );
+
+  const setNodeFileBacked = useCallback(
+    (id: string, fileBacked: boolean | undefined) => {
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id
+            ? ({ ...node, fileBacked } as AppNode)
             : node,
         ),
       );
@@ -3515,6 +3602,14 @@ export default function Workspace() {
           管理
         </button>
         <button
+          className="ghost-button"
+          onClick={() => setSettingsOpen(true)}
+          title="打开设置"
+        >
+          <SlidersHorizontal size={14} />
+          设置
+        </button>
+        <button
           className="ghost-button new-canvas-button"
           onClick={createCanvasAndOpen}
           title="新建一张独立画布并立即打开"
@@ -3530,6 +3625,20 @@ export default function Workspace() {
         >
           <Sparkles size={14} />
           生成画布
+        </button>
+        <button
+          className={`ghost-button content-file-button ${
+            contentFilesEnabled ? 'active' : ''
+          }`}
+          onClick={toggleContentFiles}
+          title={
+            contentFilesEnabled
+              ? '节点内容文件化：开启，保存时写入 nodes/'
+              : '节点内容文件化：关闭，内容内联在画布 JSON'
+          }
+        >
+          <FileJson size={14} />
+          <span className="button-label">文件化</span>
         </button>
         <button className="ghost-button" onClick={saveNow}>
           <Save size={14} />
@@ -4024,6 +4133,8 @@ export default function Workspace() {
             onEdgePairLabel={updatePairLabel}
             onToggleEdgePair={toggleBidirectional}
             onDeleteEdges={deleteSelectedEdges}
+            contentFilesEnabled={contentFilesEnabled}
+            onFileBacked={setNodeFileBacked}
           />
         )}
       </div>
@@ -4052,6 +4163,25 @@ export default function Workspace() {
             void generateFromProject(id);
           }}
           onClose={() => setManagerOpen(false)}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsPanel
+          onClose={() => setSettingsOpen(false)}
+          contentFilesEnabled={contentFilesEnabled}
+          onToggleContentFiles={toggleContentFiles}
+          fileBackedCount={fileStorageStats.fileBacked}
+          inlineCount={fileStorageStats.inline}
+          layoutLocked={layoutLocked}
+          onToggleLayoutLock={() => toggleLayoutLock()}
+          showIndex={showIndex}
+          onToggleShowIndex={() => setShowIndex((value) => !value)}
+          mindLayout={mindLayout}
+          onChangeMindLayout={(layout) => setMindLayout(layout)}
+          edgeVisual={edgeVisual}
+          onChangeEdgeVisual={updateDefaultEdgeVisual}
+          onApplyEdgeVisualToAll={() => applyEdgeVisual({}, true)}
         />
       )}
 

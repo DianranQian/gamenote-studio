@@ -303,7 +303,7 @@ export type GameBoardNode =
   | DiagramNode
   | FormulaNode;
 
-export type AppNode =
+export type AppNode = (
   | TextNode
   | NoteNode
   | ImageNode
@@ -315,11 +315,17 @@ export type AppNode =
   | CanvasNode
   | GroupNode
   | UiNode
-  | GameBoardNode;
+  | GameBoardNode
+) & {
+  /** 单个节点的存储偏好；不填时跟随全局文件化开关。 */
+  fileBacked?: boolean;
+};
 
 export type DesignNode = GameBoardNode;
 
 export type AppEdge = Edge;
+
+export type MindLayout = 'lr' | 'rl' | 'tb' | 'radial';
 
 export const NODE_LABELS: Record<NodeKind | 'group', string> = {
   text: '文本',

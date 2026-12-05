@@ -1,0 +1,295 @@
+import { useEffect } from 'react';
+import {
+  FileJson,
+  GitBranch,
+  ListOrdered,
+  Lock,
+  Settings2,
+  Sparkles,
+  Spline,
+  X,
+} from 'lucide-react';
+import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
+import type { MindLayout } from './types';
+
+type SettingsPanelProps = {
+  onClose: () => void;
+  contentFilesEnabled: boolean;
+  onToggleContentFiles: () => void;
+  fileBackedCount: number;
+  inlineCount: number;
+  layoutLocked: boolean;
+  onToggleLayoutLock: () => void;
+  showIndex: boolean;
+  onToggleShowIndex: () => void;
+  mindLayout: MindLayout;
+  onChangeMindLayout: (layout: MindLayout) => void;
+  edgeVisual: EdgeVisual;
+  onChangeEdgeVisual: (patch: Partial<EdgeVisual>) => void;
+  onApplyEdgeVisualToAll: () => void;
+};
+
+const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
+  { id: 'curve', label: '曲线', path: 'M2 14 C 10 2, 22 2, 30 14' },
+  { id: 'step', label: '折线', path: 'M2 14 L12 14 L12 4 L30 4' },
+  { id: 'straight', label: '直线', path: 'M2 14 L30 4' },
+];
+
+const EDGE_ARROWS: { id: EdgeArrow; label: string }[] = [
+  { id: 'none', label: '无' },
+  { id: 'end', label: '单向' },
+  { id: 'both', label: '两端' },
+];
+
+const MIND_LAYOUTS: { id: MindLayout; label: string }[] = [
+  { id: 'lr', label: '右向树' },
+  { id: 'rl', label: '左向树' },
+  { id: 'tb', label: '纵向树' },
+  { id: 'radial', label: '放射状' },
+];
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <label className="setting-row">
+      <span className="setting-copy">
+        <strong>{label}</strong>
+        {hint && <small>{hint}</small>}
+      </span>
+      <span className={`switch ${checked ? 'on' : ''}`}>
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className="switch-knob" />
+      </span>
+    </label>
+  );
+}
+
+export function SettingsPanel({
+  onClose,
+  contentFilesEnabled,
+  onToggleContentFiles,
+  fileBackedCount,
+  inlineCount,
+  layoutLocked,
+  onToggleLayoutLock,
+  showIndex,
+  onToggleShowIndex,
+  mindLayout,
+  onChangeMindLayout,
+  edgeVisual,
+  onChangeEdgeVisual,
+  onApplyEdgeVisualToAll,
+}: SettingsPanelProps) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="settings-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section className="settings-panel" role="dialog" aria-label="设置">
+        <header className="settings-head">
+          <div>
+            <strong>
+              <Settings2 size={16} />
+              设置
+            </strong>
+            <span>偏好保存在本机，不会写进项目。</span>
+          </div>
+          <button className="icon-button" onClick={onClose} title="关闭设置">
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="settings-body">
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <FileJson size={15} />
+              <div>
+                <strong>内容存储</strong>
+                <small>决定节点内容写在画布文件里，还是独立成文件。</small>
+              </div>
+            </header>
+
+            <Toggle
+              checked={contentFilesEnabled}
+              onChange={onToggleContentFiles}
+              label="节点内容文件化"
+              hint="开启后保存时写入 nodes/*.md 和 nodes/*.json，画布只保留布局与引用。"
+            />
+
+            <div className="setting-stats">
+              <span>
+                <em>{fileBackedCount}</em> 个节点写入文件
+              </span>
+              <span>
+                <em>{inlineCount}</em> 个节点内联在画布
+              </span>
+            </div>
+
+            <p className="setting-note">
+              大体量节点建议文件化，便于 AI 读写和版本管理；小节点可以在检查器里单独设为内联。
+              媒体节点始终只引用项目里的原文件。
+            </p>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Lock size={15} />
+              <div>
+                <strong>画布</strong>
+                <small>布局、序号和思维导图的默认行为。</small>
+              </div>
+            </header>
+
+            <Toggle
+              checked={layoutLocked}
+              onChange={onToggleLayoutLock}
+              label="锁定布局"
+              hint="固定所有节点的位置和尺寸，内容编辑与画布缩放仍然可用。"
+            />
+            <Toggle
+              checked={showIndex}
+              onChange={onToggleShowIndex}
+              label="显示思维导图序号"
+              hint="在思维导图节点前显示层级编号。"
+            />
+
+            <div className="setting-field">
+              <span>
+                <GitBranch size={13} />
+                思维导图默认形式
+              </span>
+              <div className="setting-segment">
+                {MIND_LAYOUTS.map((item) => (
+                  <button
+                    key={item.id}
+                    className={mindLayout === item.id ? 'active' : ''}
+                    onClick={() => onChangeMindLayout(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Spline size={15} />
+              <div>
+                <strong>连线</strong>
+                <small>新连线的默认样式，也可以应用到当前全部连线。</small>
+              </div>
+            </header>
+
+            <div className="setting-field">
+              <span>线型</span>
+              <div className="setting-shape-row">
+                {EDGE_SHAPES.map((shape) => (
+                  <button
+                    key={shape.id}
+                    className={`setting-shape ${
+                      edgeVisual.shape === shape.id ? 'active' : ''
+                    }`}
+                    onClick={() => onChangeEdgeVisual({ shape: shape.id })}
+                    title={shape.label}
+                  >
+                    <svg viewBox="0 0 32 18" aria-hidden>
+                      <path d={shape.path} />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="setting-field">
+              <span>箭头</span>
+              <div className="setting-segment">
+                {EDGE_ARROWS.map((arrow) => (
+                  <button
+                    key={arrow.id}
+                    className={edgeVisual.arrow === arrow.id ? 'active' : ''}
+                    onClick={() => onChangeEdgeVisual({ arrow: arrow.id })}
+                  >
+                    {arrow.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Toggle
+              checked={edgeVisual.dashed}
+              onChange={(dashed) => onChangeEdgeVisual({ dashed })}
+              label="默认虚线"
+            />
+
+            <label className="setting-field setting-range">
+              <span>
+                <ListOrdered size={13} />
+                默认粗细 · {edgeVisual.width}px
+              </span>
+              <input
+                type="range"
+                min={1}
+                max={6}
+                step={0.5}
+                value={edgeVisual.width}
+                onChange={(event) =>
+                  onChangeEdgeVisual({ width: Number(event.target.value) })
+                }
+              />
+            </label>
+
+            <button
+              className="ghost-button settings-apply"
+              onClick={onApplyEdgeVisualToAll}
+            >
+              应用到当前所有连线
+            </button>
+          </section>
+
+          <section className="setting-section is-muted">
+            <header className="setting-section-head">
+              <Sparkles size={15} />
+              <div>
+                <strong>AI 助手</strong>
+                <small>本地 Ollama 或 OpenAI 兼容接口，后续接入。</small>
+              </div>
+            </header>
+            <div className="setting-providers">
+              <span>Ollama</span>
+              <span>OpenAI 兼容</span>
+              <span>本地模型</span>
+            </div>
+            <p className="setting-note">
+              接入后会读取当前节点的内容文件，生成修改提案、预览差异，确认后再写回。
+              API Key 只保存在本机设置里，不写进项目。
+            </p>
+          </section>
+        </div>
+      </section>
+    </div>
+  );
+}

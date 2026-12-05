@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { Edge } from '@xyflow/react';
 import { ArrowLeftRight, Copy, Image as ImageIcon, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
+import { isFileCapableNode } from './lib/node-files';
 import {
   NOTE_COLORS,
   NODE_LABELS,
@@ -37,6 +38,8 @@ type InspectorProps = {
   onEdgePairLabel?: (label: string) => void;
   onToggleEdgePair?: () => void;
   onDeleteEdges?: () => void;
+  contentFilesEnabled?: boolean;
+  onFileBacked?: (id: string, fileBacked: boolean | undefined) => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -251,6 +254,8 @@ export function Inspector({
   onEdgePairLabel,
   onToggleEdgePair,
   onDeleteEdges,
+  contentFilesEnabled = true,
+  onFileBacked,
 }: InspectorProps) {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const width = Math.round(
@@ -545,6 +550,37 @@ export function Inspector({
               />
             )}
           </div>
+
+          {isFileCapableNode(node) && onFileBacked && (
+            <div className="inspector-section">
+              <div className="inspector-label">存储</div>
+              <label className="field edge-check">
+                <input
+                  type="checkbox"
+                  checked={node.fileBacked ?? contentFilesEnabled}
+                  onChange={(event) =>
+                    onFileBacked(node.id, event.target.checked)
+                  }
+                />
+                <span>内容存为独立文件</span>
+              </label>
+              <p className="inspector-hint">
+                {node.fileBacked === undefined
+                  ? `跟随全局：${
+                      contentFilesEnabled ? '写入 nodes/' : '内联在画布 JSON'
+                    }`
+                  : '已单独设置，不随全局开关变化'}
+              </p>
+              {node.fileBacked !== undefined && (
+                <button
+                  className="ghost-button"
+                  onClick={() => onFileBacked(node.id, undefined)}
+                >
+                  跟随全局
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="inspector-actions">
             <button

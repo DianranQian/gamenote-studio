@@ -446,6 +446,25 @@ export async function writeProjectFile(
   await writable.close();
 }
 
+/** 按相对路径写入文本文件，自动创建中间目录，例如 nodes/xxx.json。 */
+export async function writeProjectFileAt(
+  root: FileSystemDirectoryHandle,
+  path: string,
+  content: string,
+): Promise<void> {
+  const parts = path.split('/').filter(Boolean);
+  const name = parts.pop();
+  if (!name) throw new Error('写入路径为空');
+  let directory = root;
+  for (const part of parts) {
+    directory = await directory.getDirectoryHandle(part, { create: true });
+  }
+  const fileHandle = await directory.getFileHandle(name, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(content);
+  await writable.close();
+}
+
 export async function readProjectText(entry: ProjectFile): Promise<string> {
   const file = await entry.handle.getFile();
   return file.text();

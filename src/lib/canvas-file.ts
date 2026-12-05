@@ -6,6 +6,7 @@
 
 import type { Edge } from '@xyflow/react';
 import type { AppNode } from '../types';
+import { hydrateNodeContents } from './node-files';
 import {
   readProjectText,
   type ProjectEntry,
@@ -127,12 +128,16 @@ export function findCanvasFile(entries: ProjectEntry[]): ProjectFile | null {
 export async function readCanvasFile(
   entry: ProjectFile,
   projectId: string,
+  readContent?: (path: string) => Promise<string | null>,
 ): Promise<CanvasDocument | null> {
   const document = parseCanvas(await readProjectText(entry));
   if (!document) return null;
+  const nodes = readContent
+    ? await hydrateNodeContents(document.nodes, readContent)
+    : document.nodes;
   return {
     ...document,
-    nodes: remapNodeRefs(document.nodes, projectId).map((node) => ({
+    nodes: remapNodeRefs(nodes, projectId).map((node) => ({
       ...node,
       selected: false,
     })),
