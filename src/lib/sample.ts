@@ -40,6 +40,7 @@ const SAMPLE_PATHS = {
   visual: 'docs/视觉语言.md',
   architecture: 'docs/技术架构.md',
   desktop: 'docs/桌面化.md',
+  editors: 'docs/节点编辑工具.md',
   principles: 'notes/设计原则.txt',
   layout: 'levels/工作台布局.glevel.json',
   image: 'assets/images/视觉语言.svg',
@@ -208,6 +209,13 @@ export async function buildSampleCanvas(
     size: { width: 440, height: 340 },
   });
 
+  const editors = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.editors, 'markdown'),
+    kind: 'markdown',
+    position: { x: 80, y: 840 },
+    size: { width: 440, height: 380 },
+  });
+
   const audio = await buildNode(project, {
     file: pickFile(files, SAMPLE_PATHS.audio, 'audio'),
     kind: 'audio',
@@ -241,6 +249,7 @@ export async function buildSampleCanvas(
     audio,
     video,
     desktop,
+    editors,
   ].filter((node): node is AppNode => Boolean(node));
 
   if (!nodes.length) return null;
@@ -256,6 +265,7 @@ export async function buildSampleCanvas(
     ...connect(interaction, layout),
     ...connect(interaction, audio),
     ...connect(interaction, video),
+    ...connect(interaction, editors),
   ];
 
   return { nodes, edges };
