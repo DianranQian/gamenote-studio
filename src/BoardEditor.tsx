@@ -1,10 +1,12 @@
-import { type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import {
   ArrowDown,
   ArrowUp,
   Plus,
+  Redo2,
   Trash2,
+  Undo2,
 } from 'lucide-react';
 import type {
   DataTableData,
@@ -33,6 +35,7 @@ import {
 import { DiagramEditContext } from './diagram-edit-nav';
 import { translate as t } from './lib/i18n';
 import { EditorShell } from './EditorShell';
+import { useEditorDraft } from './lib/editor-draft';
 
 type BoardEditorProps = {
   node: GameBoardNode;
@@ -193,40 +196,121 @@ function BuildPreview({ node }: { node: GameBoardNode }) {
 }
 
 export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
+  const initial = useMemo(
+    () => JSON.parse(JSON.stringify(node.data)) as Record<string, unknown>,
+    // 只在打开某个节点时初始化一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.id],
+  );
+  const {
+    draft: draftData,
+    dirty,
+    canUndo,
+    canRedo,
+    update,
+    undo,
+    redo,
+  } = useEditorDraft(initial);
+  const draftNode = useMemo(
+    () => ({ ...node, data: draftData } as GameBoardNode),
+    [node, draftData],
+  );
+
+  const close = useCallback(() => {
+    if (dirty && !window.confirm(t('有未保存的修改，确定关闭吗？'))) {
+      return;
+    }
+    onClose();
+  }, [dirty, onClose]);
+
+  const save = useCallback(() => {
+    onChange(node.id, draftData);
+    onClose();
+  }, [draftData, node.id, onChange, onClose]);
+
+  const updateDraft = useCallback(
+    (_id: string, patch: Record<string, unknown>) => {
+      update(patch);
+    },
+    [update],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+      if (typing) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [redo, undo]);
+
   return (
     <EditorShell
-      title={titleFor(node)}
+      title={titleFor(draftNode)}
       icon={t('设计')}
       typeClass="type-game"
       ariaLabel={t('游戏设计节点编辑器')}
-      source={subtitleFor(node)}
+      source={subtitleFor(draftNode)}
       panelClassName="text-editor"
       className="board-editor"
       bodyClassName="board-editor-body"
-      onClose={onClose}
-      onSave={onClose}
-      showCancel={false}
-      saveLabel={t('完成')}
-      footerHint={t('双击画布节点可再次打开 · Esc 关闭')}
+      onClose={close}
+      onSave={save}
+      saveLabel={t('保存')}
+      footerHint={t('修改先留在草稿 · Ctrl/Cmd + Enter 保存')}
+      dirty={dirty}
     >
-          <div className="board-editor-stage">
-            <DiagramEditContext.Provider
-              value={{
-                onMoveItem: (nodeId, itemId, x, y) => {
-                  if (!('items' in node.data)) return;
-                  const data = node.data as DiagramData;
-                  onChange(nodeId, {
-                    items: data.items.map((item) =>
-                      item.id === itemId ? { ...item, x, y } : item,
-                    ),
-                  });
-                },
-              }}
-            >
-              <BuildPreview node={node} />
-            </DiagramEditContext.Provider>
-          </div>
-          <aside className="board-editor-controls">{renderForm(node, onChange)}</aside>
+      <div className="board-editor-stage">
+        <DiagramEditContext.Provider
+          value={{
+            onMoveItem: (nodeId, itemId, x, y) => {
+              if (!('items' in draftData)) return;
+              const data = draftData as DiagramData;
+              updateDraft(nodeId, {
+                items: data.items.map((item) =>
+                  item.id === itemId ? { ...item, x, y } : item,
+                ),
+              });
+            },
+          }}
+        >
+          <BuildPreview node={draftNode} />
+        </DiagramEditContext.Provider>
+      </div>
+      <aside className="board-editor-controls">
+        <div className="board-editor-history">
+          <button
+            className="level-tool"
+            onClick={undo}
+            disabled={!canUndo}
+            title={t('撤销')}
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            className="level-tool"
+            onClick={redo}
+            disabled={!canRedo}
+            title={t('重做')}
+          >
+            <Redo2 size={14} />
+          </button>
+        </div>
+        {renderForm(draftNode, updateDraft)}
+      </aside>
     </EditorShell>
   );
 }

@@ -859,6 +859,7 @@ const EN: Record<string, string> = {
   "撤销": "Undo",
   "有未保存的修改，确定关闭吗？": "Discard unsaved changes?",
   "有未保存的修改": "Unsaved changes",
+  "修改先留在草稿 · Ctrl/Cmd + Enter 保存": "Edits stay in a draft · Ctrl/Cmd + Enter to save",
   "橡皮": "Eraser",
   "清空整张地图": "Clear map",
   "清空整张地图？": "Clear the whole map?",

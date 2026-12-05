@@ -4397,6 +4397,12 @@ button {
   overflow-y: auto;
 }
 
+.board-editor-history {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
 .board-field {
   display: flex;
   flex-direction: column;
