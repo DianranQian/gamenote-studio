@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
-  Check,
   Circle,
   Copy,
   Cylinder,
@@ -13,13 +12,13 @@ import {
   RotateCw,
   Trash2,
   Triangle,
-  X,
 } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import type { AppNode, Level3DData, SceneObject, SceneObjectKind } from './types';
 import { useI18n } from './lib/i18n';
+import { EditorShell } from './EditorShell';
 import {
   createSceneObject,
   SCENE_COLORS,
@@ -455,17 +454,10 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-        event.preventDefault();
-        save();
-        return;
-      }
+      const typing =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
       if (typing) return;
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
@@ -482,40 +474,27 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [close, deleteSelected, duplicateSelected, focusSelected, save]);
+  }, [deleteSelected, duplicateSelected, focusSelected]);
 
   const selected = objects.find((object) => object.id === selectedId) ?? null;
 
   return (
-    <div
-      className="editor-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
+    <EditorShell
+      title={t('3D 关卡编辑器')}
+      icon={<Box size={15} />}
+      typeClass="type-scene"
+      ariaLabel={t('3D 关卡编辑器')}
+      className="scene-editor"
+      source={t('{count} 个体块 · 双击节点重新打开', {
+        count: objects.length,
+      })}
+      onClose={close}
+      onSave={save}
+      saveLabel={t('保存关卡')}
+      footerHint={t('保存后写回节点，画布上的预览会立即更新。')}
+      dirty={dirty}
+      bodyClassName="level-editor-body"
     >
-      <section
-        className="level-editor scene-editor"
-        role="dialog"
-        aria-label={t('3D 关卡编辑器')}
-      >
-        <header className="editor-head">
-          <div className="editor-head-title">
-            <span className="editor-type type-scene">
-              <Box size={15} />
-            </span>
-            <div>
-              <strong>{t('3D 关卡编辑器')}</strong>
-              <span className="editor-source">
-                {t('{count} 个体块 · 双击节点重新打开', { count: objects.length })}
-              </span>
-            </div>
-          </div>
-          <button className="icon-button" onClick={close} title={t('关闭编辑器')}>
-            <X size={16} />
-          </button>
-        </header>
-
-        <div className="level-editor-body">
           <aside className="level-editor-side scene-side">
             <label className="level-name">
               <span>{t('关卡名称')}</span>
@@ -689,23 +668,6 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
               <span>{t('W 移动 · E 旋转 · R 缩放 · F 聚焦')}</span>
             </div>
           </main>
-        </div>
-
-        <footer className="editor-foot">
-          <span className="level-foot-hint">
-            {t('保存后写回节点，画布上的预览会立即更新。')}
-          </span>
-          <div className="level-foot-actions">
-            <button className="ghost-button" onClick={close}>
-              {t('取消')}
-            </button>
-            <button className="primary-button" onClick={save}>
-              <Check size={14} />
-              {t('保存关卡')}
-            </button>
-          </div>
-        </footer>
-      </section>
-    </div>
+    </EditorShell>
   );
 }

@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
-import { Check, LayoutDashboard, X } from 'lucide-react';
+import { LayoutDashboard } from 'lucide-react';
 import type { UiData, UiNode } from './types';
 import { UI_ACCENTS, UI_TEMPLATES, UiWireframe } from './ui-wireframe';
 import { translate as t } from './lib/i18n';
+import { EditorShell } from './EditorShell';
 
 type UiEditorProps = {
   node: UiNode;
@@ -13,51 +13,26 @@ type UiEditorProps = {
 export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
   const data = node.data as UiData;
   const template = UI_TEMPLATES.find((item) => item.id === data.template);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   return (
-    <div
-      className="editor-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <EditorShell
+      title={t('UI 布局设计器')}
+      icon={<LayoutDashboard size={15} />}
+      typeClass="type-ui"
+      ariaLabel={t('UI 布局设计器')}
+      source={`${data.device === 'mobile' ? t('手机界面') : t('桌面界面')} · ${
+        template ? t(template.label) : ''
+      }`}
+      panelClassName="text-editor"
+      className="ui-editor"
+      bodyClassName="ui-editor-body"
+      onClose={onClose}
+      onSave={onClose}
+      showCancel={false}
+      saveLabel={t('完成')}
+      closeTitle={t('关闭设计器')}
+      footerHint={t('UI 布局节点 · 双击节点可再次打开')}
     >
-      <section
-        className="text-editor ui-editor"
-        role="dialog"
-        aria-label={t('UI 布局设计器')}
-      >
-        <header className="editor-head">
-          <div className="editor-head-title">
-            <span className="editor-type type-ui">
-              <LayoutDashboard size={15} />
-            </span>
-            <div>
-              <strong>{t('UI 布局设计器')}</strong>
-              <span className="editor-source">
-                {data.device === 'mobile' ? t('手机界面') : t('桌面界面')} ·{' '}
-                {template ? t(template.label) : ''}
-              </span>
-            </div>
-          </div>
-          <button className="icon-button" onClick={onClose} title={t('关闭设计器')}>
-            <X size={16} />
-          </button>
-        </header>
-
-        <div className="ui-editor-body">
           <div className="ui-editor-stage">
             <UiWireframe data={data} />
           </div>
@@ -132,17 +107,6 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
               )}
             </p>
           </aside>
-        </div>
-
-        <footer className="editor-foot">
-          <span>{t('UI 布局节点 · 双击节点可再次打开')}</span>
-          <span className="editor-foot-hint">{t('Esc 关闭')}</span>
-          <button className="primary-button" onClick={onClose}>
-            <Check size={14} />
-            {t('完成')}
-          </button>
-        </footer>
-      </section>
-    </div>
+    </EditorShell>
   );
 }

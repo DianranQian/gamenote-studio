@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brush,
-  Check,
   Download,
   Eraser,
   FolderOpen,
@@ -10,9 +9,9 @@ import {
   Redo2,
   Trash2,
   Undo2,
-  X,
 } from 'lucide-react';
 import type { AppNode, Level2DData } from './types';
+import { EditorShell } from './EditorShell';
 import { useI18n } from './lib/i18n';
 import {
   charForRole,
@@ -152,18 +151,9 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
-        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
-
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-        event.preventDefault();
-        save();
-        return;
-      }
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
       if (typing) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -180,7 +170,7 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [close, redo, save, undo]);
+  }, [redo, undo]);
 
   const cellFromEvent = (event: React.PointerEvent): Cell | null => {
     const grid = gridRef.current;
@@ -284,38 +274,27 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
   ];
 
   return (
-    <div
-      className="editor-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
+    <EditorShell
+      title={t('2D 关卡编辑器')}
+      icon={<Grid3x3 size={15} />}
+      typeClass="type-level"
+      ariaLabel={t('2D 关卡编辑器')}
+      source={
+        ref?.path ? (
+          <>
+            <FolderOpen size={10} />
+            {ref.path}
+          </>
+        ) : undefined
+      }
+      sourceTitle={ref?.path}
+      onClose={close}
+      onSave={save}
+      saveLabel={t('保存关卡')}
+      footerHint={t('空格子会被渲染器忽略 · 保存后写回节点数据')}
+      dirty={dirty}
+      bodyClassName="level-editor-body"
     >
-      <section
-        className="level-editor"
-        role="dialog"
-        aria-label={t('2D 关卡编辑器')}
-      >
-        <header className="editor-head">
-          <div className="editor-head-title">
-            <span className="editor-type type-level">
-              <Grid3x3 size={15} />
-            </span>
-            <div>
-              <strong>{t('2D 关卡编辑器')}</strong>
-              {ref?.path && (
-                <span className="editor-source" title={ref.path}>
-                  <FolderOpen size={10} />
-                  {ref.path}
-                </span>
-              )}
-            </div>
-          </div>
-          <button className="icon-button" onClick={close} title={t('关闭编辑器')}>
-            <X size={16} />
-          </button>
-        </header>
-
-        <div className="level-editor-body">
           <aside className="level-editor-side">
             <label className="level-name">
               <span>{t('关卡名称')}</span>
@@ -491,23 +470,6 @@ export function LevelEditor({ node, onChange, onClose }: LevelEditorProps) {
               </div>
             </div>
           </main>
-        </div>
-
-        <footer className="editor-foot">
-          <span className="level-foot-hint">
-            {t('空格子会被渲染器忽略 · 保存后写回节点数据')}
-          </span>
-          <div className="level-foot-actions">
-            <button className="ghost-button" onClick={close}>
-              {t('取消')}
-            </button>
-            <button className="primary-button" onClick={save}>
-              <Check size={14} />
-              {t('保存关卡')}
-            </button>
-          </div>
-        </footer>
-      </section>
-    </div>
+    </EditorShell>
   );
 }

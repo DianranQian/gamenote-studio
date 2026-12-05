@@ -1,11 +1,9 @@
 import { useEffect, useRef } from 'react';
 import {
-  Check,
   FileText,
   FolderOpen,
   StickyNote,
   Type,
-  X,
 } from 'lucide-react';
 import {
   NOTE_COLORS,
@@ -16,6 +14,7 @@ import {
 } from './types';
 import { renderMarkdown } from './lib/markdown';
 import { translate as t } from './lib/i18n';
+import { EditorShell } from './EditorShell';
 
 type TextEditorProps = {
   node: AppNode;
@@ -34,21 +33,6 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
     areaRef.current?.focus();
   }, [node.id]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   if (!isText && !isNote && !isMarkdown) return null;
 
   const label = isText ? t('文本') : isNote ? t('便签') : 'Markdown';
@@ -60,34 +44,33 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
       : (node.data as MarkdownData).source.length;
 
   return (
-    <div
-      className="editor-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <EditorShell
+      title={t('{label}编辑器', { label })}
+      icon={<Icon size={15} />}
+      typeClass={`type-${node.type}`}
+      ariaLabel={t('{label}编辑器', { label })}
+      source={
+        ref?.path ? (
+          <>
+            <FolderOpen size={10} />
+            {ref.path}
+          </>
+        ) : undefined
+      }
+      sourceTitle={ref?.path}
+      panelClassName="text-editor"
+      bodyClassName="editor-body"
+      onClose={onClose}
+      onSave={onClose}
+      showCancel={false}
+      saveLabel={t('完成')}
+      footerHint={
+        <>
+          {t('{count} 个字符', { count })} ·{' '}
+          {t('Esc 关闭 · Ctrl/Cmd + Enter 完成')}
+        </>
+      }
     >
-      <section className="text-editor" role="dialog" aria-label={t('{label}编辑器', { label })}>
-        <header className="editor-head">
-          <div className="editor-head-title">
-            <span className={`editor-type type-${node.type}`}>
-              <Icon size={15} />
-            </span>
-            <div>
-              <strong>{t('{label}编辑器', { label })}</strong>
-              {ref?.path && (
-                <span className="editor-source" title={ref.path}>
-                  <FolderOpen size={10} />
-                  {ref.path}
-                </span>
-              )}
-            </div>
-          </div>
-          <button className="icon-button" onClick={onClose} title={t('关闭编辑器')}>
-            <X size={16} />
-          </button>
-        </header>
-
-        <div className="editor-body">
           {isText && (
             <>
               <input
@@ -159,17 +142,6 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
               />
             </div>
           )}
-        </div>
-
-        <footer className="editor-foot">
-          <span>{t('{count} 个字符', { count })}</span>
-          <span className="editor-foot-hint">{t('Esc 关闭 · Ctrl/Cmd + Enter 完成')}</span>
-          <button className="primary-button" onClick={onClose}>
-            <Check size={14} />
-            {t('完成')}
-          </button>
-        </footer>
-      </section>
-    </div>
+    </EditorShell>
   );
 }

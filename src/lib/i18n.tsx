@@ -858,6 +858,7 @@ const EN: Record<string, string> = {
   "拖动涂格子 · Alt 点击吸取角色 · 双击节点重新打开": "Drag to paint · Alt-click to pick a role · double-click the node to reopen",
   "撤销": "Undo",
   "有未保存的修改，确定关闭吗？": "Discard unsaved changes?",
+  "有未保存的修改": "Unsaved changes",
   "橡皮": "Eraser",
   "清空整张地图": "Clear map",
   "清空整张地图？": "Clear the whole map?",

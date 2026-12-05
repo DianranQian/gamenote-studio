@@ -1,12 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import {
   ArrowDown,
   ArrowUp,
-  Check,
   Plus,
   Trash2,
-  X,
 } from 'lucide-react';
 import type {
   DataTableData,
@@ -34,6 +32,7 @@ import {
 } from './game-nodes';
 import { DiagramEditContext } from './diagram-edit-nav';
 import { translate as t } from './lib/i18n';
+import { EditorShell } from './EditorShell';
 
 type BoardEditorProps = {
   node: GameBoardNode;
@@ -194,46 +193,22 @@ function BuildPreview({ node }: { node: GameBoardNode }) {
 }
 
 export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   return (
-    <div
-      className="editor-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <EditorShell
+      title={titleFor(node)}
+      icon={t('设计')}
+      typeClass="type-game"
+      ariaLabel={t('游戏设计节点编辑器')}
+      source={subtitleFor(node)}
+      panelClassName="text-editor"
+      className="board-editor"
+      bodyClassName="board-editor-body"
+      onClose={onClose}
+      onSave={onClose}
+      showCancel={false}
+      saveLabel={t('完成')}
+      footerHint={t('双击画布节点可再次打开 · Esc 关闭')}
     >
-      <section
-        className="text-editor board-editor"
-        role="dialog"
-        aria-label={t('游戏设计节点编辑器')}
-      >
-        <header className="editor-head">
-          <div className="editor-head-title">
-            <span className="editor-type type-game">{t('设计')}</span>
-            <div>
-              <strong>{titleFor(node)}</strong>
-              <span className="editor-source">{subtitleFor(node)}</span>
-            </div>
-          </div>
-          <button className="icon-button" onClick={onClose} title={t('关闭编辑器')}>
-            <X size={16} />
-          </button>
-        </header>
-
-        <div className="board-editor-body">
           <div className="board-editor-stage">
             <DiagramEditContext.Provider
               value={{
@@ -252,17 +227,7 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
             </DiagramEditContext.Provider>
           </div>
           <aside className="board-editor-controls">{renderForm(node, onChange)}</aside>
-        </div>
-
-        <footer className="editor-foot">
-          <span>{t('双击画布节点可再次打开 · Esc 关闭')}</span>
-          <button className="primary-button" onClick={onClose}>
-            <Check size={14} />
-            {t('完成')}
-          </button>
-        </footer>
-      </section>
-    </div>
+    </EditorShell>
   );
 }
 

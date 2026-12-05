@@ -2534,6 +2534,17 @@ button {
   letter-spacing: 0.5px;
 }
 
+.editor-dirty {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  vertical-align: middle;
+}
+
 .editor-source {
   display: inline-flex;
   align-items: center;
