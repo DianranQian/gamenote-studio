@@ -10,6 +10,9 @@
 
 import type { AppNode, NodeKind } from '../types';
 import { createNode } from '../types';
+import { JSON_CONTENT_KINDS, MARKDOWN_BODY_KEY } from './node-defaults';
+
+export { JSON_CONTENT_KINDS, MARKDOWN_BODY_KEY };
 
 export type NodeContentFormat = 'md' | 'json';
 
@@ -22,40 +25,6 @@ export type NodeContentFile = {
   path: string;
   text: string;
 };
-
-/** 正文放进 .md 的节点：key 是正文所在的 data 字段。 */
-export const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
-  text: 'body',
-  note: 'text',
-  markdown: 'source',
-};
-
-/** 整体数据放进 .json 的结构化节点。媒体和画布节点继续内联。 */
-export const JSON_CONTENT_KINDS = new Set<NodeKind>([
-  'ui',
-  'level2d',
-  'flow',
-  'dialogue',
-  'skilltree',
-  'worldmap',
-  'datatable',
-  'timeline',
-  'character',
-  'quest',
-  'item',
-  'userstory',
-  'api',
-  'testcase',
-  'loop',
-  'relationship',
-  'architecture',
-  'statemachine',
-  'erd',
-  'userflow',
-  'componenttree',
-  'formula',
-  'custom',
-]);
 
 /** 节点正文所在的 data 字段；只有文本类节点返回。 */
 export function markdownBodyKeyFor(node: AppNode): string | null {

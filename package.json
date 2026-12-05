@@ -12,15 +12,18 @@
     "desktop": "npm run build && electron .",
     "desktop:dir": "npm run build && electron-builder --linux dir",
     "desktop:build": "npm run build && electron-builder --linux AppImage deb",
-    "desktop:build:win": "npm run build && electron-builder --win nsis zip --x64"
+    "desktop:build:win": "npm run build && electron-builder --win nsis zip --x64",
+    "mcp": "node mcp/server.ts"
   },
   "dependencies": {
     "@fontsource/zcool-kuaile": "^5.3.0",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@xyflow/react": "^13.0.3",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -112,5 +115,8 @@
   },
   "homepage": "https://github.com/DianranQian/gamenote-studio",
   "desktopName": "gamenote-studio.desktop",
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
 }
