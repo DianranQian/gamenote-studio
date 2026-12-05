@@ -4,7 +4,7 @@
 /* 扫描时跳过各引擎/语言常见的编译产物和缓存目录。                           */
 /* ------------------------------------------------------------------ */
 
-import { imageFileToDataUrl } from './image';
+import { imageFileToDataUrl, readAsDataUrl } from './image';
 import { readBinaryFile } from './media';
 
 export const ASSET_MIME = 'application/x-gamenote-asset';
@@ -533,13 +533,18 @@ export function parseLevelText(
   return null;
 }
 
-export async function readAsset(entry: ProjectFile): Promise<AssetPayload> {
+export async function readAsset(
+  entry: ProjectFile,
+  options?: { rawImage?: boolean },
+): Promise<AssetPayload> {
   const file = await entry.handle.getFile();
 
   if (entry.assetKind === 'image') {
     return {
       kind: 'image',
-      src: await imageFileToDataUrl(file),
+      src: options?.rawImage
+        ? await readAsDataUrl(file)
+        : await imageFileToDataUrl(file),
       alt: entry.name,
     };
   }

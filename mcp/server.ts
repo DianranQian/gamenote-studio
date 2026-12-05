@@ -520,10 +520,15 @@ function applyTitle(node: CanvasNode, data: JsonObject, title: string): void {
       data.name = title;
       break;
     case 'model3d':
+    case 'level3d':
     case 'level2d':
     case 'canvas':
     case 'group':
       data.label = title;
+      break;
+    case 'sprite2d':
+      data.label = title;
+      data.name = title;
       break;
     case 'markdown': {
       const source = typeof data.source === 'string' ? data.source : '';

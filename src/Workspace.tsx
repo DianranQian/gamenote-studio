@@ -109,6 +109,7 @@ import {
 import {
   CANVAS_FILE,
   findCanvasFile,
+  migrateLegacyNodes,
   readCanvasFile,
   serializeCanvas,
   stripReferencedMedia,
@@ -155,7 +156,7 @@ import {
 import { EditorContext } from './editor-nav';
 import { MediaViewerContext } from './media-viewer-nav';
 import { UiEditorContext } from './ui-editor-nav';
-import { readImageFile } from './lib/image';
+import { readImageFile, readSpriteFile, spritePatchFromSource } from './lib/image';
 import { mediaKindOfFile, readBinaryFile } from './lib/media';
 import {
   INITIAL_EDGES,
@@ -300,7 +301,7 @@ function parseWorkspace(raw: string | null): WorkspaceSnapshot | null {
       return null;
     }
     return {
-      nodes: (parsed.nodes as AppNode[]).map((node) => ({
+      nodes: migrateLegacyNodes(parsed.nodes as AppNode[]).map((node) => ({
         ...node,
         selected: false,
       })),
@@ -1202,7 +1203,7 @@ export default function Workspace() {
         setEditingLevelId(id);
         return;
       }
-      if (node?.type === 'model3d') {
+      if (node?.type === 'level3d') {
         setEditingSceneId(id);
         return;
       }
@@ -2264,6 +2265,7 @@ export default function Workspace() {
     for (const node of nodes) {
       if (
         node.type !== 'image' &&
+        node.type !== 'sprite2d' &&
         node.type !== 'model3d' &&
         node.type !== 'audio' &&
         node.type !== 'video' &&
@@ -2287,8 +2289,19 @@ export default function Workspace() {
       if (!entry) continue;
 
       hydratingRef.current.add(node.id);
-      void readAsset(entry)
-        .then((payload) => {
+      void readAsset(entry, { rawImage: node.type === 'sprite2d' })
+        .then(async (payload) => {
+          if (node.type === 'sprite2d' && payload.kind === 'image') {
+            updateData(
+              node.id,
+              await spritePatchFromSource(
+                payload.src,
+                payload.alt,
+                node.data as { columns?: number; frames?: number },
+              ),
+            );
+            return;
+          }
           const patch = hydratePatch(payload);
           if (patch) updateData(node.id, patch);
         })
@@ -2404,6 +2417,21 @@ export default function Workspace() {
         }
       }
 
+      if (dropNode?.type === 'sprite2d' && entry?.assetKind === 'image') {
+        const payload = await readAsset(entry, { rawImage: true });
+        if (payload.kind === 'image') {
+          updateData(
+            dropNode.id,
+            await spritePatchFromSource(
+              payload.src,
+              payload.alt,
+              dropNode.data as { columns?: number; frames?: number },
+            ),
+          );
+          return;
+        }
+      }
+
       if (dropNode?.type === 'model3d' && entry?.assetKind === 'model') {
         const payload = await readAsset(entry);
         if (payload.kind === 'model') {
@@ -2439,6 +2467,22 @@ export default function Workspace() {
         if (imageFile) {
           const { src, alt } = await readImageFile(imageFile);
           updateData(dropNode.id, { src, alt });
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'sprite2d') {
+        const imageFile = files.find((file) =>
+          file.type.startsWith('image/'),
+        );
+        if (imageFile) {
+          updateData(
+            dropNode.id,
+            await readSpriteFile(
+              imageFile,
+              dropNode.data as { columns?: number; frames?: number },
+            ),
+          );
           return;
         }
       }

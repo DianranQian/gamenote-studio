@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react';
 import {
   Box,
+  Boxes,
   ChevronDown,
   ChevronRight,
   Film,
@@ -27,6 +28,7 @@ import {
   Maximize2,
   Music4,
   Pause,
+  PersonStanding,
   Play,
   StickyNote,
   Type,
@@ -39,9 +41,11 @@ import type {
   GroupNode,
   ImageNode,
   Level2DNode,
+  Level3DNode,
   MarkdownNode,
   Model3DNode,
   NoteNode,
+  Sprite2DNode,
   TextNode,
   UiNode,
   VideoNode,
@@ -50,7 +54,7 @@ import { renderMarkdown } from './lib/markdown';
 import { parseLevelText } from './lib/project';
 import { DEFAULT_ROLE, LEVEL_MAP, ROLE_COLORS } from './lib/level';
 import { buildSceneGroup } from './lib/scene3d';
-import { readImageFile } from './lib/image';
+import { readImageFile, readSpriteFile } from './lib/image';
 import { useCanvasNav } from './canvas-nav';
 import { useEditor } from './editor-nav';
 import { useMediaViewer } from './media-viewer-nav';
@@ -289,6 +293,219 @@ export const ImageNodeView = memo(function ImageNodeView({
           if (!file) return;
           const { src, alt } = await readImageFile(file);
           updateNodeData(id, { ...data, src, alt });
+        }}
+      />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+
+/* ------------------------------------------------------------------ */
+/* 2D 精灵动画                                                          */
+/* ------------------------------------------------------------------ */
+
+export const Sprite2DNodeView = memo(function Sprite2DNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<Sprite2DNode>) {
+  const { updateNodeData } = useReactFlow();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const counterRef = useRef<HTMLSpanElement>(null);
+  const frameRef = useRef(0);
+  const startRef = useRef(0);
+  const [playing, setPlaying] = useState(true);
+
+  const frameWidth = Math.max(1, Math.round(data.frameWidth || 32));
+  const frameHeight = Math.max(1, Math.round(data.frameHeight || 32));
+  const frames = Math.max(1, Math.round(data.frames || 1));
+  const columns = Math.max(1, Math.round(data.columns || frames));
+  const fps = Math.max(1, Math.min(60, Math.round(data.fps || 8)));
+  const loop = data.loop !== false;
+
+  const chooseFile = () => fileRef.current?.click();
+
+  const applySpriteFile = async (file: File) => {
+    const patch = await readSpriteFile(file, data);
+    updateNodeData(id, {
+      ...data,
+      ...patch,
+      fps: data.fps || 8,
+      loop: data.loop !== false,
+    });
+  };
+
+  useEffect(() => {
+    frameRef.current = 0;
+    startRef.current = performance.now();
+    if (counterRef.current) counterRef.current.textContent = `1/${frames}`;
+  }, [data.src, frames]);
+
+  useEffect(() => {
+    if (playing) {
+      startRef.current = performance.now() - (frameRef.current / fps) * 1000;
+    }
+  }, [playing, fps]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const host = canvas?.parentElement;
+    if (!canvas || !host || !data.src) return;
+
+    let animation = 0;
+    let lastIndex = -1;
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = data.src;
+
+    const resize = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (!width || !height) return;
+      const dpr = Math.min(window.devicePixelRatio, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
+    const draw = (now: number) => {
+      animation = requestAnimationFrame(draw);
+      if (!image.complete || image.naturalWidth === 0) return;
+
+      let index = 0;
+      if (playing) {
+        const elapsed = Math.max(0, now - startRef.current) / 1000;
+        index = Math.floor(elapsed * fps);
+        index = loop ? index % frames : Math.min(frames - 1, index);
+      } else {
+        index = Math.min(frames - 1, frameRef.current);
+      }
+      frameRef.current = index;
+      if (index !== lastIndex && counterRef.current) {
+        counterRef.current.textContent = `${index + 1}/${frames}`;
+      }
+      lastIndex = index;
+
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingEnabled = false;
+
+      const sourceX = (index % columns) * frameWidth;
+      const sourceY = Math.floor(index / columns) * frameHeight;
+      const scale = Math.min(
+        canvas.width / frameWidth,
+        canvas.height / frameHeight,
+      );
+      const drawWidth = frameWidth * scale;
+      const drawHeight = frameHeight * scale;
+      context.drawImage(
+        image,
+        sourceX,
+        sourceY,
+        frameWidth,
+        frameHeight,
+        Math.round((canvas.width - drawWidth) / 2),
+        Math.round((canvas.height - drawHeight) / 2),
+        Math.round(drawWidth),
+        Math.round(drawHeight),
+      );
+    };
+    animation = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(animation);
+      observer.disconnect();
+    };
+  }, [
+    columns,
+    data.src,
+    fps,
+    frameHeight,
+    frameWidth,
+    frames,
+    loop,
+    playing,
+  ]);
+
+  return (
+    <div className={`node-card image-node sprite-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={220} minHeight={180} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <PersonStanding size={14} />
+        <span>{data.name || data.label}</span>
+        {data.src && (
+          <>
+            <button
+              className="node-action nodrag"
+              onClick={() => setPlaying((value) => !value)}
+              title={playing ? t('暂停动画') : t('播放动画')}
+            >
+              {playing ? <Pause size={11} /> : <Play size={11} />}
+              {playing ? t('暂停') : t('播放')}
+            </button>
+            <button
+              className="node-action nodrag"
+              onClick={chooseFile}
+              title={t('替换精灵图')}
+            >
+              {t('换图')}
+            </button>
+          </>
+        )}
+      </div>
+      <div
+        className="sprite-body nodrag"
+        onDoubleClick={chooseFile}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+          }
+        }}
+        onDrop={(event) => {
+          const file = [...event.dataTransfer.files].find(
+            (item) => mediaKindOfFile(item) === 'image',
+          );
+          if (!file) return;
+          event.preventDefault();
+          event.stopPropagation();
+          void applySpriteFile(file);
+        }}
+        title={data.src ? t('双击替换精灵图') : t('拖入精灵图或点「选择精灵图」')}
+      >
+        {data.src ? (
+          <>
+            <canvas ref={canvasRef} className="sprite-canvas" />
+            <div className="sprite-overlay">
+              <span ref={counterRef}>1/{frames}</span>
+              <span>{fps} FPS</span>
+            </div>
+          </>
+        ) : (
+          <button className="image-empty nodrag" onClick={chooseFile}>
+            <PersonStanding size={28} />
+            <span>{t('选择精灵图')}</span>
+            <small>{t('把整张帧图拖进来')}</small>
+          </button>
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void applySpriteFile(file);
         }}
       />
       <Handle type="source" position={Position.Right} className="port" />
@@ -823,7 +1040,6 @@ export const Model3DNodeView = memo(function Model3DNodeView({
   selected,
 }: NodeProps<Model3DNode>) {
   const { updateNodeData } = useReactFlow();
-  const openEditor = useEditor();
   const hostRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<'empty' | 'loading' | 'ready' | 'error'>(
@@ -1041,18 +1257,6 @@ export const Model3DNodeView = memo(function Model3DNodeView({
     /* 载入内容 ------------------------------------------------------ */
 
     const load = async () => {
-      if (data.scene?.length) {
-        subject.add(buildSceneGroup(data.scene));
-        const grid = new THREE.GridHelper(12, 24, 0xc9a077, 0xe3d2b8);
-        const gridMaterial = grid.material as THREE.Material;
-        gridMaterial.transparent = true;
-        gridMaterial.opacity = 0.6;
-        stage.add(grid);
-        setStatus('ready');
-        frameCamera();
-        return;
-      }
-
       if (!data.src) {
         buildDiorama();
         setStatus('empty');
@@ -1180,7 +1384,7 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [data.src, data.scene]);
+  }, [data.src]);
 
   const applyModelFile = async (file: File) => {
     try {
@@ -1207,29 +1411,20 @@ export const Model3DNodeView = memo(function Model3DNodeView({
         <span>{data.name || data.label}</span>
         <button
           className="node-action nodrag"
-          onClick={() => openEditor(id)}
-          title={t('打开 3D 场景编辑器')}
+          onClick={() => fileRef.current?.click()}
+          title={data.src ? t('替换成另一个 GLB') : t('载入本地 GLB / glTF 模型')}
         >
-          {t('编辑')}
+          {data.src ? t('换模型') : t('载入 GLB')}
         </button>
-        {!data.scene?.length && (
-          <button
-            className="node-action nodrag"
-            onClick={() => fileRef.current?.click()}
-            title={data.src ? t('替换成另一个 GLB') : t('载入本地 GLB / glTF 模型')}
-          >
-            {data.src ? t('换模型') : t('载入 GLB')}
-          </button>
-        )}
       </div>
       <div
         ref={hostRef}
         className="model-host nodrag"
         onDoubleClick={(event) => {
           event.stopPropagation();
-          openEditor(id);
+          fileRef.current?.click();
         }}
-        title={t('拖动旋转 · 双击打开 3D 场景编辑器')}
+        title={t('拖动旋转 · 双击替换模型')}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) {
             event.preventDefault();
@@ -1252,9 +1447,7 @@ export const Model3DNodeView = memo(function Model3DNodeView({
             : status === 'error'
               ? error || t('模型读取失败 · 显示示例小岛')
               : status === 'ready'
-                ? data.scene?.length
-                  ? t('{count} 个对象 · 双击编辑', { count: data.scene.length })
-                  : data.name || t('拖拽旋转 · 滚轮缩放画布')
+                ? data.name || t('拖拽旋转 · 滚轮缩放画布')
                 : t('拖入 .glb 或点「载入 GLB」')}
         </span>
       </div>
@@ -1269,6 +1462,200 @@ export const Model3DNodeView = memo(function Model3DNodeView({
           if (file) void applyModelFile(file);
         }}
       />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+
+/* ------------------------------------------------------------------ */
+/* 3D 关卡                                                              */
+/* ------------------------------------------------------------------ */
+
+export const Level3DNodeView = memo(function Level3DNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<Level3DNode>) {
+  const openEditor = useEditor();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const count = data.scene?.length ?? 0;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearAlpha(0);
+    renderer.domElement.className = 'model-canvas';
+    host.appendChild(renderer.domElement);
+
+    const stage = new THREE.Group();
+    scene.add(stage);
+    const subject = new THREE.Group();
+    stage.add(subject);
+    if (data.scene?.length) subject.add(buildSceneGroup(data.scene));
+    stage.rotation.y = 0.55;
+
+    scene.add(new THREE.HemisphereLight(0xfff6e5, 0x8a6a4a, 1.15));
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.1);
+    keyLight.position.set(6, 10, 6);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xffd9a0, 0.55);
+    fillLight.position.set(-6, 4, -4);
+    scene.add(fillLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 18),
+      new THREE.MeshStandardMaterial({
+        color: 0xf3e6d2,
+        roughness: 1,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.5,
+      }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.01;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(18, 36, 0xc9a077, 0xe0cdb0);
+    const gridMaterial = grid.material as THREE.Material;
+    gridMaterial.transparent = true;
+    gridMaterial.opacity = 0.38;
+    scene.add(grid);
+
+    const frameCamera = () => {
+      subject.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(subject);
+      const center = new THREE.Vector3(0, 0.8, 0);
+      let radius = 4;
+      if (!bounds.isEmpty()) {
+        bounds.getCenter(center);
+        radius = Math.max(bounds.getBoundingSphere(new THREE.Sphere()).radius, 1.2);
+      }
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const distance = (radius / Math.sin(fov / 2)) * 1.15;
+      camera.position
+        .copy(center)
+        .add(new THREE.Vector3(1, 0.85, 1).normalize().multiplyScalar(distance));
+      camera.lookAt(center);
+      camera.updateProjectionMatrix();
+    };
+
+    let dragging = false;
+    let lastX = 0;
+    const onPointerDown = (event: PointerEvent) => {
+      event.stopPropagation();
+      dragging = true;
+      lastX = event.clientX;
+      try {
+        renderer.domElement.setPointerCapture(event.pointerId);
+      } catch {
+        // 合成事件没有活跃指针，忽略。
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      stage.rotation.y += (event.clientX - lastX) * 0.01;
+      lastX = event.clientX;
+    };
+    const onPointerUp = () => {
+      dragging = false;
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    const resize = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (!width || !height) return;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      frameCamera();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
+    let frame = 0;
+    let lastTime = performance.now();
+    const animate = (now: number) => {
+      frame = requestAnimationFrame(animate);
+      const delta = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      if (!dragging) stage.rotation.y += delta * 0.28;
+      renderer.render(scene, camera);
+    };
+    frame = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      scene.traverse((child) => {
+        const renderable = child as THREE.Mesh & {
+          geometry?: THREE.BufferGeometry;
+          material?: THREE.Material | THREE.Material[];
+        };
+        renderable.geometry?.dispose();
+        const material = renderable.material;
+        if (Array.isArray(material)) {
+          material.forEach((item) => item.dispose());
+        } else {
+          material?.dispose();
+        }
+      });
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, [data.scene]);
+
+  return (
+    <div className={`node-card model-node level3d-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={300} minHeight={240} isVisible={selected} color="#8fa8c4" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Boxes size={14} />
+        <span>{data.label}</span>
+        {count > 0 && (
+          <span className="node-badge">{t('{count} 体块', { count })}</span>
+        )}
+        <button
+          className="node-action nodrag"
+          onClick={() => openEditor(id)}
+          title={t('打开 3D 关卡编辑器')}
+        >
+          {t('编辑')}
+        </button>
+      </div>
+      <div
+        ref={hostRef}
+        className="model-host level3d-host nodrag"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          openEditor(id);
+        }}
+        title={t('拖动旋转 · 双击打开 3D 关卡编辑器')}
+      >
+        {count === 0 && (
+          <span className="level3d-empty">{t('空关卡 · 双击编辑')}</span>
+        )}
+        <span className="model-tip">
+          {count > 0
+            ? t('{count} 个对象 · 双击编辑', { count })
+            : t('双击打开 3D 关卡编辑器')}
+        </span>
+      </div>
       <Handle type="source" position={Position.Right} className="port" />
     </div>
   );
@@ -1574,7 +1961,9 @@ export const nodeTypes = {
   image: wrapNode(ImageNodeView),
   markdown: wrapNode(MarkdownNodeView),
   model3d: wrapNode(Model3DNodeView),
+  level3d: wrapNode(Level3DNodeView),
   level2d: wrapNode(Level2DNodeView),
+  sprite2d: wrapNode(Sprite2DNodeView),
   audio: wrapNode(AudioNodeView),
   video: wrapNode(VideoNodeView),
   canvas: wrapNode(CanvasNodeView),

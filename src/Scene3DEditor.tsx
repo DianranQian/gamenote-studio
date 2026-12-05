@@ -18,7 +18,7 @@ import {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import type { AppNode, Model3DData, SceneObject, SceneObjectKind } from './types';
+import type { AppNode, Level3DData, SceneObject, SceneObjectKind } from './types';
 import { useI18n } from './lib/i18n';
 import {
   createSceneObject,
@@ -82,7 +82,7 @@ function normalizeScene(scene: SceneObject[] | undefined): SceneObject[] {
 
 export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   const { t } = useI18n();
-  const data = node.data as Model3DData;
+  const data = node.data as Level3DData;
   const initial = useMemo(
     () => normalizeScene(data.scene),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,7 +95,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   );
 
   const [objects, setObjects] = useState<SceneObject[]>(initial);
-  const [label, setLabel] = useState(data.label || t('3D 场景'));
+  const [label, setLabel] = useState(data.label || t('3D 关卡'));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<TransformMode>('translate');
   const [snap, setSnap] = useState(true);
@@ -106,7 +106,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   const mountRef = useRef<HTMLDivElement>(null);
 
   const dirty = useMemo(
-    () => JSON.stringify(objects) !== initialKey || label !== (data.label || t('3D 场景')),
+    () => JSON.stringify(objects) !== initialKey || label !== (data.label || t('3D 关卡')),
     [objects, initialKey, label, data.label, t],
   );
 
@@ -388,7 +388,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
 
   const clearScene = useCallback(() => {
     if (objectsRef.current.length === 0) return;
-    if (!window.confirm(t('清空整个场景？'))) return;
+    if (!window.confirm(t('清空整个关卡？'))) return;
     const engine = engineRef.current;
     if (engine) {
       engine.transform.detach();
@@ -448,7 +448,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
   }, [dirty, onClose, t]);
 
   const save = useCallback(() => {
-    onChange(node.id, { label: label.trim() || t('3D 场景'), scene: objects });
+    onChange(node.id, { label: label.trim() || t('3D 关卡'), scene: objects });
     onClose();
   }, [label, node.id, objects, onChange, onClose, t]);
 
@@ -496,7 +496,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
       <section
         className="level-editor scene-editor"
         role="dialog"
-        aria-label={t('3D 场景编辑器')}
+        aria-label={t('3D 关卡编辑器')}
       >
         <header className="editor-head">
           <div className="editor-head-title">
@@ -504,9 +504,9 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
               <Box size={15} />
             </span>
             <div>
-              <strong>{t('3D 场景编辑器')}</strong>
+              <strong>{t('3D 关卡编辑器')}</strong>
               <span className="editor-source">
-                {t('{count} 个对象 · 双击节点重新打开', { count: objects.length })}
+                {t('{count} 个体块 · 双击节点重新打开', { count: objects.length })}
               </span>
             </div>
           </div>
@@ -518,11 +518,11 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
         <div className="level-editor-body">
           <aside className="level-editor-side scene-side">
             <label className="level-name">
-              <span>{t('场景名称')}</span>
+              <span>{t('关卡名称')}</span>
               <input
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
-                placeholder={t('3D 场景')}
+                placeholder={t('3D 关卡')}
               />
             </label>
 
@@ -606,11 +606,11 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
 
             <div className="scene-objects">
               <div className="scene-objects-head">
-                <span className="level-side-title">{t('场景对象')}</span>
+                <span className="level-side-title">{t('关卡对象')}</span>
                 <span>{objects.length}</span>
               </div>
               {objects.length === 0 ? (
-                <p className="scene-empty">{t('从上面选一个体块，放进场景。')}</p>
+                <p className="scene-empty">{t('从上面选一个体块，放进关卡。')}</p>
               ) : (
                 <div className="scene-object-list">
                   {objects.map((object) => (
@@ -670,7 +670,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
             <div className="level-tool-row">
               <button className="level-tool" onClick={clearScene}>
                 <Trash2 size={14} />
-                {t('清空场景')}
+                {t('清空关卡')}
               </button>
             </div>
 
@@ -693,7 +693,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
 
         <footer className="editor-foot">
           <span className="level-foot-hint">
-            {t('保存后写回节点；旧节点没有 scene 时继续显示原来的模型。')}
+            {t('保存后写回节点，画布上的预览会立即更新。')}
           </span>
           <div className="level-foot-actions">
             <button className="ghost-button" onClick={close}>
@@ -701,7 +701,7 @@ export function Scene3DEditor({ node, onChange, onClose }: Scene3DEditorProps) {
             </button>
             <button className="primary-button" onClick={save}>
               <Check size={14} />
-              {t('保存场景')}
+              {t('保存关卡')}
             </button>
           </div>
         </footer>

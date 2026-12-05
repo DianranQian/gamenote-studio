@@ -37,3 +37,55 @@ export async function readImageFile(
 ): Promise<{ src: string; alt: string }> {
   return { src: await imageFileToDataUrl(file), alt: file.name };
 }
+
+/** 读取图片实际像素尺寸，用于切分精灵图。 */
+export function imageSizeFromUrl(
+  src: string,
+): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () =>
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+}
+
+export type SpritePatch = {
+  src: string;
+  name: string;
+  label: string;
+  columns: number;
+  frames: number;
+  frameWidth: number;
+  frameHeight: number;
+};
+
+/** 用一张整帧图的 URL 生成切帧参数；列数 / 帧数沿用节点当前设置。 */
+export async function spritePatchFromSource(
+  src: string,
+  name: string,
+  current?: { columns?: number; frames?: number },
+): Promise<SpritePatch> {
+  const columns = Math.max(1, Math.round(current?.columns || 4));
+  const frames = Math.max(1, Math.round(current?.frames || 4));
+  const rows = Math.max(1, Math.ceil(frames / columns));
+  const size = await imageSizeFromUrl(src);
+  return {
+    src,
+    name,
+    label: name,
+    columns,
+    frames,
+    frameWidth: size ? Math.max(1, Math.round(size.width / columns)) : 32,
+    frameHeight: size ? Math.max(1, Math.round(size.height / rows)) : 32,
+  };
+}
+
+/** 导入整帧精灵图：保留原始像素，并按当前列数 / 帧数计算单帧尺寸。 */
+export async function readSpriteFile(
+  file: File,
+  current?: { columns?: number; frames?: number },
+): Promise<SpritePatch> {
+  return spritePatchFromSource(await readAsDataUrl(file), file.name, current);
+}

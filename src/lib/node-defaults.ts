@@ -26,6 +26,7 @@ export const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
 export const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'ui',
   'level2d',
+  'level3d',
   'flow',
   'dialogue',
   'skilltree',
@@ -55,7 +56,9 @@ export const NODE_LABELS: Record<NodeKind | 'group', string> = {
   image: '图片',
   markdown: 'Markdown',
   model3d: '3D 模型',
+  level3d: '3D 关卡',
   level2d: '2D 关卡',
+  sprite2d: '精灵动画',
   audio: '音频',
   video: '视频',
   canvas: '画布',
@@ -92,7 +95,9 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   image: { width: 300, height: 240 },
   markdown: { width: 360, height: 260 },
   model3d: { width: 400, height: 320 },
+  level3d: { width: 440, height: 350 },
   level2d: { width: 400, height: 300 },
+  sprite2d: { width: 360, height: 280 },
   audio: { width: 320, height: 170 },
   video: { width: 360, height: 260 },
   canvas: { width: 360, height: 250 },
@@ -227,6 +232,14 @@ export function createNodeWith(
         style,
         data: { label: t('3D 预览') },
       };
+    case 'level3d':
+      return {
+        id,
+        type: 'level3d',
+        position,
+        style,
+        data: { label: t('3D 关卡'), scene: [] },
+      };
     case 'level2d':
       return {
         id,
@@ -234,6 +247,24 @@ export function createNodeWith(
         position,
         style,
         data: { label: t('2D 关卡') },
+      };
+    case 'sprite2d':
+      return {
+        id,
+        type: 'sprite2d',
+        position,
+        style,
+        data: {
+          label: t('精灵动画'),
+          name: t('精灵动画'),
+          src: '',
+          columns: 4,
+          frames: 4,
+          frameWidth: 32,
+          frameHeight: 32,
+          fps: 8,
+          loop: true,
+        },
       };
     case 'audio':
       return {

@@ -25,6 +25,39 @@ export type CanvasDocument = {
   edges: Edge[];
 };
 
+/**
+ * 旧版把可编辑体块存在 model3d.scene 里。拆出 level3d 后，
+ * 读取时把这些节点转成 3D 关卡；纯 GLB 预览节点保持不变。
+ */
+export function migrateLegacyNodes(nodes: AppNode[]): AppNode[] {
+  return nodes.map((node) => {
+    if (node.type !== 'model3d') return node;
+    const data = node.data as {
+      label?: string;
+      scene?: unknown;
+      src?: unknown;
+      ref?: unknown;
+    };
+    if (!Array.isArray(data.scene)) return node;
+    // 空场景 + 已有 GLB 时，旧节点实际显示的是模型预览，保持原样。
+    if (!data.scene.length && typeof data.src === 'string' && data.src) {
+      return node;
+    }
+    return {
+      ...node,
+      type: 'level3d',
+      data: {
+        label:
+          typeof data.label === 'string' && data.label !== '3D 预览'
+            ? data.label
+            : '3D 关卡',
+        scene: data.scene,
+        ref: data.ref,
+      },
+    } as AppNode;
+  });
+}
+
 export function stripTransient(nodes: AppNode[]): AppNode[] {
   return nodes.map((node) => {
     const clone = { ...node } as Record<string, unknown>;
@@ -45,6 +78,7 @@ export function stripReferencedMedia(nodes: AppNode[]): AppNode[] {
     if (!data.ref) return node;
     if (
       node.type === 'image' ||
+      node.type === 'sprite2d' ||
       node.type === 'audio' ||
       node.type === 'video' ||
       node.type === 'model3d'

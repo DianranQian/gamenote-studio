@@ -8,7 +8,9 @@ export type NodeKind =
   | 'image'
   | 'markdown'
   | 'model3d'
+  | 'level3d'
   | 'level2d'
+  | 'sprite2d'
   | 'audio'
   | 'video'
   | 'canvas'
@@ -67,7 +69,10 @@ export type Model3DData = {
   label: string;
   src?: string;
   name?: string;
-  /** 设计阶段的 3D 场景对象；没有时继续显示品牌小岛或 GLB。 */
+  ref?: SourceRef;
+};
+export type Level3DData = {
+  label: string;
   scene?: SceneObject[];
   ref?: SourceRef;
 };
@@ -75,6 +80,18 @@ export type Level2DData = {
   label: string;
   rows?: string[];
   legend?: Record<string, string>;
+  ref?: SourceRef;
+};
+export type Sprite2DData = {
+  label: string;
+  name?: string;
+  src?: string;
+  columns?: number;
+  frames?: number;
+  frameWidth?: number;
+  frameHeight?: number;
+  fps?: number;
+  loop?: boolean;
   ref?: SourceRef;
 };
 export type AudioData = { src: string; name: string; ref?: SourceRef };
@@ -262,7 +279,9 @@ export type NoteNode = Node<NoteData, 'note'>;
 export type ImageNode = Node<ImageData, 'image'>;
 export type MarkdownNode = Node<MarkdownData, 'markdown'>;
 export type Model3DNode = Node<Model3DData, 'model3d'>;
+export type Level3DNode = Node<Level3DData, 'level3d'>;
 export type Level2DNode = Node<Level2DData, 'level2d'>;
+export type Sprite2DNode = Node<Sprite2DData, 'sprite2d'>;
 export type AudioNode = Node<AudioData, 'audio'>;
 export type VideoNode = Node<VideoData, 'video'>;
 export type CanvasNode = Node<CanvasData, 'canvas'>;
@@ -325,7 +344,9 @@ export type AppNode = (
   | ImageNode
   | MarkdownNode
   | Model3DNode
+  | Level3DNode
   | Level2DNode
+  | Sprite2DNode
   | AudioNode
   | VideoNode
   | CanvasNode

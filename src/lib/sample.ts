@@ -16,6 +16,7 @@ import {
   type AppEdge,
   type AppNode,
   type NodeKind,
+  type SceneObject,
 } from '../types';
 
 export const SAMPLE_FOLDER = 'gamenote-design';
@@ -44,7 +45,9 @@ const SAMPLE_PATHS = {
   principles: 'notes/设计原则.txt',
   layout: 'levels/工作台布局.glevel.json',
   image: 'assets/images/视觉语言.svg',
+  sprite: 'assets/images/sprite-walk.png',
   model: 'assets/models/brand-book.glb',
+  level3d: 'levels/体块草图.g3d.json',
   audio: 'assets/audio/界面主题.wav',
   video: 'assets/video/氛围参考.mp4',
 };
@@ -84,6 +87,19 @@ function payloadToData(
 ): Record<string, unknown> | null {
   switch (payload.kind) {
     case 'image':
+      if (kind === 'sprite2d') {
+        return {
+          label: payload.alt,
+          name: payload.alt,
+          src: payload.src,
+          columns: 4,
+          frames: 4,
+          frameWidth: 128,
+          frameHeight: 128,
+          fps: 8,
+          loop: true,
+        };
+      }
       return { src: payload.src, alt: payload.alt };
     case 'text':
       if (kind === 'markdown') return { source: payload.text, editing: false };
@@ -117,7 +133,9 @@ async function buildNode(
 ): Promise<AppNode | null> {
   if (!spec.file) return null;
   try {
-    const payload = await readAsset(spec.file);
+    const payload = await readAsset(spec.file, {
+      rawImage: spec.kind === 'sprite2d',
+    });
     const data = payloadToData(spec.kind, payload, spec.file);
     if (!data) return null;
     const base = createNode(spec.kind, spec.position);
@@ -128,6 +146,36 @@ async function buildNode(
         ...base.data,
         ...data,
         ref: { projectId: project.id, path: spec.file.path },
+      },
+    } as AppNode;
+  } catch {
+    return null;
+  }
+}
+
+async function buildLevel3DNode(
+  project: GameProject,
+  file: ProjectFile | null,
+  position: { x: number; y: number },
+  size: { width: number; height: number },
+): Promise<AppNode | null> {
+  if (!file) return null;
+  try {
+    const text = await (await file.handle.getFile()).text();
+    const parsed = JSON.parse(text) as {
+      name?: string;
+      objects?: SceneObject[];
+    };
+    if (!Array.isArray(parsed.objects)) return null;
+    const base = createNode('level3d', position);
+    return {
+      ...base,
+      style: { ...size },
+      data: {
+        ...base.data,
+        label: parsed.name || file.name.replace(/\.g3d\.json$/i, ''),
+        scene: parsed.objects,
+        ref: { projectId: project.id, path: file.path },
       },
     } as AppNode;
   } catch {
@@ -181,6 +229,13 @@ export async function buildSampleCanvas(
     size: { width: 420, height: 340 },
   });
 
+  const sprite = await buildNode(project, {
+    file: files.find((file) => file.path === SAMPLE_PATHS.sprite) ?? null,
+    kind: 'sprite2d',
+    position: { x: 1420, y: 840 },
+    size: { width: 360, height: 280 },
+  });
+
   const interaction = await buildNode(project, {
     file: pickFile(files, SAMPLE_PATHS.interaction, 'markdown'),
     kind: 'markdown',
@@ -202,10 +257,17 @@ export async function buildSampleCanvas(
     size: { width: 440, height: 320 },
   });
 
+  const level3d = await buildLevel3DNode(
+    project,
+    pickFile(files, SAMPLE_PATHS.level3d, 'code'),
+    { x: 1460, y: 430 },
+    { width: 440, height: 350 },
+  );
+
   const architecture = await buildNode(project, {
     file: pickFile(files, SAMPLE_PATHS.architecture, 'markdown'),
     kind: 'markdown',
-    position: { x: 1500, y: 450 },
+    position: { x: 1920, y: 450 },
     size: { width: 440, height: 340 },
   });
 
@@ -233,7 +295,7 @@ export async function buildSampleCanvas(
   const desktop = await buildNode(project, {
     file: pickFile(files, SAMPLE_PATHS.desktop, 'markdown'),
     kind: 'markdown',
-    position: { x: 1460, y: 840 },
+    position: { x: 1920, y: 840 },
     size: { width: 440, height: 320 },
   });
 
@@ -243,8 +305,10 @@ export async function buildSampleCanvas(
     visual,
     image,
     interaction,
+    sprite,
     model,
     layout,
+    level3d,
     architecture,
     audio,
     video,
@@ -263,6 +327,8 @@ export async function buildSampleCanvas(
     ...connect(visual, image),
     ...connect(interaction, model),
     ...connect(interaction, layout),
+    ...connect(interaction, level3d),
+    ...connect(visual, sprite),
     ...connect(interaction, audio),
     ...connect(interaction, video),
     ...connect(interaction, editors),

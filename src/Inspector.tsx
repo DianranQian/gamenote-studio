@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Edge } from '@xyflow/react';
-import { ArrowLeftRight, Bot, Box, Copy, Grid3x3, Image as ImageIcon, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Bot, Boxes, Copy, Grid3x3, Image as ImageIcon, PersonStanding, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import { isFileCapableNode } from './lib/node-files';
 import {
@@ -11,12 +11,14 @@ import {
   type GroupData,
   type ImageData,
   type MarkdownData,
+  type Level3DData,
   type Model3DData,
   type NoteData,
+  type Sprite2DData,
   type TextData,
   type VideoData,
 } from './types';
-import { readImageFile } from './lib/image';
+import { readImageFile, readSpriteFile } from './lib/image';
 import { useI18n, translate } from './lib/i18n';
 
 type InspectorProps = {
@@ -269,6 +271,7 @@ export function Inspector({
 }: InspectorProps) {
   const { t } = useI18n();
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const spriteInputRef = useRef<HTMLInputElement>(null);
   const width = Math.round(
     node?.measured?.width ?? Number(node?.style?.width ?? 0),
   );
@@ -564,6 +567,161 @@ export function Inspector({
                 onChange={(value) => onData(node.id, { label: value })}
               />
             )}
+            {node.type === 'level3d' && (
+              <TextField
+                label={t('标题')}
+                value={(node.data as Level3DData).label}
+                onChange={(value) => onData(node.id, { label: value })}
+              />
+            )}
+            {node.type === 'sprite2d' && (
+              <>
+                <TextField
+                  label={t('标题')}
+                  value={(node.data as Sprite2DData).label}
+                  onChange={(value) =>
+                    onData(node.id, {
+                      label: value,
+                      name: value,
+                    })
+                  }
+                />
+                <div className="field">
+                  <span>{t('精灵图')}</span>
+                  <div className="field-actions">
+                    <button
+                      className="ghost-button"
+                      onClick={() => spriteInputRef.current?.click()}
+                    >
+                      <PersonStanding size={14} />
+                      {(node.data as Sprite2DData).src
+                        ? t('替换精灵图')
+                        : t('选择精灵图')}
+                    </button>
+                    {(node.data as Sprite2DData).src && (
+                      <button
+                        className="ghost-button"
+                        onClick={() =>
+                          onData(node.id, {
+                            src: '',
+                            name: translate('精灵动画'),
+                            label: translate('精灵动画'),
+                          })
+                        }
+                      >
+                        {t('移除')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t('列数')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={64}
+                      value={(node.data as Sprite2DData).columns ?? 4}
+                      onChange={(event) =>
+                        onData(node.id, {
+                          columns: Math.max(1, Number(event.target.value) || 1),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('总帧数')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={512}
+                      value={(node.data as Sprite2DData).frames ?? 4}
+                      onChange={(event) =>
+                        onData(node.id, {
+                          frames: Math.max(1, Number(event.target.value) || 1),
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t('单帧宽')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={(node.data as Sprite2DData).frameWidth ?? 32}
+                      onChange={(event) =>
+                        onData(node.id, {
+                          frameWidth: Math.max(1, Number(event.target.value) || 1),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('单帧高')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={(node.data as Sprite2DData).frameHeight ?? 32}
+                      onChange={(event) =>
+                        onData(node.id, {
+                          frameHeight: Math.max(1, Number(event.target.value) || 1),
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>
+                    {t('播放速度')} · {(node.data as Sprite2DData).fps ?? 8} FPS
+                  </span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={30}
+                    step={1}
+                    value={(node.data as Sprite2DData).fps ?? 8}
+                    onChange={(event) =>
+                      onData(node.id, {
+                        fps: Math.max(1, Number(event.target.value) || 1),
+                      })
+                    }
+                  />
+                </label>
+                <label className="field edge-check">
+                  <input
+                    type="checkbox"
+                    checked={(node.data as Sprite2DData).loop !== false}
+                    onChange={(event) =>
+                      onData(node.id, { loop: event.target.checked })
+                    }
+                  />
+                  <span>{t('循环播放')}</span>
+                </label>
+                <input
+                  ref={spriteInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    const patch = await readSpriteFile(
+                      file,
+                      node.data as Sprite2DData,
+                    );
+                    onData(node.id, patch);
+                  }}
+                />
+                <p className="inspector-hint">
+                  {t(
+                    '整张精灵图按「列数 × 行数」切帧。导入后会自动按列数算单帧宽高，也可以手动改。',
+                  )}
+                </p>
+              </>
+            )}
           </div>
 
           {isFileCapableNode(node) && onFileBacked && (
@@ -600,14 +758,14 @@ export function Inspector({
           )}
 
           <div className="inspector-actions">
-            {onOpenSceneEditor && node.type === 'model3d' && (
+            {onOpenSceneEditor && node.type === 'level3d' && (
               <button
                 className="ghost-button scene-entry"
                 onClick={onOpenSceneEditor}
-                title={t('打开 3D 场景编辑器')}
+                title={t('打开 3D 关卡编辑器')}
               >
-                <Box size={14} />
-                {t('编辑场景')}
+                <Boxes size={14} />
+                {t('编辑 3D 关卡')}
               </button>
             )}
             {onOpenLevelEditor && node.type === 'level2d' && (
