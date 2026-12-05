@@ -376,6 +376,8 @@ export type AppNode = (
 ) & {
   /** 单个节点的存储偏好；不填时跟随全局文件化开关。 */
   fileBacked?: boolean;
+  /** 上一次读到的源文件时间戳（lastModified:size），用来发现外部修改。 */
+  sourceStamp?: string;
 };
 
 export type DesignNode = GameBoardNode;

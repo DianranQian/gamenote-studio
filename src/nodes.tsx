@@ -66,6 +66,7 @@ import { useMediaViewer } from './media-viewer-nav';
 import { useUiEditor } from './ui-editor-nav';
 import { UiWireframe } from './ui-wireframe';
 import { useCanvasMeta } from './canvas-meta';
+import { useProjectAsset } from './project-assets';
 import {
   DataTableNodeView,
   DiagramNodeView,
@@ -323,6 +324,8 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
   const frameRef = useRef(0);
   const startRef = useRef(0);
   const [playing, setPlaying] = useState(true);
+  const projectAsset = useProjectAsset(data.ref);
+  const spriteSrc = projectAsset.src || data.src || '';
 
   const frameWidth = Math.max(1, Math.round(data.frameWidth || 32));
   const frameHeight = Math.max(1, Math.round(data.frameHeight || 32));
@@ -340,6 +343,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
     updateNodeData(id, {
       ...data,
       ...patch,
+      ref: undefined,
       clips: data.clips,
       activeClipId: data.activeClipId,
       fps: data.fps || 8,
@@ -353,7 +357,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
     if (counterRef.current) {
       counterRef.current.textContent = `1/${frames} · ${activeClip.name}`;
     }
-  }, [activeClip.name, data.src, frames]);
+  }, [activeClip.name, frames, spriteSrc]);
 
   useEffect(() => {
     if (playing) {
@@ -364,13 +368,13 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
   useEffect(() => {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
-    if (!canvas || !host || !data.src) return;
+    if (!canvas || !host || !spriteSrc) return;
 
     let animation = 0;
     let lastIndex = -1;
     const image = new Image();
     image.decoding = 'async';
-    image.src = data.src;
+    image.src = spriteSrc;
 
     const resize = () => {
       const width = host.clientWidth;
@@ -443,13 +447,13 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
   }, [
     activeClip,
     columns,
-    data.src,
     fps,
     frameHeight,
     frameWidth,
     frames,
     loop,
     playing,
+    spriteSrc,
   ]);
 
   return (
@@ -459,7 +463,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       <div className="node-head">
         <PersonStanding size={14} />
         <span>{data.name || data.label}</span>
-        {data.src && (
+        {spriteSrc && (
           <>
             <button
               className="node-action nodrag"
@@ -489,7 +493,7 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
       </div>
       <div
         className="sprite-body nodrag"
-        onDoubleClick={data.src ? () => openEditor(id) : chooseFile}
+        onDoubleClick={spriteSrc ? () => openEditor(id) : chooseFile}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) {
             event.preventDefault();
@@ -505,9 +509,9 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
           event.stopPropagation();
           void applySpriteFile(file);
         }}
-        title={data.src ? t('双击打开精灵动画编辑器') : t('拖入精灵图或点「选择精灵图」')}
+        title={spriteSrc ? t('双击打开精灵动画编辑器') : t('拖入精灵图或点「选择精灵图」')}
       >
-        {data.src ? (
+        {spriteSrc ? (
           <>
             <canvas ref={canvasRef} className="sprite-canvas" />
             <div className="sprite-overlay">
@@ -519,7 +523,13 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
           <button className="image-empty nodrag" onClick={chooseFile}>
             <PersonStanding size={28} />
             <span>{t('选择精灵图')}</span>
-            <small>{t('把整张帧图拖进来')}</small>
+            <small>
+              {projectAsset.loading
+                ? t('正在读取项目图片…')
+                : data.ref
+                  ? t('找不到引用的项目图片')
+                  : t('把整张帧图拖进来')}
+            </small>
           </button>
         )}
       </div>

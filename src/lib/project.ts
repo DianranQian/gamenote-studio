@@ -493,6 +493,18 @@ export async function readProjectText(entry: ProjectFile): Promise<string> {
   return file.text();
 }
 
+/** 文件时间戳：修改时间和大小一起用，避免同一毫秒内的写入漏判。 */
+export async function readProjectFileStamp(
+  entry: ProjectFile,
+): Promise<string> {
+  try {
+    const file = await entry.handle.getFile();
+    return `${file.lastModified}:${file.size}`;
+  } catch {
+    return '';
+  }
+}
+
 export function findProjectFile(
   entries: ProjectEntry[],
   path: string,

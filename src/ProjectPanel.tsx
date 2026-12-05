@@ -362,7 +362,7 @@ export function ProjectPanel({
                   </div>
 
                   <div className="project-foot">
-                    {t('这是「{name}」的画布与资源 · 拖到画布或双击居中', {
+                    {t('这是「{name}」的资源 · 拖到画布或双击居中', {
                       name: displayProjectName(active),
                     })}
                   </div>

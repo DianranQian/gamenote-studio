@@ -504,6 +504,55 @@ async function setFileBacked(
 
 /* ----------------------------- 编辑辅助 ----------------------------- */
 
+type CreateNodeSpec = {
+  type: string;
+  title?: string;
+  content?: string | JsonObject;
+  data?: JsonObject;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fileBacked?: boolean;
+};
+
+async function addNodeToDocument(
+  root: string,
+  document: CanvasDocument,
+  spec: CreateNodeSpec,
+): Promise<CanvasNode> {
+  if (!(spec.type in NODE_SIZE)) {
+    fail(
+      `Unknown node type "${spec.type}". Call list_node_types to see valid types.`,
+    );
+  }
+
+  const position =
+    typeof spec.x === 'number' && typeof spec.y === 'number'
+      ? { x: spec.x, y: spec.y }
+      : autoPosition(document);
+  const node = createNodeWith(spec.type as never, position, identity);
+  const working = { ...node.data } as JsonObject;
+
+  if (spec.content !== undefined) applyContent(node, working, spec.content);
+  if (spec.title) applyTitle(node, working, spec.title);
+  if (spec.data) Object.assign(working, spec.data);
+  if (typeof spec.width === 'number') {
+    node.style = { ...node.style, width: spec.width };
+  }
+  if (typeof spec.height === 'number') {
+    node.style = { ...node.style, height: spec.height };
+  }
+
+  let stored: CanvasNode = { ...node, data: working } as CanvasNode;
+  if (spec.fileBacked) {
+    stored = await setFileBacked(root, stored, true);
+  }
+
+  document.nodes.push(stored);
+  return stored;
+}
+
 function applyTitle(node: CanvasNode, data: JsonObject, title: string): void {
   switch (node.type) {
     case 'note':
@@ -795,37 +844,165 @@ server.registerTool(
   async ({ type, title, content, data, x, y, width, height, canvas, fileBacked }) =>
     run(async () => {
       const { path: canvasPath, document } = await readCanvasDocument(projectRoot, canvas);
-      if (!(type in NODE_SIZE)) {
-        fail(
-          `Unknown node type "${type}". Call list_node_types to see valid types.`,
-        );
-      }
-
-      const position =
-        typeof x === 'number' && typeof y === 'number'
-          ? { x, y }
-          : autoPosition(document);
-      const node = createNodeWith(type as never, position, identity);
-      const working = { ...node.data } as JsonObject;
-
-      if (content !== undefined) applyContent(node, working, content);
-      if (title) applyTitle(node, working, title);
-      if (data) Object.assign(working, data);
-      if (typeof width === 'number') node.style = { ...node.style, width };
-      if (typeof height === 'number') node.style = { ...node.style, height };
-
-      let stored: CanvasNode = { ...node, data: working } as CanvasNode;
-      if (fileBacked) {
-        stored = await setFileBacked(projectRoot, stored, true);
-      }
-
-      document.nodes.push(stored);
+      const stored = await addNodeToDocument(projectRoot, document, {
+        type,
+        title,
+        content,
+        data,
+        x,
+        y,
+        width,
+        height,
+        fileBacked,
+      });
       touch(document);
       await saveCanvasDocument(projectRoot, canvasPath, document);
 
       return {
         canvas: canvasPath,
         node: await fullNode(projectRoot, stored),
+      };
+    }),
+);
+
+server.registerTool(
+  'draw_design',
+  {
+    description:
+      'Draw a whole design in one call: create many nodes and connect them. Prefer this over calling create_node repeatedly. Nodes may carry a temporary key that edges can reference. Missing x/y fall back to an automatic grid, so an agent can hand over a design and let GameNote lay it out.',
+    inputSchema: z.object({
+      canvas: z.string().optional(),
+      canvasTitle: z
+        .string()
+        .optional()
+        .describe('Optional new title for the canvas.'),
+      nodes: z
+        .array(
+          z.object({
+            key: z
+              .string()
+              .optional()
+              .describe('Temporary key used by edges in this same call.'),
+            type: z.string(),
+            title: z.string().optional(),
+            content: z
+              .union([z.string(), z.record(z.string(), z.unknown())])
+              .optional(),
+            data: z.record(z.string(), z.unknown()).optional(),
+            x: z.number().optional(),
+            y: z.number().optional(),
+            width: z.number().optional(),
+            height: z.number().optional(),
+            fileBacked: z.boolean().optional(),
+          }),
+        )
+        .min(1),
+      edges: z
+        .array(
+          z.object({
+            from: z.string().describe('Temporary key or existing node id.'),
+            to: z.string().describe('Temporary key or existing node id.'),
+            label: z.string().optional(),
+            type: z.string().optional(),
+          }),
+        )
+        .optional(),
+    }),
+  },
+  async ({ canvas, canvasTitle, nodes: specs, edges: edgeSpecs }) =>
+    run(async () => {
+      const { path: canvasPath, document } = await readCanvasDocument(projectRoot, canvas);
+      if (canvasTitle) document.title = canvasTitle;
+
+      const explicitPositions = specs.filter(
+        (spec) => typeof spec.x === 'number' && typeof spec.y === 'number',
+      ).length;
+      const useGrid = explicitPositions === 0 && specs.length > 1;
+      const columns = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(specs.length))));
+      let column = 0;
+      let row = 0;
+
+      const mapping = new Map<string, string>();
+      const created: JsonObject[] = [];
+
+      for (const spec of specs) {
+        let { x, y } = spec;
+        if (useGrid && (typeof x !== 'number' || typeof y !== 'number')) {
+          x = 80 + column * 340;
+          y = 80 + row * 300;
+          column += 1;
+          if (column >= columns) {
+            column = 0;
+            row += 1;
+          }
+        }
+        const stored = await addNodeToDocument(projectRoot, document, {
+          ...spec,
+          x,
+          y,
+        });
+        if (spec.key) {
+          if (mapping.has(spec.key)) {
+            fail(`Duplicate node key: ${spec.key}`);
+          }
+          mapping.set(spec.key, stored.id);
+        }
+        mapping.set(stored.id, stored.id);
+        created.push({
+          key: spec.key ?? stored.id,
+          id: stored.id,
+          type: stored.type,
+          title: spec.title ?? null,
+          x: stored.position.x,
+          y: stored.position.y,
+        });
+      }
+
+      const createdEdges: CanvasEdge[] = [];
+      const byId = new Set(document.nodes.map((node) => node.id));
+      for (const spec of edgeSpecs ?? []) {
+        const source = mapping.get(spec.from) ?? spec.from;
+        const target = mapping.get(spec.to) ?? spec.to;
+        if (!byId.has(source)) fail(`Edge source not found: ${spec.from}`);
+        if (!byId.has(target)) fail(`Edge target not found: ${spec.to}`);
+        if (source === target) fail('Cannot connect a node to itself.');
+
+        const existing = document.edges.find(
+          (edge) => edge.source === source && edge.target === target,
+        );
+        if (existing) {
+          createdEdges.push(existing);
+          continue;
+        }
+
+        const baseId = `e-${source}-${target}`;
+        let edgeId = baseId;
+        let index = 2;
+        while (document.edges.some((edge) => edge.id === edgeId)) {
+          edgeId = `${baseId}-${index}`;
+          index += 1;
+        }
+        const edge: CanvasEdge = {
+          id: edgeId,
+          source,
+          target,
+          type: spec.type || 'smoothstep',
+          selected: false,
+        };
+        if (spec.label) edge.label = spec.label;
+        document.edges.push(edge);
+        createdEdges.push(edge);
+      }
+
+      touch(document);
+      await saveCanvasDocument(projectRoot, canvasPath, document);
+
+      return {
+        canvas: canvasPath,
+        title: document.title,
+        nodes: created,
+        edges: createdEdges,
+        keys: Object.fromEntries(mapping),
       };
     }),
 );

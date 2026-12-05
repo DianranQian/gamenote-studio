@@ -38,6 +38,8 @@ export type StructuredSpec = {
   ) => ReactNode;
   /** 删除条目时一并清理引用，例如图节点被删后删掉相关连线。 */
   removeItem?: (data: StructuredData, itemId: string) => StructuredData;
+  /** 中间预览里的条目可以直接拖动改坐标。 */
+  dragItems?: boolean;
   validate?: (data: StructuredData) => StructuredError[];
 };
 

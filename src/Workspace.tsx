@@ -47,11 +47,13 @@ import {
   Hand,
   ListOrdered,
   Lock,
+  LayoutTemplate,
   MousePointer2,
   Spline,
   PanelRight,
   PanelsTopLeft,
   Redo2,
+  RefreshCw,
   Save,
   SendToBack,
   Settings2,
@@ -66,6 +68,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { AiAssistant } from './AiAssistant';
 import { BoardEditor } from './BoardEditor';
+import { DataTableEditor } from './DataTableEditor';
 import { Inspector } from './Inspector';
 import { nodeTypes } from './nodes';
 import {
@@ -75,8 +78,10 @@ import {
   TOOL_SHORTCUTS,
 } from './node-catalog';
 import { NodeLibrary } from './NodeLibrary';
+import { McpPanel, type McpSyncStatus } from './McpPanel';
 import { ProjectManager } from './ProjectManager';
 import { ProjectPanel } from './ProjectPanel';
+import { CanvasPanel } from './CanvasPanel';
 import { LevelEditor } from './LevelEditor';
 import { Scene3DEditor } from './Scene3DEditor';
 import { StructuredEditor } from './StructuredEditor';
@@ -93,6 +98,7 @@ import {
   requestFolderPermission,
   scanProject,
   readProjectText,
+  readProjectFileStamp,
   readAsset,
   writeProjectFile,
   writeProjectFileAt,
@@ -119,9 +125,13 @@ import {
   serializeCanvas,
   stripReferencedMedia,
   stripTransient,
+  type CanvasDocument,
 } from './lib/canvas-file';
+import { formatStamp, readDiskStamp, syncTimeLabel } from './lib/mcp-sync';
 import {
   buildNodeContentFiles,
+  contentFormatForNode,
+  contentPathFor,
   isFileBackedNode,
   isFileCapableNode,
   markdownBodyKeyFor,
@@ -144,6 +154,15 @@ import {
   type AiProposal,
 } from './lib/ai';
 import { CanvasNavContext } from './canvas-nav';
+import { CanvasSwitcherPopover } from './CanvasSwitcher';
+import {
+  buildCanvasTree,
+  collectCanvasFiles,
+  fileNameToTitle,
+  readCanvasMeta,
+  type CanvasMeta,
+  type CanvasTreeItem,
+} from './lib/canvas-index';
 import { BoardEditorContext } from './board-editor-nav';
 import { CanvasMetaContext } from './canvas-meta';
 import { FloatingEdge } from './floating-edge';
@@ -159,6 +178,7 @@ import {
   type EdgeVisual,
 } from './edge-style';
 import { EditorContext } from './editor-nav';
+import { ProjectAssetContext } from './project-assets';
 import { EditorWindowBar } from './EditorWindowBar';
 import { SpriteEditor } from './SpriteEditor';
 import { MediaViewerContext } from './media-viewer-nav';
@@ -175,6 +195,7 @@ import {
   type GameBoardNode,
   type MindLayout,
   type NodeKind,
+  type SourceRef,
   type UiNode,
   type VideoData,
 } from './types';
@@ -195,6 +216,18 @@ type CanvasRoute = {
   projectId: string;
   path: string;
   title: string;
+};
+
+type SourceChangePrompt = {
+  nodeId: string;
+  path: string;
+  kind: 'text' | 'json' | 'media';
+  stamp: string;
+  text?: string;
+  data?: Record<string, unknown>;
+  payload?: AssetPayload;
+  label: string;
+  canExport: boolean;
 };
 
 type WorkspaceSnapshot = Snapshot & { routes: CanvasRoute[] };
@@ -301,6 +334,16 @@ function isCanvasRoute(value: unknown): value is CanvasRoute {
   );
 }
 
+function dedupeRoutes(routes: CanvasRoute[]): CanvasRoute[] {
+  const seen = new Set<string>();
+  return routes.filter((route) => {
+    const key = `${route.projectId}:${route.path}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function parseWorkspace(raw: string | null): WorkspaceSnapshot | null {
   if (!raw) return null;
   try {
@@ -318,7 +361,7 @@ function parseWorkspace(raw: string | null): WorkspaceSnapshot | null {
         selected: false,
       })),
       routes: Array.isArray(parsed.routes)
-        ? parsed.routes.filter(isCanvasRoute)
+        ? dedupeRoutes(parsed.routes.filter(isCanvasRoute))
         : [],
     };
   } catch {
@@ -523,6 +566,102 @@ function sameCanvasContent(previous: Snapshot, next: Snapshot): boolean {
   return true;
 }
 
+type NodeSource = {
+  path: string;
+  kind: 'text' | 'json' | 'media';
+};
+
+const MEDIA_NODE_TYPES = new Set([
+  'image',
+  'sprite2d',
+  'audio',
+  'video',
+  'model3d',
+]);
+
+/**
+ * 一个节点真正的数据源：
+ * - 媒体 / 关卡：data.ref 指向项目文件；
+ * - Markdown / 文本：可以是 docs/*.md，也可以是 nodes/<id>.md；
+ * - 结构化节点：nodes/<id>.json。
+ */
+function nodeSourceFor(
+  node: AppNode,
+  contentFilesEnabled: boolean,
+): NodeSource | null {
+  const data = node.data as { ref?: { path?: string } };
+  const refPath = data.ref?.path;
+  const type = node.type ?? 'text';
+
+  if (refPath) {
+    if (MEDIA_NODE_TYPES.has(type)) {
+      return { path: refPath, kind: 'media' };
+    }
+    const lower = refPath.toLowerCase();
+    if (lower.endsWith('.glevel.json') || lower.endsWith('.g3d.json')) {
+      return { path: refPath, kind: 'json' };
+    }
+    if (lower.endsWith('.md') || lower.endsWith('.txt')) {
+      return { path: refPath, kind: 'text' };
+    }
+    if (lower.endsWith('.json')) {
+      return { path: refPath, kind: 'json' };
+    }
+    return { path: refPath, kind: 'text' };
+  }
+
+  if (isFileBackedNode(node, contentFilesEnabled)) {
+    const format = contentFormatForNode(node);
+    if (format) {
+      return {
+        path: contentPathFor(node, format),
+        kind: format === 'md' ? 'text' : 'json',
+      };
+    }
+  }
+  return null;
+}
+
+function textBodyKeyFor(node: AppNode): string {
+  const type = node.type ?? 'text';
+  if (type === 'note') return 'text';
+  if (type === 'markdown') return 'source';
+  return markdownBodyKeyFor(node) ?? 'body';
+}
+
+/**
+ * 读一遍项目里的源文件时间戳；只读元数据，不读正文。
+ *
+ * 载入时不覆盖已有时间戳：否则外部改动在打开软件后就被悄悄“认账”，
+ * 再打开编辑器也不会提示。只有保存后（overwrite=true）才刷新，
+ * 让下一次外部改动重新可检测。
+ */
+async function stampNodesFromProject(
+  project: GameProject,
+  list: AppNode[],
+  contentFilesEnabled: boolean,
+  overwrite = false,
+): Promise<AppNode[]> {
+  const stamps = new Map<string, string>();
+  await Promise.all(
+    list.map(async (node) => {
+      if (!overwrite && node.sourceStamp) return;
+      const source = nodeSourceFor(node, contentFilesEnabled);
+      if (!source) return;
+      const entry = findProjectFile(project.entries, source.path);
+      if (!entry) return;
+      const stamp = await readProjectFileStamp(entry);
+      if (stamp) stamps.set(node.id, stamp);
+    }),
+  );
+  if (!stamps.size) return list;
+  return list.map((node) =>
+    stamps.has(node.id)
+      ? { ...node, sourceStamp: stamps.get(node.id) }
+      : node,
+  );
+}
+
 function displayNodeName(node: AppNode): string {
   const data = node.data as Record<string, unknown>;
   const candidate = data.title ?? data.label ?? data.name ?? data.alt;
@@ -634,11 +773,15 @@ function StatusBar({
   edgeCount,
   saved,
   saveError,
+  saveTarget,
+  canvasTitle,
 }: {
   nodeCount: number;
   edgeCount: number;
   saved: boolean;
   saveError: boolean;
+  saveTarget: 'cache' | 'canvas' | 'content';
+  canvasTitle: string;
 }) {
   const { zoom } = useViewport();
   const { t } = useI18n();
@@ -646,6 +789,9 @@ function StatusBar({
   return (
     <footer className="statusbar">
       <span>{Math.round(zoom * 100)}%</span>
+      <span className="statusbar-canvas" title={canvasTitle}>
+        {canvasTitle}
+      </span>
       <span>{t('{count} 个节点', { count: nodeCount })}</span>
       <span>{t('{count} 条连线', { count: edgeCount })}</span>
       <span
@@ -654,7 +800,11 @@ function StatusBar({
         {saveError
           ? t('本地缓存已满，大图可能未保存')
           : saved
-            ? t('已保存到本地')
+            ? saveTarget === 'content'
+              ? t('已写入内容文件')
+              : saveTarget === 'canvas'
+                ? t('已保存到画布')
+                : t('仅存在本机缓存')
             : t('正在保存…')}
       </span>
       <span className="statusbar-spacer" />
@@ -762,15 +912,46 @@ export default function Workspace() {
   const [projectOpen, setProjectOpen] = useState(
     () => window.innerWidth >= 1180,
   );
+  const [canvasPanelOpen, setCanvasPanelOpen] = useState(
+    () => window.innerWidth >= 1360,
+  );
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [uiTheme, setUiTheme] = useState<UiTheme>(loadUiTheme);
   const [uiDensity, setUiDensity] = useState<UiDensity>(loadUiDensity);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
+  const [mcpOpen, setMcpOpen] = useState(false);
+  const [mcpAutoSync, setMcpAutoSync] = useState(
+    () => localStorage.getItem('gamenote-studio.mcp-auto-sync') === '1',
+  );
+  const [mcpStatus, setMcpStatus] = useState<McpSyncStatus>('off');
+  const [mcpLastSyncAt, setMcpLastSyncAt] = useState('');
+  const [mcpPending, setMcpPending] = useState<{
+    key: string;
+    document: CanvasDocument;
+  } | null>(null);
+  const [mcpBusy, setMcpBusy] = useState(false);
+  const [mcpProjectPath, setMcpProjectPath] = useState(
+    () => localStorage.getItem('gamenote-studio.mcp-project-path') ?? '',
+  );
+  const [mcpServerPath, setMcpServerPath] = useState(
+    () => localStorage.getItem('gamenote-studio.mcp-server-path') ?? '',
+  );
+  const [saveTarget, setSaveTarget] = useState<
+    'cache' | 'canvas' | 'content'
+  >('cache');
   const [projectBusy, setProjectBusy] = useState(false);
   const [routeStack, setRouteStack] = useState<CanvasRoute[]>(
     () => saved?.routes ?? [],
+  );
+  const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
+  const [canvasTree, setCanvasTree] = useState<CanvasTreeItem[]>([]);
+  const [canvasMetaLoading, setCanvasMetaLoading] = useState(false);
+  const [canvasMetaVersion, setCanvasMetaVersion] = useState(0);
+  const [canvasDirty, setCanvasDirty] = useState<Record<string, boolean>>({});
+  const [sourcePrompt, setSourcePrompt] = useState<SourceChangePrompt | null>(
+    null,
   );
   const [openEditorIds, setOpenEditorIds] = useState<string[]>([]);
   const [activeEditorId, setActiveEditorId] = useState<string | null>(null);
@@ -852,9 +1033,27 @@ export default function Workspace() {
     future: [],
   });
   const lastSnapshotRef = useRef<Snapshot | null>(null);
+  const lastSavedSnapshotRef = useRef<Snapshot | null>(null);
   const restoringRef = useRef(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const switchingProjectRef = useRef(false);
+  const suppressDirtyRef = useRef(false);
+  const switchGuardRef = useRef(0);
+  const sourceCheckRef = useRef<(id: string) => Promise<boolean>>(
+    async () => true,
+  );
+  // 启动后的头一秒会有媒体回填、缓存恢复等整块状态替换，先静默。
+  useEffect(() => {
+    switchGuardRef.current = Date.now() + 1200;
+  }, []);
+  const canvasMetaCacheRef = useRef<Map<string, CanvasMeta>>(new Map());
+  const canvasDirtyRef = useRef<Record<string, boolean>>({});
+  const lastWriteHadContentRef = useRef(false);
+  const diskCleanRef = useRef(true);
+  const canvasStampRef = useRef('');
+  const syncBusyRef = useRef(false);
+  const externalLoadRef = useRef(false);
+  const initialDirtySkipRef = useRef(true);
   const connectLineRef = useRef<SVGLineElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const { zoom } = useViewport();
@@ -881,6 +1080,86 @@ export default function Workspace() {
     projects.find((entry) => entry.id === activeProjectId) ?? null;
   const currentRoute = routeStack[routeStack.length - 1] ?? null;
   const canvasPath = currentRoute?.path ?? CANVAS_FILE;
+  const currentCanvasTitle = useMemo(() => {
+    const meta = canvasMetaCacheRef.current.get(canvasPath);
+    if (meta?.title) return meta.title;
+    if (currentRoute?.title) return currentRoute.title;
+    return canvasPath === CANVAS_FILE
+      ? t('项目总览')
+      : fileNameToTitle(canvasPath);
+  }, [canvasPath, currentRoute, canvasMetaVersion, t]);
+
+  // 项目里的所有 .gnote.json 都算画布；先出文件名，再在后台补标题和统计。
+  useEffect(() => {
+    if (!activeProject?.authorized) {
+      setCanvasTree([]);
+      setCanvasMetaLoading(false);
+      return;
+    }
+    const files = collectCanvasFiles(activeProject.entries);
+    const cache = canvasMetaCacheRef.current;
+    const rebuild = () =>
+      setCanvasTree(
+        buildCanvasTree(files, cache, t('项目总览')),
+      );
+    rebuild();
+    const missing = files.filter((file) => !cache.has(file.path));
+    if (!missing.length) {
+      setCanvasMetaLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCanvasMetaLoading(true);
+    void Promise.all(
+      missing.map(async (file) => {
+        const meta = await readCanvasMeta(file);
+        if (meta) cache.set(file.path, meta);
+      }),
+    )
+      .then(() => {
+        if (cancelled) return;
+        rebuild();
+        setCanvasMetaLoading(false);
+        // 标题从画布文件补回来后，让顶栏和当前路由跟着更新。
+        setCanvasMetaVersion((value) => value + 1);
+      })
+      .catch(() => {
+        if (!cancelled) setCanvasMetaLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProject, canvasMetaVersion, t]);
+
+  // 画布文件里的标题是权威值；本机路由标题是旧缓存时以文件为准。
+  useEffect(() => {
+    const meta = canvasMetaCacheRef.current.get(canvasPath);
+    if (!meta?.title) return;
+    setRouteStack((current) => {
+      if (!current.length) return current;
+      const last = current[current.length - 1];
+      if (last.path !== canvasPath || last.title === meta.title) {
+        return current;
+      }
+      return [
+        ...current.slice(0, -1),
+        { ...last, title: meta.title },
+      ];
+    });
+  }, [canvasPath, canvasMetaVersion]);
+
+  const effectiveMcpStatus: McpSyncStatus = !activeProject
+    ? 'noproject'
+    : !mcpAutoSync
+      ? 'off'
+      : mcpStatus === 'off'
+        ? 'idle'
+        : mcpStatus;
+  const mcpPendingDoc =
+    mcpPending &&
+    mcpPending.key === `${activeProjectId ?? ''}:${canvasPath}`
+      ? mcpPending.document
+      : null;
   const openEditorNodes = useMemo(
     () =>
       openEditorIds
@@ -981,6 +1260,9 @@ export default function Workspace() {
   );
 
   const selectedNode = visibleNodes.find((node) => node.selected) ?? null;
+  const selectedNodeSource = selectedNode
+    ? nodeSourceFor(selectedNode, contentFilesEnabled)
+    : null;
   const selectedNodes = useMemo(
     () => visibleNodes.filter((node) => node.selected),
     [visibleNodes],
@@ -1055,15 +1337,66 @@ export default function Workspace() {
     }
   }, [nodes, edges, routeStack, activeProjectId]);
 
+  const setCanvasDirtyFlag = useCallback((path: string, dirty: boolean) => {
+    if (!path) return;
+    const current = canvasDirtyRef.current;
+    if (Boolean(current[path]) === dirty) return;
+    const next = { ...current };
+    if (dirty) next[path] = true;
+    else delete next[path];
+    canvasDirtyRef.current = next;
+    setCanvasDirty(next);
+  }, []);
+
+  const rememberCanvasMeta = useCallback((meta: CanvasMeta) => {
+    canvasMetaCacheRef.current.set(meta.path, meta);
+    setCanvasMetaVersion((value) => value + 1);
+  }, []);
+
+  const resetCanvasHistory = useCallback(
+    (nextNodes: AppNode[], nextEdges: Edge[]) => {
+      historyRef.current = { past: [], future: [] };
+      const snapshot = { nodes: nextNodes, edges: nextEdges };
+      lastSnapshotRef.current = snapshot;
+      lastSavedSnapshotRef.current = snapshot;
+      restoringRef.current = false;
+    },
+    [],
+  );
+
   useEffect(() => {
-    if (switchingProjectRef.current) {
+    // 切换画布 / 项目时，状态是“整块换进来”的，不应该被当成用户改动。
+    if (
+      suppressDirtyRef.current ||
+      Date.now() < switchGuardRef.current
+    ) {
+      suppressDirtyRef.current = false;
+      setIsSaved(true);
+      setSaveError(false);
+      diskCleanRef.current = true;
+      lastSavedSnapshotRef.current = { nodes, edges };
+      setCanvasDirtyFlag(canvasPath, false);
+      setSaveTarget('canvas');
+      return;
+    }
+    if (initialDirtySkipRef.current) {
+      initialDirtySkipRef.current = false;
+      lastSavedSnapshotRef.current = { nodes, edges };
+      return;
+    }
+    const snapshot = { nodes, edges };
+    const baseline = lastSavedSnapshotRef.current;
+    if (baseline && sameCanvasContent(baseline, snapshot)) {
+      // 只改了选中、测量等临时状态：保持“已保存”，不点亮未保存点。
       setIsSaved(true);
       return;
     }
+    diskCleanRef.current = externalLoadRef.current ? true : false;
+    externalLoadRef.current = false;
+    setSaveTarget('cache');
     setIsSaved(false);
+    setCanvasDirtyFlag(canvasPath, true);
     const timer = window.setTimeout(() => {
-      // 切换项目期间，旧画布不能写进新项目。
-      if (switchingProjectRef.current) return;
       try {
         writeWorkspaceCache(nodes, edges, routeStack, activeProjectId);
         setIsSaved(true);
@@ -1074,7 +1407,14 @@ export default function Workspace() {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [nodes, edges, routeStack, activeProjectId]);
+  }, [
+    nodes,
+    edges,
+    routeStack,
+    activeProjectId,
+    canvasPath,
+    setCanvasDirtyFlag,
+  ]);
 
   // 历史记录：改动停下来之后记一个快照，拖拽过程不会塞满撤销栈。
   useEffect(() => {
@@ -1291,14 +1631,8 @@ export default function Workspace() {
     [setEdges],
   );
 
-  const openEditorWindow = useCallback(
+  const actuallyOpenEditor = useCallback(
     (id: string) => {
-      const node = nodes.find((entry) => entry.id === id);
-      if (!node) return;
-      if (node.draggable === false) {
-        showToast(t('节点已锁定，先解锁再编辑'));
-        return;
-      }
       setOpenEditorIds((current) => {
         const valid = current.filter((entry) =>
           nodes.some((node) => node.id === entry),
@@ -1307,7 +1641,23 @@ export default function Workspace() {
       });
       setActiveEditorId(id);
     },
-    [nodes, showToast],
+    [nodes],
+  );
+
+  const openEditorWindow = useCallback(
+    (id: string) => {
+      const node = nodes.find((entry) => entry.id === id);
+      if (!node) return;
+      if (node.draggable === false) {
+        showToast(t('节点已锁定，先解锁再编辑'));
+        return;
+      }
+      void (async () => {
+        const proceed = await sourceCheckRef.current(id);
+        if (proceed) actuallyOpenEditor(id);
+      })();
+    },
+    [nodes, showToast, actuallyOpenEditor],
   );
 
   const closeEditorWindow = useCallback(
@@ -1385,10 +1735,18 @@ export default function Workspace() {
         }
 
         const prepared = buildNodeContentFiles(nextNodes, contentFilesEnabled);
+        lastWriteHadContentRef.current = prepared.files.length > 0;
         for (const file of prepared.files) {
           await writeProjectFileAt(target.handle, file.path, file.text);
         }
-        const text = serializeCanvas(title, prepared.nodes, nextEdges);
+        // 内容文件写完后再取时间戳，一并写进画布；下次启动才能发现外部改动。
+        const stampedNodes = await stampNodesFromProject(
+          target,
+          prepared.nodes,
+          contentFilesEnabled,
+          true,
+        );
+        const text = serializeCanvas(title, stampedNodes, nextEdges);
         const entry = findProjectFile(target.entries, path);
         if (entry) {
           const writable = await entry.handle.createWritable();
@@ -1411,53 +1769,429 @@ export default function Workspace() {
     [showToast, contentFilesEnabled],
   );
 
+  const canvasEntry = useMemo(() => {
+    if (!activeProject) return null;
+    return (
+      findProjectFile(activeProject.entries, canvasPath) ??
+      findCanvasFile(activeProject.entries)
+    );
+  }, [activeProject, canvasPath]);
+
+  const readCanvasContentFile = useCallback(
+    async (path: string): Promise<string | null> => {
+      if (!activeProject) return null;
+      const file = findProjectFile(activeProject.entries, path);
+      if (!file) return null;
+      try {
+        return await readProjectText(file);
+      } catch {
+        return null;
+      }
+    },
+    [activeProject],
+  );
+
   const saveCanvasToProject = useCallback(
-    async (target?: GameProject) => {
+    async (
+      target?: GameProject,
+      options?: { silent?: boolean; checkDisk?: boolean },
+    ) => {
       const project = target ?? activeProject;
       if (!project) {
         showToast(t('先接入一个项目文件夹'));
         return false;
       }
+      if (syncBusyRef.current) return false;
+      syncBusyRef.current = true;
       setProjectBusy(true);
       try {
+        // 写盘前先看磁盘有没有新改动；有就停下来让用户选，绝不静默覆盖。
+        if ((options?.checkDisk || options?.silent) && canvasEntry) {
+          const diskStamp = await readDiskStamp(canvasEntry);
+          if (diskStamp) {
+            const formatted = formatStamp(diskStamp);
+            if (
+              canvasStampRef.current &&
+              formatted !== canvasStampRef.current
+            ) {
+              const document = await readCanvasFile(
+                canvasEntry,
+                project.id,
+                readCanvasContentFile,
+              );
+              if (document) {
+                canvasStampRef.current = formatted;
+                setMcpPending({
+                  key: `${project.id}:${canvasPath}`,
+                  document,
+                });
+                setMcpStatus('conflict');
+                showToast(
+                  options?.silent
+                    ? t('检测到磁盘上的新改动，已暂停自动写盘')
+                    : t('磁盘上的画布有外部改动，先处理冲突再写盘'),
+                );
+              }
+              return false;
+            }
+          }
+        }
+
         const saved = await writeCanvasForProject(
           project,
-          currentRoute?.title ?? t('主画布'),
+          currentCanvasTitle,
           nodes,
           edges,
           canvasPath,
         );
         if (!saved) return false;
-        showToast(t('已写入项目：{path}', { path: canvasPath }));
+
+        diskCleanRef.current = true;
+        lastSavedSnapshotRef.current = { nodes, edges };
+        setCanvasDirtyFlag(canvasPath, false);
+        setSaveTarget(lastWriteHadContentRef.current ? 'content' : 'canvas');
+        setIsSaved(true);
+        setSaveError(false);
+        rememberCanvasMeta({
+          path: canvasPath,
+          title: currentCanvasTitle,
+          nodeCount: nodes.length,
+          edgeCount: edges.length,
+          updatedAt: new Date().toISOString(),
+        });
+        setMcpLastSyncAt(syncTimeLabel());
+
+        // 把刚写入的时间戳同步回内存，本机缓存下次启动才能继续检测外部改动。
+        const stamped = await stampNodesFromProject(
+          project,
+          nodes,
+          contentFilesEnabled,
+          true,
+        );
+        const stampChanged = stamped.some(
+          (node, index) => node.sourceStamp !== nodes[index].sourceStamp,
+        );
+        if (stampChanged) {
+          setNodes(stamped);
+          try {
+            writeWorkspaceCache(
+              stamped,
+              edges,
+              routeStack,
+              project.id,
+            );
+          } catch {
+            // 缓存写不进去不影响项目文件，下次保存再试。
+          }
+        }
+
+        let entry =
+          findProjectFile(project.entries, canvasPath) ??
+          findCanvasFile(project.entries);
         if (project.handle) {
           try {
             const refreshed = withSampleAlias(
               await scanProject(project.handle, project.id),
             );
             setProjects((current) =>
-              current.map((entry) =>
-                entry.id === project.id ? refreshed : entry,
+              current.map((item) =>
+                item.id === project.id ? refreshed : item,
               ),
             );
+            entry =
+              findProjectFile(refreshed.entries, canvasPath) ??
+              findCanvasFile(refreshed.entries) ??
+              entry;
           } catch {
             // 刷新目录失败不影响已经写入的文件。
           }
         }
+        if (entry) {
+          const stamp = await readDiskStamp(entry);
+          if (stamp) canvasStampRef.current = formatStamp(stamp);
+        }
+
+        if (!options?.silent) {
+          showToast(t('已写入项目：{path}', { path: canvasPath }));
+        }
         return true;
       } finally {
+        syncBusyRef.current = false;
         setProjectBusy(false);
       }
     },
     [
       activeProject,
-      currentRoute,
+      currentCanvasTitle,
       nodes,
       edges,
+      routeStack,
       canvasPath,
+      canvasEntry,
+      readCanvasContentFile,
       writeCanvasForProject,
+      showToast,
+      setCanvasDirtyFlag,
+      rememberCanvasMeta,
+    ],
+  );
+
+  const flushCurrentCanvas = useCallback(async (): Promise<boolean> => {
+    if (!activeProject?.handle || !canvasEntry) return true;
+    if (!canvasDirtyRef.current[canvasPath] && diskCleanRef.current) {
+      return true;
+    }
+    if (syncBusyRef.current) {
+      showToast(t('正在保存，请稍候再切换画布'));
+      return false;
+    }
+    const ok = await saveCanvasToProject(activeProject, {
+      checkDisk: true,
+    });
+    if (!ok) {
+      showToast(t('当前画布还没写入项目，先处理冲突或保存后再切换'));
+    }
+    return ok;
+  }, [
+    activeProject,
+    canvasEntry,
+    canvasPath,
+    saveCanvasToProject,
+    showToast,
+    t,
+  ]);
+
+  /**
+   * 把磁盘上的画布直接换进当前视图。外部智能体写文件后走这里。
+   */
+  const applyExternalCanvas = useCallback(
+    (document: CanvasDocument, path = canvasPath) => {
+      const nextNodes = migrateLegacyNodes(document.nodes).map((node) => ({
+        ...node,
+        selected: false,
+      }));
+      const nextEdges = document.edges.map((edge) => ({
+        ...edge,
+        selected: false,
+      }));
+      suppressDirtyRef.current = true;
+      switchGuardRef.current = Date.now() + 900;
+      resetCanvasHistory(nextNodes, nextEdges);
+      setNodes(nextNodes);
+      setEdges(nextEdges);
+      diskCleanRef.current = true;
+      externalLoadRef.current = false;
+      setSaveTarget('canvas');
+      setIsSaved(true);
+      setSaveError(false);
+      setCanvasDirtyFlag(path, false);
+      rememberCanvasMeta({
+        path,
+        title: document.title,
+        nodeCount: nextNodes.length,
+        edgeCount: nextEdges.length,
+        updatedAt: document.updatedAt,
+      });
+      setMcpPending(null);
+      setMcpStatus('idle');
+      setMcpLastSyncAt(syncTimeLabel());
+    },
+    [
+      canvasPath,
+      resetCanvasHistory,
+      setCanvasDirtyFlag,
+      rememberCanvasMeta,
+      setNodes,
+      setEdges,
+    ],
+  );
+
+  const reloadCanvasFromDisk = useCallback(
+    async (options?: { confirm?: boolean; silent?: boolean }) => {
+      if (!activeProject || !canvasEntry || syncBusyRef.current) return;
+      if (
+        options?.confirm &&
+        !diskCleanRef.current &&
+        !window.confirm(
+          t('这会丢弃编辑器里尚未写入磁盘的改动，确定重新载入吗？'),
+        )
+      ) {
+        return;
+      }
+      syncBusyRef.current = true;
+      setMcpBusy(true);
+      setMcpStatus('reading');
+      try {
+        const document = await readCanvasFile(
+          canvasEntry,
+          activeProject.id,
+          readCanvasContentFile,
+        );
+        if (!document) throw new Error('invalid canvas');
+        applyExternalCanvas(document);
+        const stamp = await readDiskStamp(canvasEntry);
+        if (stamp) canvasStampRef.current = formatStamp(stamp);
+        if (!options?.silent) showToast(t('已从磁盘载入画布'));
+      } catch {
+        setMcpStatus('error');
+        showToast(t('读取磁盘画布失败'));
+      } finally {
+        syncBusyRef.current = false;
+        setMcpBusy(false);
+      }
+    },
+    [
+      activeProject,
+      canvasEntry,
+      applyExternalCanvas,
+      readCanvasContentFile,
       showToast,
     ],
   );
+
+  const writeCanvasNow = useCallback(async () => {
+    if (!activeProject) {
+      showToast(t('先接入一个项目文件夹'));
+      return;
+    }
+    await saveCanvasToProject(activeProject);
+  }, [activeProject, saveCanvasToProject, showToast]);
+
+  const toggleMcpAutoSync = useCallback(
+    (next: boolean) => {
+      setMcpAutoSync(next);
+      localStorage.setItem(
+        'gamenote-studio.mcp-auto-sync',
+        next ? '1' : '0',
+      );
+      setMcpPending(null);
+      setMcpStatus(next ? 'idle' : 'off');
+      if (next && canvasEntry) {
+        void readDiskStamp(canvasEntry).then((stamp) => {
+          if (stamp) canvasStampRef.current = formatStamp(stamp);
+        });
+      }
+      showToast(
+        next ? t('已开启 MCP 实时同步') : t('已关闭 MCP 实时同步'),
+      );
+    },
+    [canvasEntry, showToast],
+  );
+
+  const mcpInitKeyRef = useRef('');
+
+  // 切换项目 / 画布时重置基线，避免把旧项目的文件时间戳当成外部改动。
+  useEffect(() => {
+    const key = `${activeProjectId ?? ''}:${canvasPath}`;
+    if (mcpInitKeyRef.current === key) return;
+    mcpInitKeyRef.current = key;
+    canvasStampRef.current = '';
+    diskCleanRef.current = true;
+    if (!canvasEntry) return;
+    let cancelled = false;
+    void readDiskStamp(canvasEntry).then((stamp) => {
+      if (!cancelled && stamp) canvasStampRef.current = formatStamp(stamp);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId, canvasPath, canvasEntry]);
+
+  // 外部智能体改了 canvas.gnote.json：没有本地改动就自动载入，有改动就先冲突提示。
+  useEffect(() => {
+    if (!activeProject || !mcpAutoSync || !canvasEntry) return;
+
+    let cancelled = false;
+    let timer = 0;
+    const schedule = () => {
+      if (!cancelled) timer = window.setTimeout(tick, 2000);
+    };
+    const tick = async () => {
+      if (cancelled) return;
+      if (syncBusyRef.current) {
+        schedule();
+        return;
+      }
+      try {
+        const stamp = await readDiskStamp(canvasEntry);
+        if (cancelled) return;
+        if (!stamp) {
+          timer = window.setTimeout(tick, 3000);
+          return;
+        }
+        const formatted = formatStamp(stamp);
+        if (!canvasStampRef.current) {
+          canvasStampRef.current = formatted;
+        } else if (formatted !== canvasStampRef.current) {
+          syncBusyRef.current = true;
+          setMcpStatus('reading');
+          try {
+            const document = await readCanvasFile(
+              canvasEntry,
+              activeProject.id,
+              readCanvasContentFile,
+            );
+            if (cancelled) return;
+            if (!document) {
+              setMcpStatus('error');
+            } else if (!diskCleanRef.current) {
+              canvasStampRef.current = formatted;
+              setMcpPending({
+                key: `${activeProject.id}:${canvasPath}`,
+                document,
+              });
+              setMcpStatus('conflict');
+              showToast(
+                t('智能体更新了项目文件，点 MCP 面板里的「载入磁盘版本」查看'),
+              );
+            } else {
+              canvasStampRef.current = formatted;
+              applyExternalCanvas(document);
+              showToast(t('已载入智能体写入的改动'));
+            }
+          } finally {
+            syncBusyRef.current = false;
+          }
+        }
+      } catch {
+        if (!cancelled) setMcpStatus('error');
+      }
+      schedule();
+    };
+    void tick();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    activeProject,
+    canvasEntry,
+    canvasPath,
+    mcpAutoSync,
+    applyExternalCanvas,
+    readCanvasContentFile,
+    showToast,
+  ]);
+
+  // 本地改动安静 1.5 秒后自动写盘，让智能体读到最新画布。
+  useEffect(() => {
+    if (!mcpAutoSync || !activeProject?.handle || !canvasEntry) return;
+    if (diskCleanRef.current || mcpPendingDoc) return;
+    const timer = window.setTimeout(() => {
+      if (!diskCleanRef.current && !syncBusyRef.current) {
+        void saveCanvasToProject(activeProject, { silent: true });
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [
+    nodes,
+    edges,
+    mcpAutoSync,
+    activeProject,
+    canvasEntry,
+    mcpPendingDoc,
+    saveCanvasToProject,
+  ]);
 
   const loadCanvasEntry = useCallback(
     async (
@@ -1465,6 +2199,12 @@ export default function Workspace() {
       entry: ProjectFile,
       mode: 'replace' | 'push',
     ) => {
+      const switchingCanvas =
+        project.id !== activeProjectId || entry.path !== canvasPath;
+      if (switchingCanvas) {
+        const flushed = await flushCurrentCanvas();
+        if (!flushed) return;
+      }
       try {
         const document = await readCanvasFile(
           entry,
@@ -1483,7 +2223,11 @@ export default function Workspace() {
           showToast(t('画布文件格式无法识别'));
           return;
         }
-        const nextNodes = document.nodes;
+        const nextNodes = await stampNodesFromProject(
+          project,
+          migrateLegacyNodes(document.nodes),
+          contentFilesEnabled,
+        );
         const nextEdges = document.edges.map((edge) =>
           withEdgeVisual(edge, edgeVisual),
         );
@@ -1493,28 +2237,48 @@ export default function Workspace() {
           title: document.title,
         };
         const crossProject = project.id !== activeProjectId;
-        const nextRoutes =
+        const existingIndex =
           mode === 'push' && !crossProject
-            ? [...routeStack, route]
-            : [route];
+            ? routeStack.findIndex(
+                (item) =>
+                  item.projectId === project.id &&
+                  item.path === entry.path,
+              )
+            : -1;
+        const nextRoutes =
+          existingIndex >= 0
+            ? routeStack.slice(0, existingIndex + 1)
+            : mode === 'push' && !crossProject
+              ? [...routeStack, route]
+              : [route];
 
         // 跨项目打开画布时，先把当前画布收进它自己的快照。
         if (crossProject) persistCurrentWorkspace();
 
-        switchingProjectRef.current = true;
+        suppressDirtyRef.current = true;
+        switchGuardRef.current = Date.now() + 900;
+        resetCanvasHistory(nextNodes, nextEdges);
         setNodes(nextNodes);
         setEdges(nextEdges);
         setActiveProjectId(project.id);
         localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
         setRouteStack(nextRoutes);
+        setCanvasDirtyFlag(entry.path, false);
+        setSaveTarget('canvas');
+        setIsSaved(true);
+        rememberCanvasMeta({
+          path: entry.path,
+          title: document.title,
+          nodeCount: nextNodes.length,
+          edgeCount: nextEdges.length,
+          updatedAt: document.updatedAt,
+        });
         try {
           writeWorkspaceCache(nextNodes, nextEdges, nextRoutes, project.id);
           setSaveError(false);
         } catch {
           setSaveError(true);
         }
-        setIsSaved(true);
-        switchingProjectRef.current = false;
 
         showToast(t('已打开「{title}」', { title: document.title }));
         window.setTimeout(() => {
@@ -1527,12 +2291,17 @@ export default function Workspace() {
       }
     },
     [
+      activeProjectId,
+      canvasPath,
+      flushCurrentCanvas,
+      resetCanvasHistory,
+      setCanvasDirtyFlag,
+      rememberCanvasMeta,
       setNodes,
       setEdges,
       showToast,
       fitView,
       edgeVisual,
-      activeProjectId,
       routeStack,
       persistCurrentWorkspace,
     ],
@@ -1555,6 +2324,18 @@ export default function Workspace() {
     [projects, loadCanvasEntry, showToast],
   );
 
+  const openCanvasByPath = useCallback(
+    (path: string) => {
+      if (!activeProject) return;
+      if (path === canvasPath) {
+        setCanvasMenuOpen(false);
+        return;
+      }
+      openCanvasRef({ projectId: activeProject.id, path });
+    },
+    [activeProject, canvasPath, openCanvasRef],
+  );
+
   const goToRoute = useCallback(
     async (index: number) => {
       const route = routeStack[index];
@@ -1567,6 +2348,12 @@ export default function Workspace() {
         showToast(t('这张画布暂时不可用'));
         return;
       }
+      if (project.id === activeProjectId && route.path === canvasPath) {
+        setRouteStack(routeStack.slice(0, index + 1));
+        return;
+      }
+      const flushed = await flushCurrentCanvas();
+      if (!flushed) return;
       try {
         const document = await readCanvasFile(
           entry,
@@ -1582,7 +2369,11 @@ export default function Workspace() {
           },
         );
         if (!document) return;
-        const nextNodes = document.nodes;
+        const nextNodes = await stampNodesFromProject(
+          project,
+          migrateLegacyNodes(document.nodes),
+          contentFilesEnabled,
+        );
         const nextEdges = document.edges.map((edge) =>
           withEdgeVisual(edge, edgeVisual),
         );
@@ -1590,20 +2381,30 @@ export default function Workspace() {
         const crossProject = project.id !== activeProjectId;
         if (crossProject) persistCurrentWorkspace();
 
-        switchingProjectRef.current = true;
+        suppressDirtyRef.current = true;
+        switchGuardRef.current = Date.now() + 900;
+        resetCanvasHistory(nextNodes, nextEdges);
         setNodes(nextNodes);
         setEdges(nextEdges);
         setActiveProjectId(project.id);
         localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
         setRouteStack(nextRoutes);
+        setCanvasDirtyFlag(route.path, false);
+        setSaveTarget('canvas');
+        setIsSaved(true);
+        rememberCanvasMeta({
+          path: route.path,
+          title: document.title,
+          nodeCount: nextNodes.length,
+          edgeCount: nextEdges.length,
+          updatedAt: document.updatedAt,
+        });
         try {
           writeWorkspaceCache(nextNodes, nextEdges, nextRoutes, project.id);
           setSaveError(false);
         } catch {
           setSaveError(true);
         }
-        setIsSaved(true);
-        switchingProjectRef.current = false;
 
         showToast(t('已回到「{title}」', { title: document.title }));
         window.setTimeout(() => {
@@ -1616,12 +2417,17 @@ export default function Workspace() {
     [
       routeStack,
       projects,
+      activeProjectId,
+      canvasPath,
+      flushCurrentCanvas,
+      resetCanvasHistory,
+      setCanvasDirtyFlag,
+      rememberCanvasMeta,
       setNodes,
       setEdges,
       showToast,
       fitView,
       edgeVisual,
-      activeProjectId,
       persistCurrentWorkspace,
     ],
   );
@@ -1647,8 +2453,12 @@ export default function Workspace() {
         return;
       }
 
-      // 先把当前画布收进它自己的快照，再切走。
-      if (options?.persist !== false) persistCurrentWorkspace();
+      // 先把当前画布写回项目（有未保存改动时），再切换。
+      if (options?.persist !== false) {
+        const flushed = await flushCurrentCanvas();
+        if (!flushed) return;
+        persistCurrentWorkspace();
+      }
 
       setProjectOpen(true);
       if (closeManager) setManagerOpen(false);
@@ -1666,21 +2476,36 @@ export default function Workspace() {
         nextNodes: AppNode[],
         nextEdges: Edge[],
         nextRoutes: CanvasRoute[],
+        path: string,
+        title: string,
+        updatedAt = '',
       ) => {
-        switchingProjectRef.current = true;
+        suppressDirtyRef.current = true;
+        switchGuardRef.current = Date.now() + 900;
+        resetCanvasHistory(nextNodes, nextEdges);
         setNodes(nextNodes);
         setEdges(nextEdges);
         setRouteStack(nextRoutes);
         setActiveProjectId(project.id);
         localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
+        setCanvasDirtyFlag(path, false);
+        setSaveTarget('canvas');
+        setIsSaved(true);
+        if (path) {
+          rememberCanvasMeta({
+            path,
+            title,
+            nodeCount: nextNodes.length,
+            edgeCount: nextEdges.length,
+            updatedAt,
+          });
+        }
         try {
           writeWorkspaceCache(nextNodes, nextEdges, nextRoutes, project.id);
           setSaveError(false);
         } catch {
           setSaveError(true);
         }
-        setIsSaved(true);
-        switchingProjectRef.current = false;
       };
 
       const reveal = () => {
@@ -1694,7 +2519,14 @@ export default function Workspace() {
         const routes = snapshot.routes.filter(
           (route) => route.projectId === project.id,
         );
-        commit(snapshot.nodes, snapshot.edges, routes);
+        const route = routes[routes.length - 1];
+        commit(
+          snapshot.nodes,
+          snapshot.edges,
+          routes,
+          route?.path ?? CANVAS_FILE,
+          route?.title ?? t('项目总览'),
+        );
         if (!options?.silent) {
           showToast(t('已切换到「{name}」', { name: displayProjectName(project) }));
         }
@@ -1720,9 +2552,17 @@ export default function Workspace() {
             },
           );
           if (document) {
+            const nextNodes = await stampNodesFromProject(
+              project,
+              migrateLegacyNodes(document.nodes),
+              contentFilesEnabled,
+            );
+            const nextEdges = document.edges.map((edge) =>
+              withEdgeVisual(edge, edgeVisual),
+            );
             commit(
-              document.nodes,
-              document.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+              nextNodes,
+              nextEdges,
               [
                 {
                   projectId: project.id,
@@ -1730,6 +2570,9 @@ export default function Workspace() {
                   title: document.title,
                 },
               ],
+              canvasEntry.path,
+              document.title,
+              document.updatedAt,
             );
             if (!options?.silent) {
               showToast(t('已打开「{title}」', { title: document.title }));
@@ -1742,7 +2585,7 @@ export default function Workspace() {
         }
       }
 
-      commit([], [], []);
+      commit([], [], [], '', '');
       if (!options?.silent) {
         showToast(
           t('已切换到「{name}」：这是它自己的空白画布', {
@@ -1753,12 +2596,17 @@ export default function Workspace() {
     },
     [
       activeProjectId,
+      flushCurrentCanvas,
       persistCurrentWorkspace,
+      resetCanvasHistory,
+      setCanvasDirtyFlag,
+      rememberCanvasMeta,
       setNodes,
       setEdges,
       showToast,
       fitView,
       edgeVisual,
+      t,
     ],
   );
 
@@ -1823,6 +2671,8 @@ export default function Workspace() {
               entry.id === project.id ? refreshed : entry,
             ),
           );
+          canvasMetaCacheRef.current.delete(path);
+          setCanvasMetaVersion((value) => value + 1);
         } catch (error) {
           showToast(
             error instanceof Error ? error.message : t('创建画布失败'),
@@ -1876,6 +2726,10 @@ export default function Workspace() {
       showToast,
     ],
   );
+
+  const createCanvasFromList = useCallback(() => {
+    void createSubCanvasAt({ x: 0, y: 0 }, { open: true });
+  }, [createSubCanvasAt]);
 
   const createCanvasAndOpen = useCallback(() => {
     if (guardLayout()) return;
@@ -2110,7 +2964,7 @@ export default function Workspace() {
         await writeProjectFile(
           root,
           'README.md',
-          `# ${name}\n\n游戏手记设计项目。\n\n- \`canvas.gnote.json\`：主画布\n- \`docs/\`：设计文档（按需新建）\n- \`levels/\`：2D / 3D 关卡草图（按需新建）\n- \`assets/\`：图片、音频、视频与模型（按需新建）\n\n直接用游戏手记打开这个文件夹即可。\n`,
+          `# ${name}\n\n游戏手记设计项目。\n\n- \`canvas.gnote.json\`：项目总览\n- \`docs/\`：设计文档（按需新建）\n- \`levels/\`：2D / 3D 关卡草图（按需新建）\n- \`assets/\`：图片、音频、视频与模型（按需新建）\n\n直接用游戏手记打开这个文件夹即可。\n`,
         );
       }
 
@@ -2404,6 +3258,34 @@ export default function Workspace() {
     );
   };
 
+  /**
+   * 把项目内引用解析成可以直接放进 <img>/canvas 的 data URL。
+   * 解析失败时 node 会显示「资源缺失」，不会悄悄变成空白。
+   */
+  const resolveProjectAsset = useCallback(
+    async (ref: SourceRef): Promise<string | null> => {
+      // 同一个文件夹可能被接入过两次，projectId 对不上时回退到当前项目。
+      const candidates = [
+        ref.projectId
+          ? projects.find((entry) => entry.id === ref.projectId)
+          : undefined,
+        activeProject,
+      ].filter((project): project is GameProject => Boolean(project));
+      for (const project of candidates) {
+        const entry = findProjectFile(project.entries, ref.path);
+        if (!entry || entry.assetKind !== 'image') continue;
+        try {
+          const payload = await readAsset(entry, { rawImage: true });
+          if (payload.kind === 'image') return payload.src;
+        } catch {
+          // 继续尝试下一个候选项目。
+        }
+      }
+      return null;
+    },
+    [projects, activeProject],
+  );
+
   const updateData = useCallback(
     (id: string, patch: Record<string, unknown>) => {
       setNodes((current) =>
@@ -2463,6 +3345,302 @@ export default function Workspace() {
     [setNodes],
   );
 
+  const updateNodeMeta = useCallback(
+    (id: string, patch: Partial<AppNode>) => {
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id ? ({ ...node, ...patch } as AppNode) : node,
+        ),
+      );
+    },
+    [setNodes],
+  );
+
+  const applyPromptPayload = useCallback(
+    async (prompt: SourceChangePrompt) => {
+      const node = nodes.find((entry) => entry.id === prompt.nodeId);
+      if (!node) return;
+      if (prompt.kind === 'text') {
+        updateData(node.id, {
+          [textBodyKeyFor(node)]: (prompt.text ?? '').replace(/\n$/, ''),
+        });
+        return;
+      }
+      if (prompt.kind === 'json') {
+        updateData(node.id, {
+          ...(prompt.data ?? {}),
+          ref: (node.data as { ref?: unknown }).ref,
+        });
+        return;
+      }
+      if (!prompt.payload) return;
+      if (node.type === 'sprite2d' && prompt.payload.kind === 'image') {
+        updateData(
+          node.id,
+          await spritePatchFromSource(
+            prompt.payload.src,
+            prompt.payload.alt,
+            node.data as { columns?: number; frames?: number },
+          ),
+        );
+        return;
+      }
+      const patch = hydratePatch(prompt.payload);
+      if (patch) updateData(node.id, patch);
+    },
+    [nodes, updateData],
+  );
+
+  const checkNodeSource = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!activeProject) return true;
+      const node = nodes.find((entry) => entry.id === id);
+      if (!node) return false;
+      const source = nodeSourceFor(node, contentFilesEnabled);
+      if (!source) return true;
+      const entry = findProjectFile(activeProject.entries, source.path);
+      if (!entry) return true;
+      const stamp = await readProjectFileStamp(entry);
+      if (!stamp) return true;
+      if (!node.sourceStamp) {
+        updateNodeMeta(id, { sourceStamp: stamp });
+        return true;
+      }
+      if (stamp === node.sourceStamp) return true;
+
+      try {
+        if (source.kind === 'text') {
+          const text = await readProjectText(entry);
+          const bodyKey = textBodyKeyFor(node);
+          const current = String(
+            (node.data as Record<string, unknown>)[bodyKey] ?? '',
+          );
+          if ((text ?? '').replace(/\n$/, '') === current) {
+            updateNodeMeta(id, { sourceStamp: stamp });
+            return true;
+          }
+          setSourcePrompt({
+            nodeId: id,
+            path: source.path,
+            kind: 'text',
+            stamp,
+            text,
+            label: displayNodeName(node),
+            canExport: true,
+          });
+          return false;
+        }
+        if (source.kind === 'json') {
+          const text = await readProjectText(entry);
+          const parsed = JSON.parse(text) as Record<string, unknown>;
+          const current = { ...(node.data as Record<string, unknown>) };
+          delete current.ref;
+          delete current.__content;
+          if (JSON.stringify(parsed) === JSON.stringify(current)) {
+            updateNodeMeta(id, { sourceStamp: stamp });
+            return true;
+          }
+          setSourcePrompt({
+            nodeId: id,
+            path: source.path,
+            kind: 'json',
+            stamp,
+            data: parsed,
+            label: displayNodeName(node),
+            canExport: true,
+          });
+          return false;
+        }
+        const payload = await readAsset(entry, {
+          rawImage: node.type === 'sprite2d',
+        });
+        setSourcePrompt({
+          nodeId: id,
+          path: source.path,
+          kind: 'media',
+          stamp,
+          payload,
+          label: displayNodeName(node),
+          canExport: false,
+        });
+        return false;
+      } catch {
+        return true;
+      }
+    },
+    [
+      activeProject,
+      nodes,
+      contentFilesEnabled,
+      updateNodeMeta,
+    ],
+  );
+
+  useEffect(() => {
+    sourceCheckRef.current = checkNodeSource;
+  }, [checkNodeSource]);
+
+  const reloadNodeSource = useCallback(
+    async (id: string) => {
+      if (!activeProject) return;
+      const node = nodes.find((entry) => entry.id === id);
+      if (!node) return;
+      const source = nodeSourceFor(node, contentFilesEnabled);
+      if (!source) return;
+      const entry = findProjectFile(activeProject.entries, source.path);
+      if (!entry) {
+        showToast(t('源文件不存在，可能已被移动'));
+        return;
+      }
+      try {
+        const stamp = await readProjectFileStamp(entry);
+        if (source.kind === 'text') {
+          const text = await readProjectText(entry);
+          updateData(id, {
+            [textBodyKeyFor(node)]: (text ?? '').replace(/\n$/, ''),
+          });
+        } else if (source.kind === 'json') {
+          const parsed = JSON.parse(await readProjectText(entry)) as Record<
+            string,
+            unknown
+          >;
+          updateData(id, {
+            ...parsed,
+            ref: (node.data as { ref?: unknown }).ref,
+          });
+        } else {
+          const payload = await readAsset(entry, {
+            rawImage: node.type === 'sprite2d',
+          });
+          if (node.type === 'sprite2d' && payload.kind === 'image') {
+            updateData(
+              id,
+              await spritePatchFromSource(
+                payload.src,
+                payload.alt,
+                node.data as { columns?: number; frames?: number },
+              ),
+            );
+          } else {
+            const patch = hydratePatch(payload);
+            if (patch) updateData(id, patch);
+          }
+        }
+        if (stamp) updateNodeMeta(id, { sourceStamp: stamp });
+        showToast(t('已重新读取源文件'));
+      } catch {
+        showToast(t('读取源文件失败'));
+      }
+    },
+    [
+      activeProject,
+      nodes,
+      contentFilesEnabled,
+      updateData,
+      updateNodeMeta,
+      showToast,
+      t,
+    ],
+  );
+
+  const resolveSourcePrompt = useCallback(
+    async (action: 'reload' | 'keep' | 'export' | 'cancel') => {
+      const prompt = sourcePrompt;
+      if (!prompt) return;
+      setSourcePrompt(null);
+      const node = nodes.find((entry) => entry.id === prompt.nodeId);
+      if (!node) return;
+      if (action === 'cancel') return;
+
+      if (action === 'reload') {
+        await applyPromptPayload(prompt);
+        updateNodeMeta(prompt.nodeId, { sourceStamp: prompt.stamp });
+        actuallyOpenEditor(prompt.nodeId);
+        return;
+      }
+
+      if (action === 'keep') {
+        updateNodeMeta(prompt.nodeId, { sourceStamp: prompt.stamp });
+        actuallyOpenEditor(prompt.nodeId);
+        return;
+      }
+
+      // 导出为新文件：保留外部文件，把节点改成内联内容。
+      if (!prompt.canExport || !activeProject?.handle) {
+        showToast(t('这个节点不能导出为新文件'));
+        actuallyOpenEditor(prompt.nodeId);
+        return;
+      }
+      try {
+        const bodyKey = textBodyKeyFor(node);
+        const currentData = node.data as Record<string, unknown>;
+        const stampName = new Date()
+          .toISOString()
+          .replace(/[:.]/g, '-');
+        if (prompt.kind === 'text') {
+          const path = `nodes/${node.id}-export-${stampName}.md`;
+          await writeProjectFileAt(
+            activeProject.handle,
+            path,
+            `${String(currentData[bodyKey] ?? '')}\n`,
+          );
+          updateNodeMeta(node.id, {
+            fileBacked: false,
+            sourceStamp: undefined,
+          });
+          updateData(node.id, { ref: undefined });
+          showToast(
+            t('已导出到 {path}，这个节点改为内联保存', { path }),
+          );
+        } else {
+          const path = `nodes/${node.id}-export-${stampName}.json`;
+          const copy = { ...currentData };
+          delete copy.ref;
+          delete copy.__content;
+          await writeProjectFileAt(
+            activeProject.handle,
+            path,
+            `${JSON.stringify(copy, null, 2)}\n`,
+          );
+          updateNodeMeta(node.id, {
+            fileBacked: false,
+            sourceStamp: undefined,
+          });
+          updateData(node.id, { ref: undefined });
+          showToast(
+            t('已导出到 {path}，这个节点改为内联保存', { path }),
+          );
+        }
+      } catch {
+        showToast(t('导出新文件失败'));
+      }
+      actuallyOpenEditor(prompt.nodeId);
+    },
+    [
+      sourcePrompt,
+      nodes,
+      applyPromptPayload,
+      updateNodeMeta,
+      updateData,
+      actuallyOpenEditor,
+      activeProject,
+      showToast,
+      t,
+    ],
+  );
+
+  /**
+   * 从项目文件补回媒体 src 属于“载入”，不是用户改动；
+   * 不抑制的话，刚切完画布就会立刻亮起未保存点。
+   */
+  const updateDataFromSource = useCallback(
+    (id: string, patch: Record<string, unknown>) => {
+      switchGuardRef.current = Date.now() + 900;
+      updateData(id, patch);
+    },
+    [updateData],
+  );
+
   // 启动保存恢复后，来自项目的媒体节点重新按 ref 读取文件，避免把大文件塞进缓存。
   useEffect(() => {
     const authorized = projects.filter((project) => project.authorized);
@@ -2498,7 +3676,7 @@ export default function Workspace() {
       void readAsset(entry, { rawImage: node.type === 'sprite2d' })
         .then(async (payload) => {
           if (node.type === 'sprite2d' && payload.kind === 'image') {
-            updateData(
+            updateDataFromSource(
               node.id,
               await spritePatchFromSource(
                 payload.src,
@@ -2509,12 +3687,12 @@ export default function Workspace() {
             return;
           }
           const patch = hydratePatch(payload);
-          if (patch) updateData(node.id, patch);
+          if (patch) updateDataFromSource(node.id, patch);
         })
         .catch(() => undefined)
         .finally(() => hydratingRef.current.delete(node.id));
     }
-  }, [nodes, projects, updateData]);
+  }, [nodes, projects, updateDataFromSource]);
 
   const addImagesAt = useCallback(
     async (files: File[], center: { x: number; y: number }) => {
@@ -2626,14 +3804,18 @@ export default function Workspace() {
       if (dropNode?.type === 'sprite2d' && entry?.assetKind === 'image') {
         const payload = await readAsset(entry, { rawImage: true });
         if (payload.kind === 'image') {
-          updateData(
-            dropNode.id,
-            await spritePatchFromSource(
-              payload.src,
-              payload.alt,
-              dropNode.data as { columns?: number; frames?: number },
-            ),
+          const patch = await spritePatchFromSource(
+            payload.src,
+            payload.alt,
+            dropNode.data as { columns?: number; frames?: number },
           );
+          // 项目里的图只存引用，不把整张 base64 抄进画布。
+          updateData(dropNode.id, {
+            ...patch,
+            src: '',
+            ref: { projectId: refProject?.id ?? '', path: entry.path },
+          });
+          showToast(t('已引用项目图片：{path}', { path: entry.path }));
           return;
         }
       }
@@ -3602,7 +4784,7 @@ export default function Workspace() {
           {
             projectId: target.id,
             path: CANVAS_FILE,
-            title: t('主画布'),
+            title: t('项目总览'),
           },
         ];
         const crossProject = target.id !== activeProjectId;
@@ -3631,7 +4813,7 @@ export default function Workspace() {
         void (async () => {
           const saved = await writeCanvasForProject(
             target,
-            t('主画布'),
+            t('项目总览'),
             canvas.nodes,
             canvas.edges,
             CANVAS_FILE,
@@ -3979,6 +5161,7 @@ export default function Workspace() {
   ]);
 
   return (
+    <ProjectAssetContext.Provider value={resolveProjectAsset}>
     <EditorContext.Provider value={openEditorWindow}>
       <UiEditorContext.Provider value={openEditorWindow}>
       <BoardEditorContext.Provider value={openEditorWindow}>
@@ -4012,7 +5195,40 @@ export default function Workspace() {
             <em className="project-count">+{projects.length - 1}</em>
           )}
         </span>
-        {routeStack.length > 0 && (
+        {activeProject && (
+          <div className="canvas-switcher">
+            <button
+              className={`canvas-switcher-button ${canvasMenuOpen ? 'active' : ''}`}
+              onClick={() => setCanvasMenuOpen((value) => !value)}
+              title={t('切换画布')}
+            >
+              <LayoutTemplate size={14} />
+              <span className="canvas-switcher-title">
+                {currentCanvasTitle}
+              </span>
+              <ChevronDown size={11} />
+            </button>
+            {canvasMenuOpen && (
+              <>
+                <div
+                  className="canvas-menu-backdrop"
+                  onClick={() => setCanvasMenuOpen(false)}
+                />
+                <CanvasSwitcherPopover
+                  tree={canvasTree}
+                  currentPath={canvasPath}
+                  currentTitle={currentCanvasTitle}
+                  dirtyPaths={canvasDirty}
+                  loading={canvasMetaLoading}
+                  onOpen={openCanvasByPath}
+                  onCreate={createCanvasFromList}
+                  onClose={() => setCanvasMenuOpen(false)}
+                />
+              </>
+            )}
+          </div>
+        )}
+        {routeStack.length > 0 && (!activeProject || routeStack.length > 1) && (
           <nav className="canvas-crumbs" aria-label={t('画布路径')}>
             {routeStack.length > 1 && (
               <button
@@ -4025,7 +5241,7 @@ export default function Workspace() {
             )}
             {routeStack.map((route, index) => (
               <span
-                key={`${route.projectId}:${route.path}`}
+                key={`${route.projectId}:${route.path}:${index}`}
                 className="crumb-wrap"
               >
                 {index > 0 && <span className="crumb-sep">/</span>}
@@ -4309,13 +5525,34 @@ export default function Workspace() {
         </div>
         <span className="topbar-divider" />
         <button
+          className={`ghost-button canvas-panel-button ${
+            canvasPanelOpen ? 'active' : ''
+          }`}
+          onClick={() => {
+            const next = !canvasPanelOpen;
+            setCanvasPanelOpen(next);
+            setCanvasMenuOpen(false);
+            if (next && window.innerWidth < 1280) {
+              setProjectOpen(false);
+              setInspectorOpen(false);
+            }
+          }}
+          title={t('画布面板：在总览、平级画布和子画布之间切换')}
+        >
+          <LayoutTemplate size={15} />
+          <span className="button-label">{t('画布')}</span>
+        </button>
+        <button
           className={`ghost-button project-button ${
             projectOpen ? 'active' : ''
           }`}
           onClick={() => {
             const next = !projectOpen;
             setProjectOpen(next);
-            if (next && window.innerWidth < 1280) setInspectorOpen(false);
+            if (next && window.innerWidth < 1280) {
+              setInspectorOpen(false);
+              setCanvasPanelOpen(false);
+            }
           }}
           title={t('项目资源')}
         >
@@ -4388,6 +5625,13 @@ export default function Workspace() {
         >
           <SlidersHorizontal size={14} />
           <span className="button-label">{t('设置')}</span>
+        </button>
+        <button
+          className={`icon-button ${mcpOpen ? 'active' : ''}`}
+          onClick={() => setMcpOpen((value) => !value)}
+          title={t('MCP 协作')}
+        >
+          <Cable size={16} />
         </button>
         <button
           className={`icon-button ${aiOpen ? 'active' : ''}`}
@@ -4524,6 +5768,18 @@ export default function Workspace() {
           onPick={pickNodeFromMenu}
           onClose={() => setNodeMenu(null)}
         />
+
+        {canvasPanelOpen && (
+          <CanvasPanel
+            tree={canvasTree}
+            currentPath={canvasPath}
+            dirtyPaths={canvasDirty}
+            loading={canvasMetaLoading}
+            onOpen={openCanvasByPath}
+            onCreate={createCanvasFromList}
+            onClose={() => setCanvasPanelOpen(false)}
+          />
+        )}
 
         {projectOpen && (
           <ProjectPanel
@@ -4934,6 +6190,8 @@ export default function Workspace() {
             onDeleteEdges={deleteSelectedEdges}
             contentFilesEnabled={contentFilesEnabled}
             onFileBacked={setNodeFileBacked}
+            sourcePath={selectedNodeSource?.path}
+            onReloadSource={(id) => void reloadNodeSource(id)}
             onAi={() => setAiOpen(true)}
             onOpenLevelEditor={() => {
               if (selectedNode) openEditorWindow(selectedNode.id);
@@ -4953,7 +6211,61 @@ export default function Workspace() {
         edgeCount={visibleEdges.length}
         saved={isSaved}
         saveError={saveError}
+        saveTarget={saveTarget}
+        canvasTitle={currentCanvasTitle}
       />
+
+      {sourcePrompt && (
+        <div
+          className="source-dialog-backdrop"
+          onClick={() => void resolveSourcePrompt('cancel')}
+        >
+          <div
+            className="source-dialog"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header>
+              <RefreshCw size={15} />
+              <strong>{t('源文件已变化')}</strong>
+              <span>{sourcePrompt.label}</span>
+            </header>
+            <p>
+              {t(
+                '这个节点的源文件在外部被修改了。重新载入会用磁盘内容覆盖当前节点；保留当前内容会继续使用节点里的版本，不再提示这次修改；导出为新文件会把当前内容另存，并让这个节点改为内联。',
+              )}
+            </p>
+            <code>{sourcePrompt.path}</code>
+            <div className="source-dialog-actions">
+              <button
+                className="primary-button"
+                onClick={() => void resolveSourcePrompt('reload')}
+              >
+                {t('重新载入')}
+              </button>
+              <button
+                className="ghost-button"
+                onClick={() => void resolveSourcePrompt('keep')}
+              >
+                {t('保留当前内容')}
+              </button>
+              {sourcePrompt.canExport && (
+                <button
+                  className="ghost-button"
+                  onClick={() => void resolveSourcePrompt('export')}
+                >
+                  {t('导出为新文件')}
+                </button>
+              )}
+              <button
+                className="ghost-button"
+                onClick={() => void resolveSourcePrompt('cancel')}
+              >
+                {t('取消')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {newProjectOpen && (
         <div
@@ -5078,6 +6390,39 @@ export default function Workspace() {
         />
       )}
 
+      {mcpOpen && (
+        <McpPanel
+          projectName={activeProject ? displayProjectName(activeProject) : ''}
+          projectPath={mcpProjectPath}
+          onChangeProjectPath={(value) => {
+            setMcpProjectPath(value);
+            localStorage.setItem('gamenote-studio.mcp-project-path', value);
+          }}
+          serverPath={mcpServerPath}
+          onChangeServerPath={(value) => {
+            setMcpServerPath(value);
+            localStorage.setItem('gamenote-studio.mcp-server-path', value);
+          }}
+          canvasPath={canvasPath}
+          autoSync={mcpAutoSync}
+          onToggleAutoSync={toggleMcpAutoSync}
+          status={effectiveMcpStatus}
+          lastSyncAt={mcpLastSyncAt}
+          pending={Boolean(mcpPendingDoc)}
+          busy={mcpBusy}
+          onReload={() => void reloadCanvasFromDisk({ confirm: true })}
+          onWrite={() => void writeCanvasNow()}
+          onDismiss={() => {
+            setMcpPending(null);
+            setMcpStatus('idle');
+            if (activeProject) {
+              void saveCanvasToProject(activeProject, { silent: true });
+            }
+          }}
+          onClose={() => setMcpOpen(false)}
+        />
+      )}
+
       {openEditorNodes.map((node) => {
         const active = node.id === effectiveActiveEditorId;
         return (
@@ -5098,6 +6443,7 @@ export default function Workspace() {
               <LevelEditor
                 node={node}
                 active={active}
+                aiConfig={aiConfig}
                 onChange={updateData}
                 onClose={() => closeEditorWindow(node.id)}
               />
@@ -5122,22 +6468,34 @@ export default function Workspace() {
               <StructuredEditor
                 node={node as GameBoardNode}
                 active={active}
+                aiConfig={aiConfig}
                 onChange={updateData}
                 onClose={() => closeEditorWindow(node.id)}
               />
             )}
-            {isBoardWindowNode(node) && !isStructuredWindowNode(node) && (
-              <BoardEditor
-                node={node as GameBoardNode}
+            {node.type === 'datatable' && (
+              <DataTableEditor
+                node={node}
                 active={active}
                 onChange={updateData}
                 onClose={() => closeEditorWindow(node.id)}
               />
             )}
+            {isBoardWindowNode(node) &&
+              !isStructuredWindowNode(node) &&
+              node.type !== 'datatable' && (
+                <BoardEditor
+                  node={node as GameBoardNode}
+                  active={active}
+                  onChange={updateData}
+                  onClose={() => closeEditorWindow(node.id)}
+                />
+              )}
             {isTextWindowNode(node) && (
               <TextEditor
                 node={node}
                 active={active}
+                aiConfig={aiConfig}
                 onChange={updateData}
                 onClose={() => closeEditorWindow(node.id)}
               />
@@ -5159,5 +6517,6 @@ export default function Workspace() {
       </BoardEditorContext.Provider>
       </UiEditorContext.Provider>
     </EditorContext.Provider>
+    </ProjectAssetContext.Provider>
   );
 }

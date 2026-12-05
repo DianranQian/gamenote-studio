@@ -12,6 +12,7 @@ import { NODE_LABELS, type AppNode } from './types';
 import { useI18n } from './lib/i18n';
 import {
   aiConfigReady,
+  aiErrorMessage,
   requestAiProposal,
   type AiConfig,
   type AiProposal,
@@ -52,33 +53,6 @@ function originalContent(node: AppNode): string {
   return JSON.stringify(node.data, null, 2);
 }
 
-function errorMessage(code: string, t: (zh: string, vars?: Record<string, string | number>) => string): string {
-  if (code === 'AI_NOT_CONFIGURED') {
-    return t('AI 服务未配置，请先在设置里填写服务地址和模型。');
-  }
-  if (code === 'AI_UNSUPPORTED_NODE') {
-    return t('这个节点类型暂不支持 AI 修改。');
-  }
-  if (code === 'AI_CONTENT_TOO_LARGE') {
-    return t('节点内容太大，暂不支持 AI 修改。');
-  }
-  if (code === 'AI_INVALID_JSON') {
-    return t('模型返回的不是有效 JSON，请重试。');
-  }
-  if (code === 'AI_EMPTY') {
-    return t('模型没有返回内容。');
-  }
-  if (code === 'AI_ABORTED') {
-    return t('请求超时或已取消。');
-  }
-  if (code === 'AI_NETWORK') {
-    return t('无法连接到 AI 服务，请检查地址、代理或服务是否启动。');
-  }
-  if (code.startsWith('AI_HTTP ')) {
-    return `${t('请求失败')}：${code.slice(8)}`;
-  }
-  return t('AI 请求失败。');
-}
 
 export function AiAssistant({
   node,
@@ -154,7 +128,7 @@ export function AiAssistant({
       setStatus('ready');
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : 'AI_UNKNOWN';
-      setError(errorMessage(code, t));
+      setError(aiErrorMessage(code, t));
       setStatus('error');
     } finally {
       window.clearTimeout(timer);

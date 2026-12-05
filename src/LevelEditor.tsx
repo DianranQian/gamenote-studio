@@ -11,7 +11,9 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { AppNode, Level2DData } from './types';
+import { AiDraftPanel } from './AiDraftPanel';
 import { EditorShell } from './EditorShell';
+import type { AiConfig } from './lib/ai';
 import { useI18n } from './lib/i18n';
 import {
   charForRole,
@@ -25,6 +27,7 @@ import {
 
 type LevelEditorProps = {
   node: AppNode;
+  aiConfig: AiConfig;
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
   active?: boolean;
@@ -48,6 +51,7 @@ function clampSize(value: number, min: number, max: number): number {
 
 export function LevelEditor({
   node,
+  aiConfig,
   onChange,
   onClose,
   active = true,
@@ -82,6 +86,7 @@ export function LevelEditor({
   const [hover, setHover] = useState<Cell | null>(null);
   const [past, setPast] = useState<Snapshot[]>([]);
   const [future, setFuture] = useState<Snapshot[]>([]);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const gridRef = useRef<HTMLDivElement>(null);
   const paintingRef = useRef(false);
@@ -96,6 +101,15 @@ export function LevelEditor({
   const dirty = useMemo(
     () => JSON.stringify({ label, rows, legend }) !== initialKey,
     [label, rows, legend, initialKey],
+  );
+
+  const draftNode = useMemo(
+    () =>
+      ({
+        ...node,
+        data: { ...node.data, label, rows, legend },
+      }) as AppNode,
+    [label, legend, node, rows],
   );
 
   const pushHistory = useCallback(() => {
@@ -302,6 +316,41 @@ export function LevelEditor({
       dirty={dirty}
       active={active}
       bodyClassName="level-editor-body"
+      onOpenAi={() => setAiOpen((value) => !value)}
+      ai={
+        aiOpen ? (
+          <AiDraftPanel
+            node={draftNode}
+            config={aiConfig}
+            onClose={() => setAiOpen(false)}
+            onApply={(proposal) => {
+              if (proposal.format !== 'json' || !proposal.data) return;
+              const proposedRows = Array.isArray(proposal.data.rows)
+                ? proposal.data.rows.filter(
+                    (row): row is string => typeof row === 'string',
+                  )
+                : [];
+              if (!proposedRows.length) return;
+              const proposedLegend =
+                proposal.data.legend &&
+                typeof proposal.data.legend === 'object' &&
+                !Array.isArray(proposal.data.legend)
+                  ? (proposal.data.legend as Record<string, string>)
+                  : legend;
+              pushHistory();
+              const next = normalizeLevel(proposedRows, proposedLegend);
+              setRows(next.rows);
+              setLegend(next.legend);
+              if (
+                typeof proposal.data.label === 'string' &&
+                proposal.data.label.trim()
+              ) {
+                setLabel(proposal.data.label.trim());
+              }
+            }}
+          />
+        ) : undefined
+      }
     >
           <aside className="level-editor-side">
             <label className="level-name">

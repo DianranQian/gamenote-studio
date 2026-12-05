@@ -17,11 +17,14 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
+import type { AiConfig } from './lib/ai';
 import type { GameBoardNode } from './types';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
 import { translate as t } from './lib/i18n';
+import { AiDraftPanel } from './AiDraftPanel';
 import { BuildPreview } from './BoardEditor';
+import { DiagramEditContext } from './diagram-edit-nav';
 import { buildStructuredSpec } from './structured-specs';
 import type {
   StructuredData,
@@ -34,6 +37,7 @@ type StructuredEditorProps = {
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
   active?: boolean;
+  aiConfig: AiConfig;
 };
 
 const TEXT_ENTRY = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -43,6 +47,7 @@ export function StructuredEditor({
   onChange,
   onClose,
   active = true,
+  aiConfig,
 }: StructuredEditorProps) {
   const initial = useMemo(
     () => JSON.parse(JSON.stringify(node.data)) as StructuredData,
@@ -62,9 +67,10 @@ export function StructuredEditor({
   const [errors, setErrors] = useState<StructuredError[]>([]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const fieldsRef = useRef<HTMLDivElement>(null);
 
-  const { draft, dirty, canUndo, canRedo, update, undo, redo } =
+  const { draft, dirty, canUndo, canRedo, update, replace, undo, redo } =
     useEditorDraft(initial);
 
   const spec = useMemo(
@@ -288,10 +294,31 @@ export function StructuredEditor({
       onSave={save}
       saveLabel={t('保存')}
       footerHint={t(
-        '拖左侧排序 · 方向键切换 · Alt + ↑↓ 移动 · Delete 删除 · Ctrl/Cmd+Enter 保存',
+        spec.dragItems
+          ? '拖动预览里的节点改坐标 · 拖左侧排序 · Alt + ↑↓ 移动 · Ctrl/Cmd+Enter 保存'
+          : '拖左侧排序 · 方向键切换 · Alt + ↑↓ 移动 · Delete 删除 · Ctrl/Cmd+Enter 保存',
       )}
       dirty={dirty}
       active={active}
+      onOpenAi={() => setAiOpen((value) => !value)}
+      ai={
+        aiOpen ? (
+          <AiDraftPanel
+            node={draftNode}
+            config={aiConfig}
+            itemsKey={spec.itemsKey}
+            itemLabel={(item) =>
+              spec.itemLabel(item as StructuredItem)
+            }
+            onClose={() => setAiOpen(false)}
+            onApply={(proposal) => {
+              if (proposal.format === 'md') return;
+              if (proposal.data) replace(proposal.data);
+            }}
+            onApplyItems={(data) => replace(data)}
+          />
+        ) : undefined
+      }
     >
       <aside className="structured-list">
         <header className="structured-list-head">
@@ -421,8 +448,21 @@ export function StructuredEditor({
         </footer>
       </aside>
 
-      <div className="board-editor-stage structured-preview">
-        <BuildPreview node={draftNode} />
+      <div
+        className={`board-editor-stage structured-preview ${
+          spec.dragItems ? 'is-draggable' : ''
+        }`.trim()}
+      >
+        <DiagramEditContext.Provider
+          value={{
+            onMoveItem: (_nodeId, itemId, x, y) => {
+              if (!spec.dragItems) return;
+              updateItem(itemId, { x, y });
+            },
+          }}
+        >
+          <BuildPreview node={draftNode} />
+        </DiagramEditContext.Provider>
       </div>
 
       <aside className="structured-fields" ref={fieldsRef}>

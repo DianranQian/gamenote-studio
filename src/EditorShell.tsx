@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Check, X } from 'lucide-react';
+import { Bot, Check, X } from 'lucide-react';
 import { useI18n } from './lib/i18n';
 
 export type EditorShellProps = {
@@ -29,6 +29,9 @@ export type EditorShellProps = {
   dirty?: boolean;
   /** 只有一个窗口是活动窗口；隐藏窗口不应响应全局快捷键。 */
   active?: boolean;
+  /** 打开时渲染的 AI 草稿面板；放在编辑器右侧抽屉里。 */
+  ai?: ReactNode;
+  onOpenAi?: () => void;
 };
 
 export function EditorShell({
@@ -51,6 +54,8 @@ export function EditorShell({
   footerHint,
   dirty = false,
   active = true,
+  ai,
+  onOpenAi,
 }: EditorShellProps) {
   const { t } = useI18n();
 
@@ -58,6 +63,8 @@ export function EditorShell({
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // AI 抽屉自己处理 Esc，避免一次关掉整个编辑器。
+        if (ai) return;
         event.preventDefault();
         onClose();
         return;
@@ -70,7 +77,7 @@ export function EditorShell({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, onClose, onSave]);
+  }, [active, ai, onClose, onSave]);
 
   return (
     <div
@@ -105,13 +112,25 @@ export function EditorShell({
               )}
             </div>
           </div>
-          <button
-            className="icon-button"
-            onClick={onClose}
-            title={closeTitle ?? t('关闭编辑器')}
-          >
-            <X size={16} />
-          </button>
+          <div className="editor-head-actions">
+            {onOpenAi && (
+              <button
+                className={`icon-button ${ai ? 'is-active' : ''}`.trim()}
+                onClick={onOpenAi}
+                title={t('AI 助手')}
+                aria-label={t('AI 助手')}
+              >
+                <Bot size={16} />
+              </button>
+            )}
+            <button
+              className="icon-button"
+              onClick={onClose}
+              title={closeTitle ?? t('关闭编辑器')}
+            >
+              <X size={16} />
+            </button>
+          </div>
         </header>
 
         <div className={bodyClassName}>{children}</div>
@@ -132,6 +151,7 @@ export function EditorShell({
             )}
           </div>
         </footer>
+        {ai && <div className="editor-ai-drawer">{ai}</div>}
       </section>
     </div>
   );

@@ -114,6 +114,7 @@ export function migrateLegacyNodes(nodes: AppNode[]): AppNode[] {
       case 'datatable':
         ensureArray('columns');
         ensureArray('rows');
+        ensureString('title');
         break;
       case 'formula':
         ensureArray('values');

@@ -65,6 +65,12 @@ const EN: Record<string, string> = {
   '项目资源': 'Project resources',
   '打开设置': 'Open settings',
   '新建画布': 'New canvas',
+  '画布面板': 'Canvases',
+  '收起画布面板': 'Collapse canvas panel',
+  '画布面板：在总览、平级画布和子画布之间切换':
+    'Canvas panel: switch between the overview, peer canvases and child canvases',
+  '切换前会先保存当前画布；未保存点会显示在画布名旁边。':
+    'The current canvas is saved before switching; unsaved dots appear beside its name.',
   '生成画布': 'Generate canvas',
   '文件化': 'File-backed',
   '保存到项目文件夹': 'Save to project folder',
@@ -120,6 +126,18 @@ const EN: Record<string, string> = {
   '其他': 'Other',
   '个条目': 'items',
   '个字段': 'fields',
+  '数据表标题': 'Data table title',
+  '上移这一行': 'Move row up',
+  '下移这一行': 'Move row down',
+  '还没有数据行': 'No data rows yet',
+  '第 {n} 列的列名不能为空': 'Column {n} needs a name',
+  '第 {n} 行的列数不一致': 'Row {n} has a different number of columns',
+  '列名「{name}」重复（第 {a} 列和第 {b} 列）':
+    'Column name “{name}” is duplicated (columns {a} and {b})',
+  '{columns} 列 × {rows} 行 · 表格单元格直接编辑':
+    '{columns} columns × {rows} rows · edit cells directly',
+  'Tab 换列 · Shift + Tab 返回 · Enter 换行并自动新增 · Ctrl/Cmd + Enter 保存':
+    'Tab moves across · Shift + Tab back · Enter adds the next row · Ctrl/Cmd + Enter saves',
   '未命名分区': 'Untitled section',
   '还没有分区': 'No sections yet',
   '还没有字段': 'No fields yet',
@@ -174,6 +192,8 @@ const EN: Record<string, string> = {
     'X / Y are 0–100 percentages; relationships are maintained below.',
   '拖左侧排序 · 方向键切换 · Alt + ↑↓ 移动 · Delete 删除 · Ctrl/Cmd+Enter 保存':
     'Drag on the left to reorder · arrow keys to switch · Alt + ↑↓ to move · Delete to remove · Ctrl/Cmd+Enter to save',
+  '拖动预览里的节点改坐标 · 拖左侧排序 · Alt + ↑↓ 移动 · Ctrl/Cmd+Enter 保存':
+    'Drag nodes in the preview to move them · drag on the left to reorder · Alt + ↑↓ to move · Ctrl/Cmd+Enter to save',
   '添加已有文件夹': 'Attach existing folder',
   '新建一个设计项目（在你选择的文件夹里创建子目录）':
     'Create a design project (makes a subfolder inside the folder you choose)',
@@ -659,6 +679,7 @@ const EN: Record<string, string> = {
   "跟随全局：{mode}": "Follow global: {mode}",
   "还有 {count} 行": "{count} more rows",
   "这是「{name}」的画布与资源 · 拖到画布或双击居中": "Canvas and resources of \"{name}\" · drag onto the canvas or double-click to center",
+  "这是「{name}」的资源 · 拖到画布或双击居中": "Resources of \"{name}\" · drag onto the canvas or double-click to center",
   "连线工具": "Connect tool",
   "连线工具（E）：点击起点，再点击终点": "Connect tool (E): click the start, then the end",
   "连线模式：点击起点，再点击终点": "Connect mode: click the start, then the end",
@@ -875,6 +896,141 @@ const EN: Record<string, string> = {
   "AI 修改": "AI edit",
   "AI 修改已应用": "AI edit applied",
   "AI 修改已应用，可在需要时撤销。": "AI edit applied. You can undo it if needed.",
+  'AI 草稿': 'AI draft',
+  '关闭 AI 草稿': 'Close AI draft',
+  'AI 只把内容放进当前编辑器草稿；点保存才会写回节点。':
+    'AI only puts content into the editor draft; the node is updated when you save.',
+  'AI 不会直接保存节点，也不会绕过编辑器的校验。':
+    'AI never saves the node directly or bypasses editor validation.',
+  '例如：补全这个流程的失败分支，并保持现有条目 id。':
+    'e.g. add the failure branch to this flow and keep the existing item ids.',
+  '{count} 项变动': '{count} changes',
+  '新增': 'Added',
+  '修改': 'Changed',
+  '查看完整 JSON 差异': 'View full JSON diff',
+  '应用选中条目（{count}）': 'Apply selected items ({count})',
+  '只应用选中的条目；标题等节点级字段保持不变。':
+    'Only selected items are applied; node-level fields such as the title stay unchanged.',
+  '放入草稿': 'Add to draft',
+  '已放入草稿': 'Added to draft',
+  '已放入编辑器草稿，保存前仍可继续手动修改。':
+    'Added to the editor draft. You can keep editing before saving.',
+  '已引用项目图片：{path}': 'Referenced project image: {path}',
+  '引用：{path}': 'Reference: {path}',
+  '从资源库把 PNG 拖到节点上即可改为引用，不会复制文件。':
+    'Drag a PNG from the resource panel onto the node to reference it without copying the file.',
+  'MCP 协作': 'MCP collaboration',
+  'MCP 只碰项目目录里的画布和 nodes/ 内容文件；不会读取网络、不会上传数据，也不会绕过编辑器的校验。':
+    'MCP only touches canvases and content files under the project folder; it does not read the network, upload data, or bypass editor validation.',
+  '不要删除我没有要求删除的节点；完成后告诉我新增了哪些节点和连线。':
+    'Do not delete nodes I did not ask you to delete; when done, tell me which nodes and edges you added.',
+  '从磁盘载入': 'Load from disk',
+  '保留我的改动': 'Keep my changes',
+  '关闭 MCP 协作': 'Close MCP collaboration',
+  '可用工具': 'Available tools',
+  '同步遇到问题': 'Sync error',
+  '在 MCP 客户端里加一段配置；模型就会看到游戏手记的工具。':
+    'Add a config block in your MCP client; the model will see GameNote tools.',
+  '复制提示': 'Copy prompt',
+  '复制配置': 'Copy config',
+  '如果智能体没有写权限，先确认它启动时拿到的是同一个项目文件夹。':
+    'If the agent cannot write, make sure it was started with the same project folder.',
+  '实时同步': 'Live sync',
+  '实时同步已关闭': 'Live sync is off',
+  '已从磁盘载入画布': 'Loaded canvas from disk',
+  '已关闭 MCP 实时同步': 'MCP live sync turned off',
+  '已写入项目': 'Written to project',
+  '已复制': 'Copied',
+  '已开启 MCP 实时同步': 'MCP live sync turned on',
+  '已载入智能体写入的改动': 'Loaded changes written by the agent',
+  '开启后，编辑器安静 1.5 秒自动写回项目文件；外部智能体改文件时自动载入。':
+    'When on, the editor writes back after 1.5s of inactivity and auto-loads external agent changes.',
+  '当前项目：{name} · {path}': 'Current project: {name} · {path}',
+  '把这段连同设计需求一起发给它。':
+    'Send this together with your design request.',
+  '接入智能体': 'Connect an agent',
+  '智能体写的是项目里的 canvas.gnote.json。两边同时编辑会冲突：这里只在编辑器没有未保存改动时自动载入。':
+    'The agent writes canvas.gnote.json in the project. Editing both sides can conflict: this only auto-loads when the editor has no unsaved changes.',
+  '智能体更新了项目文件，点 MCP 面板里的「载入磁盘版本」查看':
+    'The agent updated the project file. Open the MCP panel and choose "Load from disk".',
+  '智能体通常先 read_canvas，再用 draw_design 一次画出整张设计。':
+    'Agents usually call read_canvas first, then draw_design to draw the whole design in one call.',
+  '最近同步：{time}': 'Last sync: {time}',
+  '正在从磁盘读取…': 'Reading from disk…',
+  '正在写入磁盘…': 'Writing to disk…',
+  '游戏手记源码目录': 'GameNote source directory',
+  '然后调用 gamenote MCP 的 draw_design，一次画完节点和连线：节点用合适的类型，连线写清关系。':
+    'Then call the gamenote MCP draw_design tool to draw nodes and edges in one go: use suitable node types and label the relationships.',
+  '磁盘同步': 'Disk sync',
+  '磁盘和编辑器都有改动': 'Both disk and editor changed',
+  '立即写入磁盘': 'Write to disk now',
+  '等待智能体写入': 'Waiting for agent writes',
+  '给智能体的一句话': 'One-line prompt for the agent',
+  '让 Claude、Cursor、VS Code 里的智能体直接画节点和连线。':
+    'Let agents in Claude, Cursor, and VS Code draw nodes and edges directly.',
+  '请先读取本项目 {path}，理解已有设计。':
+    'Read {path} in this project first and understand the existing design.',
+  '读取磁盘画布失败': 'Failed to read the canvas from disk',
+  '检测到磁盘上的新改动，已暂停自动写盘':
+    'New changes detected on disk; auto-write paused',
+  '载入磁盘版本': 'Load disk version',
+  '边界': 'Boundaries',
+  '还没有同步记录': 'No sync yet',
+  '还没有接入项目文件夹，只能查看 MCP 配置。':
+    'No project folder is connected; you can still view the MCP config.',
+  '这会丢弃编辑器里尚未写入磁盘的改动，确定重新载入吗？':
+    'This discards changes not yet written to disk. Load anyway?',
+  '配置里的路径要换成你电脑上的绝对路径；Windows 请使用双反斜杠。':
+    'Replace the paths with absolute paths on your computer; use double backslashes on Windows.',
+  '项目文件夹': 'Project folder',
+  '{count} 张': '{count} canvases',
+  '{nodes} 节点 · {edges} 连线': '{nodes} nodes · {edges} edges',
+  '仅存在本机缓存': 'Local cache only',
+  '共 {count} 张': '{count} total',
+  '切换画布': 'Switch canvas',
+  '展开子画布': 'Expand sub-canvases',
+  '已保存到画布': 'Saved to canvas',
+  '已写入内容文件': 'Written to content files',
+  '当前画布还没写入项目，先处理冲突或保存后再切换':
+    'The current canvas is not written to the project. Resolve conflicts or save before switching.',
+  '总览': 'Overview',
+  '搜索画布…': 'Search canvases…',
+  '收起子画布': 'Collapse sub-canvases',
+  '有未写入项目文件的改动': 'Has changes not written to the project',
+  '正在保存，请稍候再切换画布':
+    'Saving; please wait before switching canvases',
+  '正在读取画布…': 'Reading canvases…',
+  '没有匹配的画布': 'No matching canvases',
+  '磁盘上的画布有外部改动，先处理冲突再写盘':
+    'The canvas changed on disk. Resolve the conflict before writing.',
+  '还没有画布': 'No canvases yet',
+  '顶层画布平级；在画布上放「子画布」节点可以继续往下分层。':
+    'Top-level canvases are peers; add a Canvas node to drill down.',
+  '项目总览': 'Project overview',
+  '保留当前内容': 'Keep current content',
+  '导出为新文件': 'Export as new file',
+  '导出新文件失败': 'Failed to export a new file',
+  '已导出到 {path}，这个节点改为内联保存':
+    'Exported to {path}; this node now saves inline',
+  '已重新读取源文件': 'Reloaded the source file',
+  '来源文件': 'Source file',
+  '源文件不存在，可能已被移动':
+    'The source file is missing or was moved',
+  '源文件已变化': 'Source file changed',
+  '读取源文件失败': 'Failed to read the source file',
+  '这个节点不能导出为新文件':
+    'This node cannot be exported as a new file',
+  '这个节点的源文件在外部被修改了。重新载入会用磁盘内容覆盖当前节点；保留当前内容会继续使用节点里的版本，不再提示这次修改；导出为新文件会把当前内容另存，并让这个节点改为内联。':
+    'This node’s source file was changed outside the app. Reload replaces the node with the disk content; Keep current keeps the version in the node and stops prompting for this change; Export as new file saves a copy and switches this node to inline content.',
+  '重新读取源文件': 'Reload source file',
+  '重新读取源文件，覆盖当前节点内容':
+    'Reload the source file and replace this node',
+  '重新载入': 'Reload',
+
+
+  '引用的图片找不到了': 'Referenced image not found',
+  '找不到引用的项目图片': 'Referenced project image is missing',
+  '正在读取项目图片…': 'Loading project image…',
   "AI 服务未配置，请先在设置里填写服务地址和模型。": "AI is not configured. Set the server URL and model in Settings first.",
   "AI 请求失败。": "AI request failed.",
   "API Key": "API key",

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Edge } from '@xyflow/react';
-import { ArrowLeftRight, Bot, Boxes, Copy, Grid3x3, Image as ImageIcon, PersonStanding, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Bot, Boxes, Copy, Grid3x3, Image as ImageIcon, PersonStanding, RefreshCw, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import { isFileCapableNode } from './lib/node-files';
 import {
@@ -48,6 +48,8 @@ type InspectorProps = {
   onDeleteEdges?: () => void;
   contentFilesEnabled?: boolean;
   onFileBacked?: (id: string, fileBacked: boolean | undefined) => void;
+  sourcePath?: string;
+  onReloadSource?: (id: string) => void;
   onAi?: () => void;
   onOpenLevelEditor?: () => void;
   onOpenSceneEditor?: () => void;
@@ -271,6 +273,8 @@ export function Inspector({
   onDeleteEdges,
   contentFilesEnabled = true,
   onFileBacked,
+  sourcePath,
+  onReloadSource,
   onAi,
   onOpenLevelEditor,
   onOpenSceneEditor,
@@ -301,6 +305,12 @@ export function Inspector({
           Math.max(1, Number((node.data as Sprite2DData).columns) || 4),
         )
       : 1;
+  const spriteHasImage =
+    node?.type === 'sprite2d'
+      ? Boolean(
+          (node.data as Sprite2DData).src || (node.data as Sprite2DData).ref,
+        )
+      : false;
 
   return (
     <aside className="inspector">
@@ -617,16 +627,17 @@ export function Inspector({
                       onClick={() => spriteInputRef.current?.click()}
                     >
                       <PersonStanding size={14} />
-                      {(node.data as Sprite2DData).src
+                      {spriteHasImage
                         ? t('替换精灵图')
                         : t('选择精灵图')}
                     </button>
-                    {(node.data as Sprite2DData).src && (
+                    {spriteHasImage && (
                       <button
                         className="ghost-button"
                         onClick={() =>
                           onData(node.id, {
                             src: '',
+                            ref: undefined,
                             name: translate('精灵动画'),
                             label: translate('精灵动画'),
                           })
@@ -636,6 +647,13 @@ export function Inspector({
                       </button>
                     )}
                   </div>
+                  {(node.data as Sprite2DData).ref && (
+                    <p className="inspector-hint">
+                      {t('引用：{path}', {
+                        path: (node.data as Sprite2DData).ref?.path ?? '',
+                      })}
+                    </p>
+                  )}
                 </div>
                 <div className="field-row">
                   <label className="field">
@@ -722,7 +740,7 @@ export function Inspector({
                       ...(node.data as Sprite2DData),
                       rows: spriteRows,
                     });
-                    onData(node.id, patch);
+                    onData(node.id, { ...patch, ref: undefined });
                   }}
                 />
                 <p className="inspector-hint">
@@ -733,6 +751,23 @@ export function Inspector({
               </>
             )}
           </div>
+
+          {sourcePath && onReloadSource && (
+            <div className="inspector-section">
+              <div className="inspector-label">{t('来源文件')}</div>
+              <code className="inspector-source-path" title={sourcePath}>
+                {sourcePath}
+              </code>
+              <button
+                className="ghost-button"
+                onClick={() => onReloadSource(node.id)}
+                title={t('重新读取源文件，覆盖当前节点内容')}
+              >
+                <RefreshCw size={13} />
+                {t('重新读取源文件')}
+              </button>
+            </div>
+          )}
 
           {isFileCapableNode(node) && onFileBacked && (
             <div className="inspector-section">

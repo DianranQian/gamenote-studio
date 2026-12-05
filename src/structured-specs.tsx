@@ -905,6 +905,7 @@ function diagramSpec(nodeType: string, data: StructuredData): StructuredSpec {
     subtitle: t(meta.subtitle),
     typeClass: 'type-game',
     topFields: titleField,
+    dragItems: true,
     items: diagramItems,
     itemsKey: 'items',
     itemLabel: (item) => (item as DiagramData['items'][number]).label || t('未命名节点'),

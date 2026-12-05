@@ -12,8 +12,9 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react';
-import type { AppNode, Sprite2DData, SpriteClip } from './types';
+import type { AppNode, SourceRef, Sprite2DData, SpriteClip } from './types';
 import { EditorShell } from './EditorShell';
+import { useProjectAsset } from './project-assets';
 import { useI18n } from './lib/i18n';
 import { useEditorDraft } from './lib/editor-draft';
 import { readSpriteFile } from './lib/image';
@@ -39,6 +40,7 @@ type SpriteDraft = {
   label: string;
   name: string;
   src: string;
+  ref?: SourceRef;
   columns: number;
   frameWidth: number;
   frameHeight: number;
@@ -68,6 +70,7 @@ export function SpriteEditor({
       label: data.label || t('精灵动画'),
       name: data.name || data.label || t('精灵动画'),
       src: data.src || '',
+      ref: data.ref,
       columns: Math.max(1, Math.round(data.columns || 4)),
       frameWidth: Math.max(1, Math.round(data.frameWidth || 32)),
       frameHeight: Math.max(1, Math.round(data.frameHeight || 32)),
@@ -87,6 +90,9 @@ export function SpriteEditor({
     undo,
     redo,
   } = useEditorDraft(initial);
+
+  const projectAsset = useProjectAsset(draft.ref);
+  const spriteSrc = projectAsset.src || draft.src;
 
   const activeClip =
     draft.clips.find((clip) => clip.id === draft.activeClipId) ??
@@ -113,7 +119,7 @@ export function SpriteEditor({
   }, [activeClip.count]);
 
   useEffect(() => {
-    if (!draft.src) {
+    if (!spriteSrc) {
       imageRef.current = null;
       return;
     }
@@ -123,14 +129,14 @@ export function SpriteEditor({
       imageRef.current = image;
       setImageReady((value) => value + 1);
     };
-    image.src = draft.src;
+    image.src = spriteSrc;
     return () => {
       image.onload = null;
     };
-  }, [draft.src]);
+  }, [spriteSrc]);
 
   useEffect(() => {
-    if (!playing || !draft.src) return;
+    if (!playing || !spriteSrc) return;
     let animation = 0;
     let last = -1;
     const start =
@@ -160,7 +166,7 @@ export function SpriteEditor({
     activeClip.count,
     activeClip.fps,
     activeClip.loop,
-    draft.src,
+    spriteSrc,
     playing,
   ]);
 
@@ -226,7 +232,7 @@ export function SpriteEditor({
     draft.columns,
     draft.frameHeight,
     draft.frameWidth,
-    draft.src,
+    spriteSrc,
     frame,
     imageReady,
   ]);
@@ -331,6 +337,7 @@ export function SpriteEditor({
         update((current) => ({
           ...current,
           src: patch.src,
+          ref: undefined,
           name: patch.name,
           label: current.label || patch.name,
           columns: patch.columns,
@@ -362,6 +369,7 @@ export function SpriteEditor({
       label: draft.label.trim() || t('精灵动画'),
       name: draft.name.trim() || draft.label.trim() || t('精灵动画'),
       src: draft.src,
+      ref: draft.ref,
       columns: draft.columns,
       frameWidth: draft.frameWidth,
       frameHeight: draft.frameHeight,
@@ -422,7 +430,7 @@ export function SpriteEditor({
       typeClass="type-sprite2d"
       ariaLabel={t('精灵动画编辑器')}
       source={
-        draft.src
+        spriteSrc
           ? `${draft.columns} × ${rowCount} ${t('格')} · ${activeClip.name}`
           : t('先导入一张整帧图')
       }
@@ -458,14 +466,22 @@ export function SpriteEditor({
               onClick={() => fileRef.current?.click()}
             >
               <Upload size={14} />
-              {draft.src ? t('替换图片') : t('导入图片')}
+              {spriteSrc ? t('替换图片') : t('导入图片')}
             </button>
           </div>
-          {draft.src && (
+          {spriteSrc && (
             <p className="sprite-file-hint" title={draft.name}>
               {draft.name}
             </p>
           )}
+          {draft.ref && (
+            <p className="sprite-file-hint" title={draft.ref.path}>
+              {t('引用：{path}', { path: draft.ref.path })}
+            </p>
+          )}
+          <p className="sprite-file-hint">
+            {t('从资源库把 PNG 拖到节点上即可改为引用，不会复制文件。')}
+          </p>
         </div>
 
         <div>
@@ -554,14 +570,20 @@ export function SpriteEditor({
       <main className="sprite-main">
         <div ref={stageRef} className="sprite-stage">
           <canvas ref={canvasRef} className="sprite-stage-canvas" />
-          {!draft.src && (
+          {!spriteSrc && (
             <button
               className="sprite-stage-empty"
               onClick={() => fileRef.current?.click()}
             >
               <PersonStanding size={34} />
-              <strong>{t('导入精灵图')}</strong>
-              <span>{t('把整张帧图拖进来，或点这里选择')}</span>
+              <strong>
+                {projectAsset.missing ? t('引用的图片找不到了') : t('导入精灵图')}
+              </strong>
+              <span>
+                {projectAsset.missing && draft.ref
+                  ? draft.ref.path
+                  : t('把整张帧图拖进来，或点这里选择')}
+              </span>
             </button>
           )}
           <div className="sprite-stage-meta">
@@ -586,7 +608,7 @@ export function SpriteEditor({
           <button
             className="level-tool sprite-play"
             onClick={() => setPlaying((value) => !value)}
-            disabled={!draft.src}
+            disabled={!spriteSrc}
           >
             {playing ? <Pause size={14} /> : <Play size={14} />}
             {playing ? t('暂停') : t('播放')}
@@ -637,11 +659,11 @@ export function SpriteEditor({
                 }}
                 title={t('第 {n} 帧', { n: index + 1 })}
                 style={
-                  draft.src
+                  spriteSrc
                     ? {
                         width: thumbWidth,
                         height: thumbHeight,
-                        backgroundImage: `url(${draft.src})`,
+                        backgroundImage: `url(${spriteSrc})`,
                         backgroundSize: `${sheetWidth}px ${sheetHeight}px`,
                         backgroundPosition: `-${
                           rect.col * draft.frameWidth * thumbScale
