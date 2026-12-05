@@ -112,5 +112,5 @@
   },
   "homepage": "https://gamenote.studio",
   "desktopName": "gamenote-studio.desktop",
-  "license": "UNLICENSED"
+  "license": "MIT"
 }

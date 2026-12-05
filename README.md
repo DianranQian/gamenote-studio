@@ -122,3 +122,7 @@ npm run desktop:build:win
 ## 技术栈
 
 React 19 · TypeScript 7 · Vite 8 · React Flow (`@xyflow/react`) · Three.js · lucide-react · Electron · electron-builder
+
+## 许可证
+
+[MIT License](LICENSE) © 2026 GameNote Studio
