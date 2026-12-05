@@ -140,6 +140,24 @@ button {
   transform: translateY(1px);
 }
 
+/* 顶栏按钮不参与挤压：窄窗口下收起次要文字，只留图标和提示。 */
+.topbar .ghost-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 1620px) {
+  .topbar .ghost-button:not(.project-button) {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .topbar .ghost-button:not(.project-button) .button-label {
+    display: none;
+  }
+}
+
 .topbar-divider {
   width: 1px;
   height: 22px;

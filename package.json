@@ -1,13 +1,17 @@
 {
   "name": "gamenote-studio",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop:dev": "electron . --dev",
+    "desktop": "npm run build && electron .",
+    "desktop:dir": "npm run build && electron-builder --linux dir",
+    "desktop:build": "npm run build && electron-builder --linux AppImage deb"
   },
   "dependencies": {
     "@fontsource/zcool-kuaile": "^5.3.0",
@@ -29,5 +33,52 @@
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
-  }
+  },
+  "description": "本地优先的童话风游戏设计工作台",
+  "author": {
+    "name": "GameNote Studio",
+    "email": "hello@gamenote.studio"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "studio.gamenote.app",
+    "productName": "GameNoteStudio",
+    "copyright": "Copyright © 2026 GameNote Studio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "compression": "normal",
+    "npmRebuild": false,
+    "artifactName": "GameNote-Studio-${version}-${arch}.${ext}",
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Graphics",
+      "icon": "build/icon.png",
+      "executableName": "gamenote-studio",
+      "synopsis": "童话风游戏设计工作台",
+      "description": "本地优先的游戏与软件设计工作台：无限画布、设计节点、内容文件化，所有资源留在原项目文件夹。",
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Name": "游戏手记",
+          "GenericName": "游戏设计工作台",
+          "Comment": "本地优先的游戏与软件设计工作台：无限画布、设计节点、内容文件化。"
+        }
+      }
+    }
+  },
+  "homepage": "https://gamenote.studio",
+  "desktopName": "gamenote-studio.desktop",
+  "license": "UNLICENSED"
 }

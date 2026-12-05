@@ -3582,7 +3582,9 @@ export default function Workspace() {
           )}
         </div>
         <button
-          className={`ghost-button ${projectOpen ? 'active' : ''}`}
+          className={`ghost-button project-button ${
+            projectOpen ? 'active' : ''
+          }`}
           onClick={() => {
             const next = !projectOpen;
             setProjectOpen(next);
@@ -3591,7 +3593,7 @@ export default function Workspace() {
           title="项目资源"
         >
           <FolderOpen size={15} />
-          项目
+          <span className="button-label">项目</span>
         </button>
         <button
           className="ghost-button"
@@ -3599,7 +3601,7 @@ export default function Workspace() {
           title="项目管理"
         >
           <Settings2 size={14} />
-          管理
+          <span className="button-label">管理</span>
         </button>
         <button
           className="ghost-button"
@@ -3607,7 +3609,7 @@ export default function Workspace() {
           title="打开设置"
         >
           <SlidersHorizontal size={14} />
-          设置
+          <span className="button-label">设置</span>
         </button>
         <button
           className="ghost-button new-canvas-button"
@@ -3624,7 +3626,7 @@ export default function Workspace() {
           title="用当前项目里的真实资源生成一张设计画布"
         >
           <Sparkles size={14} />
-          生成画布
+          <span className="button-label">生成画布</span>
         </button>
         <button
           className={`ghost-button content-file-button ${
@@ -3640,13 +3642,13 @@ export default function Workspace() {
           <FileJson size={14} />
           <span className="button-label">文件化</span>
         </button>
-        <button className="ghost-button" onClick={saveNow}>
+        <button className="ghost-button" onClick={saveNow} title="保存到项目文件夹">
           <Save size={14} />
-          保存
+          <span className="button-label">保存</span>
         </button>
-        <button className="ghost-button" onClick={clearCanvas}>
+        <button className="ghost-button" onClick={clearCanvas} title="清空当前画布">
           <Trash2 size={14} />
-          清空
+          <span className="button-label">清空</span>
         </button>
         <button
           className={`icon-button ${inspectorOpen ? 'active' : ''}`}

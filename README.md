@@ -1,32 +1,98 @@
-# React + TypeScript + Vite
+# 游戏手记 · GameNote Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+本地优先的游戏 / 软件设计工作台。用一张无限画布把角色、任务、流程、数值、架构、界面和参考素材放在一起，所有资源都留在你自己的项目文件夹里。
 
-Currently, two official plugins are available:
+界面是童话手账风：奶油纸张、暖色墨水、蜂蜜 / 珊瑚 / 叶子三种强调色、虚线接缝和不规则卡片。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 功能
 
-## React Compiler
+- **无限画布**：自由拖动、缩放、框选、打组、对齐吸附、图层前后顺序。
+- **多画布**：一个项目里可以有多张画布，支持子画布跳转和面包屑返回。
+- **31 种节点**：文本、便签、Markdown、图片、3D、2D 关卡、音频、视频、画布，以及角色、任务、物品、流程、对话、技能树、地图、数据表、时间线、用户故事、架构、状态机、API、ERD、用户流程、组件树、测试用例、UI 布局和自定义模组。
+- **双向连线**：支持两条独立方向的线，各自写方向文字，中间再写共享关系名。
+- **检查器**：节点、分组、连线、线段的属性都可以单独编辑。
+- **内容文件化**：开启后节点正文写入 `nodes/*.md` / `nodes/*.json`，画布文件只保留布局、连线和引用；可以全局开关，也可以单节点覆盖。
+- **本地优先**：接入项目文件夹后原地读取，不复制、不改动工程；工作区自动保存到本机。
+- **桌面版**：Electron 打包，支持 Linux AppImage / deb，行为和浏览器版一致。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 开发
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev            # http://127.0.0.1:5173
+npm run build          # 类型检查 + 生产构建
+npm run desktop        # 构建后直接用 Electron 打开
+npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+要求 Node 20+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
+
+## 打包桌面版
+
+```bash
+npm run desktop:build
+```
+
+国内网络如果卡在 Electron 下载，可以走镜像：
+
+```bash
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
+ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
+npm run desktop:build
+```
+
+产物在 `release/`：
+
+- `GameNote-Studio-0.1.0-x86_64.AppImage`：单文件，直接运行。
+- `GameNote-Studio-0.1.0-amd64.deb`：Debian / Ubuntu 安装包。
+- `linux-unpacked/gamenote-studio`：免安装的目录版，适合快速排查。
+
+AppImage 第一次运行前需要加执行权限：
+
+```bash
+chmod +x release/GameNote-Studio-0.1.0-x86_64.AppImage
+./release/GameNote-Studio-0.1.0-x86_64.AppImage
+```
+
+如果系统没有 FUSE，可以用：
+
+```bash
+./release/GameNote-Studio-0.1.0-x86_64.AppImage --appimage-extract-and-run
+```
+
+桌面版内部用 `127.0.0.1:47831` 加载本地资源，端口固定是为了让 IndexedDB 里记住的文件夹句柄在下次启动时还能恢复。只监听本机，不对外网开放。
+
+## 项目文件夹与内容存储
+
+顶栏「管理」→「接入文件夹」，选择一个游戏工程、代码仓库或素材文件夹。应用只读取文件夹内容，不复制资源。
+
+顶栏「设置」里可以统一管理：
+
+- 节点内容文件化开关
+- 布局锁、思维导图序号和默认形式
+- 连线默认样式
+- 后续 AI 助手入口
+
+文件化开启时：
+
+```
+项目文件夹/
+├── canvas.gnote.json     # 画布：布局、连线、节点引用
+├── canvases/*.gnote.json # 多画布
+└── nodes/
+    ├── <节点 id>.md      # 文本 / 便签 / Markdown
+    └── <节点 id>.json    # 设计节点的结构化数据
+```
+
+单个节点可以在右侧检查器「存储」里选择「内容存为独立文件」，或点「跟随全局」。媒体节点始终引用项目里的原文件。
+
+## 示例项目
+
+- `../GameStudioDesign/`：游戏手记自己的设计工程，首次接入会自动生成「自举设计」总览。
+- `../游戏设计示例/`：对象层、结构层、软件设计层三张子画布，覆盖游戏和软件设计节点。
+
+两个文件夹都可以直接用「接入文件夹」打开，也可以双击里面的 `canvas.gnote.json`。
+
+## 技术栈
+
+React 19 · TypeScript 7 · Vite 8 · React Flow (`@xyflow/react`) · Three.js · lucide-react · Electron · electron-builder
