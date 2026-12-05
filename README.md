@@ -2,6 +2,8 @@
 
 本地优先的游戏 / 软件设计工作台。用一张无限画布把角色、任务、流程、数值、架构、界面和参考素材放在一起，所有资源都留在你自己的项目文件夹里。
 
+**GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one infinite canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds.
+
 界面是童话手账风：奶油纸张、暖色墨水、蜂蜜 / 珊瑚 / 叶子三种强调色、虚线接缝和不规则卡片。
 
 ## 功能
