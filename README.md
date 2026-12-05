@@ -41,7 +41,7 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 npm run desktop:build
 ```
 
-产物在 `release/`：
+Linux 产物在 `release/`：
 
 - `GameNote-Studio-0.1.0-x86_64.AppImage`：单文件，直接运行。
 - `GameNote-Studio-0.1.0-amd64.deb`：Debian / Ubuntu 安装包。
@@ -59,6 +59,29 @@ chmod +x release/GameNote-Studio-0.1.0-x86_64.AppImage
 ```bash
 ./release/GameNote-Studio-0.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
+
+### Windows
+
+在 Linux 上交叉打包 Windows（需要 Wine），或者在 Windows 上直接运行：
+
+```bash
+npm run desktop:build:win
+```
+
+镜像下载：
+
+```bash
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
+ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
+npm run desktop:build:win
+```
+
+产物：
+
+- `GameNote-Studio-Setup-0.1.0-x64.exe`：安装版，可以改安装目录，创建桌面和开始菜单快捷方式。
+- `GameNote-Studio-0.1.0-x64.zip`：免安装版，解压后运行 `GameNoteStudio.exe`。
+
+安装包目前没有代码签名，Windows 第一次运行可能提示“Windows 已保护你的电脑”。点“更多信息”→“仍要运行”即可。
 
 桌面版内部用 `127.0.0.1:47831` 加载本地资源，端口固定是为了让 IndexedDB 里记住的文件夹句柄在下次启动时还能恢复。只监听本机，不对外网开放。
 
