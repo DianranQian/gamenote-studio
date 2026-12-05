@@ -42,7 +42,7 @@ export type GameProject = {
   /** 本地稳定 id，用于 IndexedDB 记住文件夹句柄。 */
   id: string;
   name: string;
-  /** 展示用名称；官方示例会把 GameStudioDesign 显示成中文名。 */
+  /** 展示用名称；官方示例会把 gamenote-design 显示成中文名。 */
   alias?: string;
   entries: ProjectEntry[];
   fileCount: number;

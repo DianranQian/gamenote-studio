@@ -1,0 +1,798 @@
+{
+  "format": "gamenote/canvas",
+  "version": 1,
+  "title": "软件设计层",
+  "updatedAt": "2026-12-05T04:03:27.838Z",
+  "nodes": [
+    {
+      "id": "text-eb7d44e2-7447-4d3c-9673-c3124ea79cee",
+      "type": "text",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "style": {
+        "width": 560,
+        "height": 160
+      },
+      "data": {
+        "title": "软件设计层",
+        "body": "当设计要从画布落到代码时，用这些节点描述需求、结构和验证。"
+      }
+    },
+    {
+      "id": "userstory-208a6136-f04f-4e09-b152-df45dc3f3c23",
+      "type": "userstory",
+      "position": {
+        "x": 0,
+        "y": 230
+      },
+      "style": {
+        "width": 400,
+        "height": 330
+      },
+      "data": {
+        "title": "快速回到上次关卡",
+        "subtitle": "用户故事 · P1",
+        "tags": [
+          "体验",
+          "P1"
+        ],
+        "accent": "#7d9d62",
+        "sections": [
+          {
+            "id": "section-8d999b52-bc0d-44b9-b794-09c03ecdb104",
+            "label": "作为",
+            "rows": [
+              {
+                "id": "row-e140d82d-2f0f-46c5-83f4-065d5af1765b",
+                "label": "角色",
+                "value": "想继续挑战的玩家"
+              }
+            ]
+          },
+          {
+            "id": "section-6ad7b067-ee10-4b88-a8a0-0b4d15376917",
+            "label": "我希望",
+            "rows": [
+              {
+                "id": "row-27dc0bd8-5a1c-4a73-adea-ed83366c7ae0",
+                "label": "行为",
+                "value": "从主菜单一键继续"
+              }
+            ]
+          },
+          {
+            "id": "section-d1d24aae-0904-4f7c-b5bb-da5e59be224c",
+            "label": "以便",
+            "rows": [
+              {
+                "id": "row-c849de08-f470-4b5d-8f58-3d14c595f316",
+                "label": "价值",
+                "value": "减少重复操作"
+              }
+            ]
+          },
+          {
+            "id": "section-d60259c7-4bbf-4445-bdc2-00e432f55205",
+            "label": "验收标准",
+            "rows": [
+              {
+                "id": "row-edfdf506-8c62-4fa6-ad8c-426bf0bd9bce",
+                "label": "有存档时",
+                "value": "显示“继续”"
+              },
+              {
+                "id": "row-439d0cd8-00e5-4b31-a2ab-36e11144cfff",
+                "label": "无存档时",
+                "value": "隐藏入口"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "architecture-4133cab8-f16c-4c1b-aebd-fe88cadbf56e",
+      "type": "architecture",
+      "position": {
+        "x": 450,
+        "y": 230
+      },
+      "style": {
+        "width": 520,
+        "height": 360
+      },
+      "data": {
+        "title": "客户端与服务架构",
+        "items": [
+          {
+            "id": "diagram-70964964-e2e9-4f68-b98b-a4891dff121e",
+            "label": "客户端",
+            "x": 16,
+            "y": 20,
+            "kind": "service"
+          },
+          {
+            "id": "diagram-9a3fcae8-ae3c-484b-8515-35da175ad623",
+            "label": "API 网关",
+            "x": 50,
+            "y": 20,
+            "kind": "service"
+          },
+          {
+            "id": "diagram-e4ebc1e0-2467-49c3-a375-e72a9f765f5c",
+            "label": "游戏服务",
+            "x": 20,
+            "y": 60,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-f4fa6c81-8ae7-4976-8765-2524138552d3",
+            "label": "数据服务",
+            "x": 50,
+            "y": 60,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-1e39d324-f1ea-4962-af9b-735fd92b7138",
+            "label": "缓存",
+            "x": 78,
+            "y": 60,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-0a5c7cc3-b5d2-4493-9bae-ae082039393f",
+            "label": "第三方服务",
+            "x": 84,
+            "y": 20,
+            "kind": "service"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-61f43e7d-2117-4981-9b85-afbc4e9fa007",
+            "from": "diagram-70964964-e2e9-4f68-b98b-a4891dff121e",
+            "to": "diagram-9a3fcae8-ae3c-484b-8515-35da175ad623",
+            "label": "HTTPS"
+          },
+          {
+            "id": "link-54a23b28-6c2f-483c-82c1-70727d3b0012",
+            "from": "diagram-9a3fcae8-ae3c-484b-8515-35da175ad623",
+            "to": "diagram-e4ebc1e0-2467-49c3-a375-e72a9f765f5c",
+            "label": "RPC"
+          },
+          {
+            "id": "link-f2d0cbd9-ee99-42de-869f-5c83da97f206",
+            "from": "diagram-e4ebc1e0-2467-49c3-a375-e72a9f765f5c",
+            "to": "diagram-f4fa6c81-8ae7-4976-8765-2524138552d3",
+            "label": "读写"
+          },
+          {
+            "id": "link-fc095c6b-1739-438d-85bb-7905318c3229",
+            "from": "diagram-e4ebc1e0-2467-49c3-a375-e72a9f765f5c",
+            "to": "diagram-1e39d324-f1ea-4962-af9b-735fd92b7138",
+            "label": "热点"
+          },
+          {
+            "id": "link-8968bbc9-3b88-4b96-9e49-9cef62dd7240",
+            "from": "diagram-9a3fcae8-ae3c-484b-8515-35da175ad623",
+            "to": "diagram-0a5c7cc3-b5d2-4493-9bae-ae082039393f",
+            "label": "回调"
+          }
+        ]
+      }
+    },
+    {
+      "id": "statemachine-1cf3d743-f1ef-4611-965b-1227dc4ebb99",
+      "type": "statemachine",
+      "position": {
+        "x": 1010,
+        "y": 230
+      },
+      "style": {
+        "width": 500,
+        "height": 350
+      },
+      "data": {
+        "title": "玩家状态机",
+        "items": [
+          {
+            "id": "diagram-e831f1f1-1f17-4354-9433-3134d13b6f14",
+            "label": "待机",
+            "x": 12,
+            "y": 50,
+            "kind": "start"
+          },
+          {
+            "id": "diagram-31011797-3eb0-4637-ae53-fb53278d0b07",
+            "label": "移动",
+            "x": 38,
+            "y": 20,
+            "kind": "state"
+          },
+          {
+            "id": "diagram-55430581-ce4a-4462-b8ec-144a8d523eff",
+            "label": "攻击",
+            "x": 38,
+            "y": 80,
+            "kind": "state"
+          },
+          {
+            "id": "diagram-5f692522-014e-4afa-af3b-72de81f8f777",
+            "label": "受击",
+            "x": 66,
+            "y": 50,
+            "kind": "state"
+          },
+          {
+            "id": "diagram-b6b9fc27-1eda-46d8-b308-d006fb3529da",
+            "label": "死亡",
+            "x": 90,
+            "y": 80,
+            "kind": "end"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-e79eace7-450f-4dd7-a168-0d9c42de6c6b",
+            "from": "diagram-e831f1f1-1f17-4354-9433-3134d13b6f14",
+            "to": "diagram-31011797-3eb0-4637-ae53-fb53278d0b07",
+            "label": "输入"
+          },
+          {
+            "id": "link-6d86f70d-5495-429b-9667-378de0cc4327",
+            "from": "diagram-31011797-3eb0-4637-ae53-fb53278d0b07",
+            "to": "diagram-55430581-ce4a-4462-b8ec-144a8d523eff",
+            "label": "攻击键"
+          },
+          {
+            "id": "link-6bd54c91-b234-4dbd-aa8f-866fa3765959",
+            "from": "diagram-55430581-ce4a-4462-b8ec-144a8d523eff",
+            "to": "diagram-e831f1f1-1f17-4354-9433-3134d13b6f14",
+            "label": "动作结束"
+          },
+          {
+            "id": "link-a742fb5c-f92c-4c36-9510-fed05e773ce7",
+            "from": "diagram-5f692522-014e-4afa-af3b-72de81f8f777",
+            "to": "diagram-e831f1f1-1f17-4354-9433-3134d13b6f14",
+            "label": "硬直结束"
+          },
+          {
+            "id": "link-3aa1932e-6d99-41d7-88aa-49c3b4d10d4d",
+            "from": "diagram-e831f1f1-1f17-4354-9433-3134d13b6f14",
+            "to": "diagram-5f692522-014e-4afa-af3b-72de81f8f777",
+            "label": "受到伤害"
+          },
+          {
+            "id": "link-038802a9-3504-4263-a7c3-7142ecfa2fbb",
+            "from": "diagram-5f692522-014e-4afa-af3b-72de81f8f777",
+            "to": "diagram-b6b9fc27-1eda-46d8-b308-d006fb3529da",
+            "label": "生命归零"
+          }
+        ]
+      }
+    },
+    {
+      "id": "api-34f6fa59-23aa-4873-8a69-d07eaccae569",
+      "type": "api",
+      "position": {
+        "x": 1550,
+        "y": 230
+      },
+      "style": {
+        "width": 420,
+        "height": 330
+      },
+      "data": {
+        "title": "获取关卡列表",
+        "subtitle": "GET /api/levels",
+        "tags": [
+          "GET",
+          "需要登录"
+        ],
+        "accent": "#7fa9b8",
+        "sections": [
+          {
+            "id": "section-029d2970-a25d-4ec4-8030-0fc01ed357ae",
+            "label": "请求参数",
+            "rows": [
+              {
+                "id": "row-c46cc355-c1db-4108-a4e1-ad591037eff7",
+                "label": "chapter",
+                "value": "可选"
+              },
+              {
+                "id": "row-8b18d3a8-fc0b-4314-9b53-7d069ad8b0cd",
+                "label": "page",
+                "value": "默认 1"
+              }
+            ]
+          },
+          {
+            "id": "section-e4cd9a41-6dc9-4f19-89af-51a96068a1f0",
+            "label": "响应",
+            "rows": [
+              {
+                "id": "row-aaf31f68-70b2-4f6a-a9f5-ddbce8dd7775",
+                "label": "levels",
+                "value": "数组"
+              },
+              {
+                "id": "row-464bf51f-af29-4edf-8a7d-a98b9d2e17bb",
+                "label": "total",
+                "value": "数字"
+              }
+            ]
+          },
+          {
+            "id": "section-0d49f956-d261-4bd4-ad4b-6f52160f524d",
+            "label": "错误",
+            "rows": [
+              {
+                "id": "row-c166a0f1-781b-442e-8044-1254c65d67b0",
+                "label": "401",
+                "value": "未登录"
+              },
+              {
+                "id": "row-7594ac6d-0569-4c87-af7f-586256d035d1",
+                "label": "404",
+                "value": "章节不存在"
+              }
+            ]
+          },
+          {
+            "id": "section-7c5f9bca-9105-41bd-aca3-e0f3572288e3",
+            "label": "鉴权",
+            "rows": [
+              {
+                "id": "row-8b21900a-8ca7-417b-ae9a-1dd44388c44a",
+                "label": "方式",
+                "value": "Bearer Token"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "erd-30d6a305-454d-4524-a2af-252d4486a3b3",
+      "type": "erd",
+      "position": {
+        "x": 2010,
+        "y": 230
+      },
+      "style": {
+        "width": 520,
+        "height": 360
+      },
+      "data": {
+        "title": "数据模型",
+        "items": [
+          {
+            "id": "diagram-e6a1e68a-b5da-4e70-a6cc-ce1c457b60a4",
+            "label": "玩家",
+            "x": 14,
+            "y": 28,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-b2b7c051-0170-4d85-97ee-19cb7b8d417c",
+            "label": "角色",
+            "x": 44,
+            "y": 18,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-7c3685df-b6ff-47b4-816c-818021060769",
+            "label": "物品",
+            "x": 80,
+            "y": 28,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-57fe351b-736c-483b-a523-3c72c07264be",
+            "label": "背包",
+            "x": 44,
+            "y": 70,
+            "kind": "entity"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-5330c284-009a-4c84-bffb-9130d6718d62",
+            "from": "diagram-e6a1e68a-b5da-4e70-a6cc-ce1c457b60a4",
+            "to": "diagram-b2b7c051-0170-4d85-97ee-19cb7b8d417c",
+            "label": "1 : N"
+          },
+          {
+            "id": "link-c1e94b15-30e2-4df6-b5bc-7756dbd619d4",
+            "from": "diagram-b2b7c051-0170-4d85-97ee-19cb7b8d417c",
+            "to": "diagram-7c3685df-b6ff-47b4-816c-818021060769",
+            "label": "N : M"
+          },
+          {
+            "id": "link-0c31d806-74a6-4648-b09c-6a3fb53b5f5a",
+            "from": "diagram-b2b7c051-0170-4d85-97ee-19cb7b8d417c",
+            "to": "diagram-57fe351b-736c-483b-a523-3c72c07264be",
+            "label": "1 : N"
+          }
+        ]
+      }
+    },
+    {
+      "id": "userflow-efde82bc-901f-46ee-ad18-4e2a57b7ff6f",
+      "type": "userflow",
+      "position": {
+        "x": 0,
+        "y": 660
+      },
+      "style": {
+        "width": 520,
+        "height": 310
+      },
+      "data": {
+        "title": "首次进入流程",
+        "items": [
+          {
+            "id": "diagram-b56b0bf5-48d3-4539-93d1-a4af6abb6ea8",
+            "label": "启动",
+            "x": 8,
+            "y": 50,
+            "kind": "start"
+          },
+          {
+            "id": "diagram-2e33161e-1f1f-490b-90ac-b186fd687d66",
+            "label": "主菜单",
+            "x": 28,
+            "y": 50,
+            "kind": "screen"
+          },
+          {
+            "id": "diagram-afa706d8-376a-485b-80ba-73f12303b5f7",
+            "label": "关卡选择",
+            "x": 50,
+            "y": 50,
+            "kind": "screen"
+          },
+          {
+            "id": "diagram-889d378f-ec8e-4f57-bfa1-616682b3bafe",
+            "label": "战斗",
+            "x": 72,
+            "y": 50,
+            "kind": "screen"
+          },
+          {
+            "id": "diagram-ef9f17a7-7e9f-4a54-9937-8380e95a0ec3",
+            "label": "结算",
+            "x": 92,
+            "y": 50,
+            "kind": "end"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-557b45ac-2294-4fec-8619-71d8c83d9031",
+            "from": "diagram-b56b0bf5-48d3-4539-93d1-a4af6abb6ea8",
+            "to": "diagram-2e33161e-1f1f-490b-90ac-b186fd687d66"
+          },
+          {
+            "id": "link-29131a5b-b831-4712-a004-872d47fcaceb",
+            "from": "diagram-2e33161e-1f1f-490b-90ac-b186fd687d66",
+            "to": "diagram-afa706d8-376a-485b-80ba-73f12303b5f7",
+            "label": "开始游戏"
+          },
+          {
+            "id": "link-342dcaa3-8aca-4c12-b405-d3f21d56b9f5",
+            "from": "diagram-afa706d8-376a-485b-80ba-73f12303b5f7",
+            "to": "diagram-889d378f-ec8e-4f57-bfa1-616682b3bafe",
+            "label": "进入关卡"
+          },
+          {
+            "id": "link-39190850-df19-42a9-97f8-2facab5eafd8",
+            "from": "diagram-889d378f-ec8e-4f57-bfa1-616682b3bafe",
+            "to": "diagram-ef9f17a7-7e9f-4a54-9937-8380e95a0ec3",
+            "label": "完成"
+          }
+        ]
+      }
+    },
+    {
+      "id": "componenttree-ad91d91e-fe30-4884-9ab1-4aa3871b1a65",
+      "type": "componenttree",
+      "position": {
+        "x": 560,
+        "y": 660
+      },
+      "style": {
+        "width": 480,
+        "height": 350
+      },
+      "data": {
+        "title": "界面组件树",
+        "items": [
+          {
+            "id": "diagram-9e5d9252-c565-41e5-949c-9f84921fa97e",
+            "label": "根组件",
+            "x": 50,
+            "y": 10,
+            "kind": "start"
+          },
+          {
+            "id": "diagram-9e9a64f8-5950-40f9-a1e9-971f5d700c57",
+            "label": "顶部栏",
+            "x": 20,
+            "y": 42,
+            "kind": "service"
+          },
+          {
+            "id": "diagram-dc3c1484-1b74-4b68-957b-3ffe62508e9f",
+            "label": "画布",
+            "x": 50,
+            "y": 42,
+            "kind": "service"
+          },
+          {
+            "id": "diagram-29168f18-9f48-42ff-9ad0-1c184b902af9",
+            "label": "侧栏",
+            "x": 80,
+            "y": 42,
+            "kind": "service"
+          },
+          {
+            "id": "diagram-38703e94-01e0-47b1-ba99-a22e4f3a3258",
+            "label": "工具栏",
+            "x": 34,
+            "y": 78,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-d01dad3d-7654-473f-b3ab-9588fca51cc7",
+            "label": "节点",
+            "x": 62,
+            "y": 78,
+            "kind": "entity"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-e14116e5-ef1a-43fe-8591-50c5ba316df2",
+            "from": "diagram-9e5d9252-c565-41e5-949c-9f84921fa97e",
+            "to": "diagram-9e9a64f8-5950-40f9-a1e9-971f5d700c57"
+          },
+          {
+            "id": "link-3817e21a-a6d3-44a1-a8a4-6fdd4b963d8a",
+            "from": "diagram-9e5d9252-c565-41e5-949c-9f84921fa97e",
+            "to": "diagram-dc3c1484-1b74-4b68-957b-3ffe62508e9f"
+          },
+          {
+            "id": "link-c388484c-91cc-4edb-87f1-5181c56901a1",
+            "from": "diagram-9e5d9252-c565-41e5-949c-9f84921fa97e",
+            "to": "diagram-29168f18-9f48-42ff-9ad0-1c184b902af9"
+          },
+          {
+            "id": "link-b8abd9c3-7b4f-455a-8535-e203a893996b",
+            "from": "diagram-dc3c1484-1b74-4b68-957b-3ffe62508e9f",
+            "to": "diagram-38703e94-01e0-47b1-ba99-a22e4f3a3258"
+          },
+          {
+            "id": "link-39d6cff6-2539-400c-8f42-123111d5cd59",
+            "from": "diagram-dc3c1484-1b74-4b68-957b-3ffe62508e9f",
+            "to": "diagram-d01dad3d-7654-473f-b3ab-9588fca51cc7"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-5eb2507c-0bae-4ca9-b6ef-fb0f972adc88",
+      "type": "ui",
+      "position": {
+        "x": 1080,
+        "y": 660
+      },
+      "style": {
+        "width": 440,
+        "height": 320
+      },
+      "data": {
+        "title": "新界面",
+        "device": "desktop",
+        "template": "workspace",
+        "accent": "#cf755e"
+      }
+    },
+    {
+      "id": "testcase-63a51628-bb02-4979-9742-9e3d8bc2c9d2",
+      "type": "testcase",
+      "position": {
+        "x": 1550,
+        "y": 660
+      },
+      "style": {
+        "width": 400,
+        "height": 320
+      },
+      "data": {
+        "title": "暂停菜单可以关闭",
+        "subtitle": "测试用例 · P0",
+        "tags": [
+          "回归",
+          "P0"
+        ],
+        "accent": "#c98f9e",
+        "sections": [
+          {
+            "id": "section-df45ec11-0aeb-43b9-8ae5-77f3edb18d87",
+            "label": "步骤",
+            "rows": [
+              {
+                "id": "row-f4863d10-aa7e-422a-b38b-9736f1821601",
+                "label": "1",
+                "value": "打开暂停菜单"
+              },
+              {
+                "id": "row-124d6866-bf82-485a-91b5-c6bc2b13bae7",
+                "label": "2",
+                "value": "点击继续"
+              }
+            ]
+          },
+          {
+            "id": "section-d291163c-2a84-453f-bc55-3f3d9160b8e2",
+            "label": "预期",
+            "rows": [
+              {
+                "id": "row-f7672a01-7fee-478d-b794-10daf7965c53",
+                "label": "菜单",
+                "value": "关闭"
+              },
+              {
+                "id": "row-ae5059c2-2247-4c28-908a-a5eb2eaa28cb",
+                "label": "战斗",
+                "value": "恢复"
+              }
+            ]
+          },
+          {
+            "id": "section-f1aecdd6-4a97-47b0-ab10-7168597cb58a",
+            "label": "环境",
+            "rows": [
+              {
+                "id": "row-c857a333-57f0-4f60-98e7-a19bf16dda4d",
+                "label": "平台",
+                "value": "桌面"
+              },
+              {
+                "id": "row-7dd4c7d4-c168-4c6f-a665-1288516df725",
+                "label": "版本",
+                "value": "0.1.0"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-11",
+      "source": "userstory-208a6136-f04f-4e09-b152-df45dc3f3c23",
+      "target": "architecture-4133cab8-f16c-4c1b-aebd-fe88cadbf56e",
+      "type": "floating",
+      "label": "驱动",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-12",
+      "source": "architecture-4133cab8-f16c-4c1b-aebd-fe88cadbf56e",
+      "target": "api-34f6fa59-23aa-4873-8a69-d07eaccae569",
+      "type": "floating",
+      "label": "实现",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-13",
+      "source": "api-34f6fa59-23aa-4873-8a69-d07eaccae569",
+      "target": "erd-30d6a305-454d-4524-a2af-252d4486a3b3",
+      "type": "floating",
+      "label": "读写",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-14",
+      "source": "statemachine-1cf3d743-f1ef-4611-965b-1227dc4ebb99",
+      "target": "erd-30d6a305-454d-4524-a2af-252d4486a3b3",
+      "type": "floating",
+      "label": "状态变更",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-15",
+      "source": "userstory-208a6136-f04f-4e09-b152-df45dc3f3c23",
+      "target": "userflow-efde82bc-901f-46ee-ad18-4e2a57b7ff6f",
+      "type": "floating",
+      "label": "验收路径",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-16",
+      "source": "userflow-efde82bc-901f-46ee-ad18-4e2a57b7ff6f",
+      "target": "ui-5eb2507c-0bae-4ca9-b6ef-fb0f972adc88",
+      "type": "floating",
+      "label": "界面流转",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-17",
+      "source": "componenttree-ad91d91e-fe30-4884-9ab1-4aa3871b1a65",
+      "target": "ui-5eb2507c-0bae-4ca9-b6ef-fb0f972adc88",
+      "type": "floating",
+      "label": "实现",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-18",
+      "source": "ui-5eb2507c-0bae-4ca9-b6ef-fb0f972adc88",
+      "target": "testcase-63a51628-bb02-4979-9742-9e3d8bc2c9d2",
+      "type": "floating",
+      "label": "验证",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    }
+  ]
+}

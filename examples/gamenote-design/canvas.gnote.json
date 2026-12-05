@@ -1,0 +1,337 @@
+{
+  "format": "gamenote/canvas",
+  "version": 1,
+  "title": "主画布",
+  "updatedAt": "2026-12-05T06:09:53.627Z",
+  "nodes": [
+    {
+      "id": "markdown-10660b51-549a-41e3-8890-c5e4488d08ee",
+      "type": "markdown",
+      "position": {
+        "x": 80,
+        "y": 80
+      },
+      "style": {
+        "width": 460,
+        "height": 340
+      },
+      "data": {
+        "editing": false,
+        "source": "# 产品愿景\n\n## 一句话\n\n游戏手记是一张会呼吸的无限画布，让游戏和软件的设计过程像绘本一样可读。\n\n## 为谁做\n\n- 独立游戏策划：想法很多，文档、截图、模型、关卡散在十个地方。\n- 小型开发团队：需要一张能一起看懂的设计图，而不是又一份长文档。\n- 设计工具作者：想用自己的工具设计自己的工具。\n\n## 它解决什么\n\n传统设计资料是“文件夹 + 文档 + 聊天记录”，读的人要自己拼。  \n游戏手记把它们变成“画布 + 节点 + 连线”，读的人一眼看到关系。\n\n## 核心体验\n\n1. 接入一个本地项目文件夹，资源原地读取。\n2. 从项目生成一张初始画布，文档、图片、模型、音频、视频各就各位。\n3. 在画布上继续补便签、拉连线、换图、预览 3D。\n4. 所有内容自动保存，随时回来接着做。\n\n## 不做什么\n\n- 不做账号、云同步、多人实时协作。\n- 不做完整的关卡编辑器或 3D 建模器。\n- 不把资源复制进数据库；项目文件夹才是唯一来源。\n\n## 成功标准\n\n- 新用户十分钟内能接入项目并生成一张看得懂的画布。\n- 设计师愿意把它当作项目的第一张“总览图”。\n- 软件自己的设计，也用这个软件完成。\n",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "docs/产品愿景.md"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "note-c2f8cc39-5f10-4f1e-b802-95aeaa2fe33d",
+      "type": "note",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "style": {
+        "width": 330,
+        "height": 268
+      },
+      "data": {
+        "text": "设计原则\n\n一、资源只放在项目文件夹里，画布引用它，而不是复制一份。\n二、示例内容也必须是真实文件，能在文件夹里找到。\n三、每个节点都要能说明：来自哪个文件、为什么放在这里。\n四、先让设计过程可读，再考虑导出和协作。\n五、宁可少做功能，也不要做假数据。\n六、桌面化是为了减少摩擦，不是为了多一套功能。\n",
+        "color": "#f6cf7a",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "notes/设计原则.txt"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "markdown-72791138-f8a9-4de6-ad73-06c6d278c9f9",
+      "type": "markdown",
+      "position": {
+        "x": 960,
+        "y": 80
+      },
+      "style": {
+        "width": 420,
+        "height": 300
+      },
+      "data": {
+        "editing": false,
+        "source": "# 视觉语言\n\n## 关键词\n\n童话绘本、奶油纸张、暖蜂蜜、珊瑚红、叶绿、柔和阴影、手缝虚线。\n\n## 色彩\n\n| 角色 | 颜色 | 用法 |\n| --- | --- | --- |\n| 纸张 | `#f7efdf` | 画布与卡片底色 |\n| 暖墨 | `#4a3728` | 正文与标题 |\n| 蜂蜜 | `#e2a94a` | 高亮、选中、按钮 |\n| 珊瑚 | `#cf755e` | 重点、危险、书签 |\n| 叶绿 | `#7fae67` | 生长、关卡、成功 |\n| 天空 | `#8fb6c4` | 水、远景、3D 补光 |\n\n## 形状\n\n- 卡片是略微不规则的大圆角纸片，不是标准矩形。\n- 分隔线用手缝虚线，不追求绝对笔直。\n- 便签顶部有一小段胶带。\n- 选中状态像铅笔描边，而不是霓虹光晕。\n\n## 材质\n\n- 纸张有很淡的斜向纹理。\n- 3D 采用低多边形与平面着色，像木刻玩具。\n- 阴影是柔和的暖褐色，不用纯黑。\n\n## 字体\n\n- 标题：站酷快乐体（ZCOOL KuaiLe）。\n- 正文：思源宋体 / Noto Serif SC，回退到系统衬线。\n\n## 不要做\n\n- 不要玻璃拟态、纯白背景、蓝紫科技渐变。\n- 不要高饱和大面积色块。\n- 不要让 UI 比内容更抢眼。\n",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "docs/视觉语言.md"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "image-4dc8f786-fecb-4171-98e1-2fd68c76d67a",
+      "type": "image",
+      "position": {
+        "x": 1420,
+        "y": 80
+      },
+      "style": {
+        "width": 420,
+        "height": 340
+      },
+      "data": {
+        "src": "",
+        "alt": "视觉语言.svg",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "assets/images/视觉语言.svg"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "type": "markdown",
+      "position": {
+        "x": 80,
+        "y": 470
+      },
+      "style": {
+        "width": 460,
+        "height": 340
+      },
+      "data": {
+        "editing": false,
+        "source": "# 交互设计\n\n## 画布优先\n\n工具栏属于画布，不属于窗口。选一个工具只是“拿起笔”，真正落笔是在画布上点击或拖动。\n\n- 选择工具 `V`：框选、移动、连线。\n- 手型工具 `H`：拖动画布。\n- 节点工具 `T/N/I/M/3/2/A/F`：拿起对应节点，到画布上点击放置。\n- 按住 `Shift` 连续放置；`Esc` 放下笔。\n\n## 节点\n\n每个节点是一张纸：\n\n- 文本、便签、图片、Markdown、3D、2D 关卡、音频、视频。\n- 拖动右下角改大小，圆点拉出连线。\n- 双击空白处快速新建便签。\n- 图片、模型、音频、视频都支持拖入替换。\n\n## 项目\n\n左侧是资源库，不是文件管理器：\n\n- 可以同时接入多个文件夹。\n- 每个文件夹记住自己的读取权限。\n- 资源拖到画布变成节点；拖到同类节点上直接替换。\n- 顶部「管理」打开项目管理面板，查看、切换、授权、断开。\n\n## 从项目生成画布\n\n不是“新建空白”，而是“把项目铺开”：\n\n- 找文档、关卡、图片、模型、音频、视频。\n- 按阅读顺序排成一张设计总览。\n- 节点记住来源路径，随时能回到原文件。\n\n## 反馈\n\n- 放置节点时有半透明预览。\n- 保存状态在状态栏，不弹窗打扰。\n- 操作失败用短暂 toast，不用模态框。\n- 危险操作（清空、断开项目）需要确认。\n",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "docs/交互设计.md"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "model3d-4961027e-362a-43ed-9a02-caa1c0f97c64",
+      "type": "model3d",
+      "position": {
+        "x": 580,
+        "y": 414
+      },
+      "style": {
+        "width": 400,
+        "height": 350
+      },
+      "data": {
+        "label": "brand-book.glb",
+        "name": "brand-book.glb",
+        "src": "",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "assets/models/brand-book.glb"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "level2d-317cf4cc-d05f-453c-b256-7b7a2da806f5",
+      "type": "level2d",
+      "position": {
+        "x": 1020,
+        "y": 430
+      },
+      "style": {
+        "width": 440,
+        "height": 320
+      },
+      "data": {
+        "label": "工作台布局草图",
+        "rows": [
+          "############################",
+          "#==========================#",
+          "#=..==................==..=#",
+          "#=..==................==..=#",
+          "#=..==................==..=#",
+          "#=..==....o...........==..=#",
+          "#=..==................==..=#",
+          "#=..==.......~~~~.....==..=#",
+          "#=..==.......~~~~.....==..=#",
+          "#=..==................==..=#",
+          "#=..==............x...==..=#",
+          "#=..==................==..=#",
+          "#=..==................==..=#",
+          "#==========================#",
+          "#.....o..........o.........#",
+          "############################"
+        ],
+        "legend": {
+          "#": "frame",
+          ".": "canvas",
+          "=": "panel",
+          "o": "accent",
+          "x": "note",
+          "~": "info"
+        },
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "levels/工作台布局.glevel.json"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "markdown-93158838-5d99-428c-a12b-c2b1a304b985",
+      "type": "markdown",
+      "position": {
+        "x": 1500,
+        "y": 450
+      },
+      "style": {
+        "width": 440,
+        "height": 340
+      },
+      "data": {
+        "editing": false,
+        "source": "# 技术架构\n\n## 选择\n\n- **React 19 + TypeScript + Vite**：迭代快，生态成熟。\n- **@xyflow/react**：无限画布、节点、连线、缩放平移都现成。\n- **Three.js**：3D 预览与 GLB 加载。\n- **原生 CSS**：视觉细节多，手写样式比框架更直接。\n- **Electron（后续）**：桌面封装与原生文件系统。\n\n## UI 编辑（下一步）\n\n软件设计需要能直接画界面。计划增加「UI 界面」节点：\n\n- 一个可缩放的画板，预设桌面 / 移动尺寸。\n- 基础元素：面板、文本、按钮、输入框、图片位、分隔线。\n- 点击选中，拖动移动，检查器改文案与色调。\n- 界面定义为 `*.ui.json`，和项目里其他资源一样按引用读取。\n- 不做完整 Figma：先把设计意图画清楚，不追求像素级交付。\n\n## 数据流\n\n```\n本地项目文件夹\n   ↓ 读取（不复制）\n资源扫描 → 资源库 → 拖拽 / 生成画布\n   ↓\n节点数据（含来源 ref）→ 画布渲染\n   ↓\nlocalStorage 自动保存（媒体按引用重读）\n```\n\n## 节点模型\n\n- 每个节点有 `type`、`position`、`style`、`data`。\n- `data` 里除了展示内容，还有一个可选的 `ref`：\n\n```ts\ntype SourceRef = {\n  projectId: string;\n  path: string;\n};\n```\n\n- `ref` 是溯源信息，也是重新读取文件的钥匙。\n- 来自项目的媒体节点不把大文件塞进 localStorage，启动时按 `ref` 重新读。\n\n## 文件夹句柄\n\n- `FileSystemDirectoryHandle` 不能进 localStorage。\n- 用 IndexedDB 存句柄，下次启动取回。\n- 每次启动查询权限；被收回时在项目管理面板里重新授权。\n- 桌面版会改成原生目录选择，权限问题基本消失。\n\n## 边界\n\n- 不做后端。\n- 不做账号体系。\n- 大文件（音频、视频、模型）只做预览，不承诺编辑。\n",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "docs/技术架构.md"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "audio-2f7fdbf1-5730-4a4e-954f-256dc02d4128",
+      "type": "audio",
+      "position": {
+        "x": 580,
+        "y": 820
+      },
+      "style": {
+        "width": 360,
+        "height": 180
+      },
+      "data": {
+        "src": "",
+        "name": "界面主题.wav",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "assets/audio/界面主题.wav"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "video-5b2bc06f-7cee-4a68-b7ef-bf15facb8c32",
+      "type": "video",
+      "position": {
+        "x": 980,
+        "y": 800
+      },
+      "style": {
+        "width": 420,
+        "height": 300
+      },
+      "data": {
+        "src": "",
+        "name": "氛围参考.mp4",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "assets/video/氛围参考.mp4"
+        }
+      },
+      "selected": false
+    },
+    {
+      "id": "markdown-a0a2d8db-3181-4e96-980e-32bea8dc752a",
+      "type": "markdown",
+      "position": {
+        "x": 1460,
+        "y": 840
+      },
+      "style": {
+        "width": 440,
+        "height": 320
+      },
+      "data": {
+        "editing": false,
+        "source": "# 桌面化计划\n\n## 为什么\n\n游戏手记的核心是本地项目文件夹。浏览器能读，但权限、句柄恢复和大文件存储都受限。桌面版可以把这些摩擦一次抹平。\n\n## 目标\n\n- 双击图标打开，恢复上次项目与画布。\n- 原生“打开文件夹 / 最近项目”，不依赖浏览器授权。\n- 大图、GLB、音频、视频直接走本地路径，不转 data URL。\n- Windows 与 Linux 安装包，后续再考虑 macOS。\n\n## 技术路线\n\n- **Electron + electron-vite**：\n  - `main`：窗口、菜单、原生对话框、最近项目、文件监听。\n  - `preload`：只暴露受控的 `window.gamenote` API。\n  - `renderer`：现有 React 应用，浏览器能力降级为可选。\n- 保持 Web 版可运行：桌面 API 不存在时，退回 File System Access。\n- `contextIsolation: true`，不向渲染进程暴露 Node。\n\n## 阶段\n\n1. 能启动窗口，加载现有 Vite 页面。\n2. 原生打开文件夹，渲染进程通过 IPC 扫描目录。\n3. 最近项目列表，启动时恢复。\n4. 文件监听，外部改动后提示刷新。\n5. electron-builder 产出 Windows / Linux 包。\n\n## 验收\n\n- 不装浏览器也能完成“接入项目 → 生成画布 → 编辑 → 保存”。\n- 重新打开应用，项目与画布自动恢复。\n- 打包体积可接受，启动不白屏。\n",
+        "ref": {
+          "projectId": "b566fcaf-030d-4c6b-97fd-7e91e5b6c162",
+          "path": "docs/桌面化.md"
+        }
+      },
+      "selected": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-markdown-10660b51-549a-41e3-8890-c5e4488d08ee-note-c2f8cc39-5f10-4f1e-b802-95aeaa2fe33d",
+      "source": "markdown-10660b51-549a-41e3-8890-c5e4488d08ee",
+      "target": "note-c2f8cc39-5f10-4f1e-b802-95aeaa2fe33d",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-10660b51-549a-41e3-8890-c5e4488d08ee-markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "source": "markdown-10660b51-549a-41e3-8890-c5e4488d08ee",
+      "target": "markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-10660b51-549a-41e3-8890-c5e4488d08ee-markdown-72791138-f8a9-4de6-ad73-06c6d278c9f9",
+      "source": "markdown-10660b51-549a-41e3-8890-c5e4488d08ee",
+      "target": "markdown-72791138-f8a9-4de6-ad73-06c6d278c9f9",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-10660b51-549a-41e3-8890-c5e4488d08ee-markdown-93158838-5d99-428c-a12b-c2b1a304b985",
+      "source": "markdown-10660b51-549a-41e3-8890-c5e4488d08ee",
+      "target": "markdown-93158838-5d99-428c-a12b-c2b1a304b985",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-10660b51-549a-41e3-8890-c5e4488d08ee-markdown-a0a2d8db-3181-4e96-980e-32bea8dc752a",
+      "source": "markdown-10660b51-549a-41e3-8890-c5e4488d08ee",
+      "target": "markdown-a0a2d8db-3181-4e96-980e-32bea8dc752a",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-72791138-f8a9-4de6-ad73-06c6d278c9f9-image-4dc8f786-fecb-4171-98e1-2fd68c76d67a",
+      "source": "markdown-72791138-f8a9-4de6-ad73-06c6d278c9f9",
+      "target": "image-4dc8f786-fecb-4171-98e1-2fd68c76d67a",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee-model3d-4961027e-362a-43ed-9a02-caa1c0f97c64",
+      "source": "markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "target": "model3d-4961027e-362a-43ed-9a02-caa1c0f97c64",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee-level2d-317cf4cc-d05f-453c-b256-7b7a2da806f5",
+      "source": "markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "target": "level2d-317cf4cc-d05f-453c-b256-7b7a2da806f5",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee-audio-2f7fdbf1-5730-4a4e-954f-256dc02d4128",
+      "source": "markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "target": "audio-2f7fdbf1-5730-4a4e-954f-256dc02d4128",
+      "type": "smoothstep",
+      "selected": false
+    },
+    {
+      "id": "e-markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee-video-5b2bc06f-7cee-4a68-b7ef-bf15facb8c32",
+      "source": "markdown-06a0014b-680c-40ba-a137-caf06c3cc4ee",
+      "target": "video-5b2bc06f-7cee-4a68-b7ef-bf15facb8c32",
+      "type": "smoothstep",
+      "selected": false
+    }
+  ]
+}

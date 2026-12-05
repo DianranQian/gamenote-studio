@@ -111,7 +111,7 @@ export function ProjectManager({
                 </button>
               )}
               {!sample && (
-                <small>选择「软件开发 / GameStudioDesign」文件夹</small>
+                <small>选择仓库里的 examples/gamenote-design 文件夹</small>
               )}
             </div>
           </div>

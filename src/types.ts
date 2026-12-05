@@ -1095,7 +1095,7 @@ export const INITIAL_NODES: AppNode[] = [
     style: { width: 280, height: 210 },
     data: {
       text:
-        '先接入 GameStudioDesign。\n\n这是游戏手记自己的设计工程。\n用它设计自己，就是我们的自举方式。',
+        '先接入 examples/gamenote-design。\n\n这是游戏手记自己的设计工程。\n用它设计自己，就是我们的自举方式。',
       color: NOTE_COLORS[0],
     },
   },

@@ -1,0 +1,547 @@
+{
+  "format": "gamenote/canvas",
+  "version": 1,
+  "title": "对象层 / 生产层",
+  "updatedAt": "2026-12-05T04:03:27.838Z",
+  "nodes": [
+    {
+      "id": "text-1b455d71-0ec8-4d7a-a309-5f3c1feb6e81",
+      "type": "text",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "style": {
+        "width": 560,
+        "height": 160
+      },
+      "data": {
+        "title": "对象层 / 生产层",
+        "body": "把游戏里真实存在的东西做成卡片：角色、任务、物品，以及它们之间的循环与关系。"
+      }
+    },
+    {
+      "id": "character-8e70eaa1-62e2-48d5-8f79-3ef41778ae07",
+      "type": "character",
+      "position": {
+        "x": 0,
+        "y": 230
+      },
+      "style": {
+        "width": 390,
+        "height": 340
+      },
+      "data": {
+        "title": "无名旅人",
+        "subtitle": "角色 · Lv.1",
+        "tags": [
+          "可操作",
+          "近战"
+        ],
+        "accent": "#cf755e",
+        "sections": [
+          {
+            "id": "section-aeaa48cb-c724-48f7-9a6a-4540164f75f3",
+            "label": "属性",
+            "rows": [
+              {
+                "id": "row-34d8b497-c717-4574-bd0c-a86af161b9a7",
+                "label": "生命",
+                "value": "100"
+              },
+              {
+                "id": "row-719bd1d5-d28e-4b6a-a963-7771554e4fd6",
+                "label": "攻击",
+                "value": "12"
+              },
+              {
+                "id": "row-8b6707db-d610-4c8c-9fa2-8acbd7198106",
+                "label": "防御",
+                "value": "8"
+              },
+              {
+                "id": "row-d6eb4a4f-3f0c-4553-9685-7fc9c6f6f631",
+                "label": "速度",
+                "value": "10"
+              }
+            ]
+          },
+          {
+            "id": "section-da9b4031-b0df-452c-8b95-678a3f0a17d5",
+            "label": "技能",
+            "rows": [
+              {
+                "id": "row-aa31506b-b9df-42d3-9348-eae543ea05e5",
+                "label": "火焰箭",
+                "value": "消耗 1 点"
+              },
+              {
+                "id": "row-ff950027-32d9-4519-a1a5-f55043dc0215",
+                "label": "冲刺",
+                "value": "冷却 6 秒"
+              }
+            ]
+          },
+          {
+            "id": "section-47826687-4272-4ff9-b1e9-5db82865e891",
+            "label": "掉落",
+            "rows": [
+              {
+                "id": "row-2207ca5e-7a89-42a0-b516-4d34e71f1095",
+                "label": "金币",
+                "value": "10–20"
+              },
+              {
+                "id": "row-db5aa9ce-8576-4d88-b520-55e79418b16d",
+                "label": "铁矿石",
+                "value": "30%"
+              }
+            ]
+          },
+          {
+            "id": "section-446aacc1-d25a-40dc-923c-e2ba400fb63c",
+            "label": "关系",
+            "rows": [
+              {
+                "id": "row-39ee07dc-59e6-4c57-a907-c4f4e9ba13e1",
+                "label": "阵营",
+                "value": "晨曦公会"
+              },
+              {
+                "id": "row-f5d16e49-32ef-4c4f-a777-34789f0d1d9d",
+                "label": "宿敌",
+                "value": "灰烬骑士"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quest-d1efa95c-685c-4855-a78a-a1d67683595d",
+      "type": "quest",
+      "position": {
+        "x": 450,
+        "y": 230
+      },
+      "style": {
+        "width": 390,
+        "height": 320
+      },
+      "data": {
+        "title": "失踪的商队",
+        "subtitle": "支线任务 · Lv.3",
+        "tags": [
+          "可重复",
+          "限时"
+        ],
+        "accent": "#e2a94a",
+        "sections": [
+          {
+            "id": "section-61fecb7c-913e-44b1-a90a-56cc5bf0d88b",
+            "label": "目标",
+            "rows": [
+              {
+                "id": "row-71211698-fba1-4d4e-8736-dd9e1d8d4d20",
+                "label": "找到商队",
+                "value": "0 / 1"
+              },
+              {
+                "id": "row-97a5f72d-2e0f-4022-8c35-6546a2293840",
+                "label": "护送回城",
+                "value": "0 / 1"
+              }
+            ]
+          },
+          {
+            "id": "section-84983121-23e5-45bd-8a78-6272f97e0e21",
+            "label": "奖励",
+            "rows": [
+              {
+                "id": "row-c9193fa3-054a-48f5-8ec2-23ed1c63cf3a",
+                "label": "经验",
+                "value": "120"
+              },
+              {
+                "id": "row-5df6b2d3-b253-48b0-b88b-60c096fc6d2b",
+                "label": "金币",
+                "value": "80"
+              }
+            ]
+          },
+          {
+            "id": "section-7efda262-067e-4d84-9790-54262a099758",
+            "label": "前置",
+            "rows": [
+              {
+                "id": "row-8200dc22-2c8c-4292-ac59-4852f3a350ab",
+                "label": "任务",
+                "value": "边境来信"
+              },
+              {
+                "id": "row-d8de77dc-ba0b-49a5-8e35-af2c9fb3065a",
+                "label": "声望",
+                "value": "晨曦友善"
+              }
+            ]
+          },
+          {
+            "id": "section-175326ed-1ff0-44d7-a5cd-c1190b4694fb",
+            "label": "状态",
+            "rows": [
+              {
+                "id": "row-6d0c1256-3ec5-4c2d-a2f8-468b8cad6d06",
+                "label": "当前",
+                "value": "进行中"
+              },
+              {
+                "id": "row-fa75eea2-8e79-4d1f-97b0-ecd60c647641",
+                "label": "难度",
+                "value": "普通"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "item-0d969c03-7936-4400-a0df-2219933f0aad",
+      "type": "item",
+      "position": {
+        "x": 900,
+        "y": 230
+      },
+      "style": {
+        "width": 370,
+        "height": 300
+      },
+      "data": {
+        "title": "星辉法杖",
+        "subtitle": "武器 · 史诗",
+        "tags": [
+          "法杖",
+          "可锻造"
+        ],
+        "accent": "#a27f9b",
+        "sections": [
+          {
+            "id": "section-b6f54e11-8f1a-46fb-8716-06eba02f34fe",
+            "label": "数值",
+            "rows": [
+              {
+                "id": "row-7cec14db-5973-4b50-890c-e68ce78fec06",
+                "label": "攻击",
+                "value": "18"
+              },
+              {
+                "id": "row-a71e1d32-c60e-426b-90da-8525b7e3deee",
+                "label": "攻速",
+                "value": "1.1"
+              },
+              {
+                "id": "row-512ea035-4b12-4555-9085-b0812b88da0d",
+                "label": "暴击",
+                "value": "8%"
+              }
+            ]
+          },
+          {
+            "id": "section-c1f4574e-afbe-46ed-b6c0-2e8142d4989a",
+            "label": "合成",
+            "rows": [
+              {
+                "id": "row-cf911cc5-b217-4930-8279-2e8ed73fb079",
+                "label": "星辉木",
+                "value": "2"
+              },
+              {
+                "id": "row-c0a26d0b-7bde-4caf-8da9-4aba00fb3198",
+                "label": "秘银锭",
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "id": "section-28a56498-b0ca-4de7-8b34-a5150f118de4",
+            "label": "描述",
+            "rows": [],
+            "body": "杖头封存着一小片夜空。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "loop-ed0421a0-95a5-4b50-b827-cd2173bb7371",
+      "type": "loop",
+      "position": {
+        "x": 1320,
+        "y": 230
+      },
+      "style": {
+        "width": 480,
+        "height": 360
+      },
+      "data": {
+        "title": "核心玩法循环",
+        "items": [
+          {
+            "id": "diagram-6c99aca9-9d0d-495e-b0e5-aad8c51f1d29",
+            "label": "探索",
+            "x": 50,
+            "y": 10,
+            "kind": "start"
+          },
+          {
+            "id": "diagram-11521b77-d88d-4ff6-9899-a3cc6424845e",
+            "label": "战斗",
+            "x": 84,
+            "y": 38,
+            "kind": "decision"
+          },
+          {
+            "id": "diagram-1712be94-d8b1-46bb-9f6a-8412c9998cb7",
+            "label": "获取",
+            "x": 68,
+            "y": 82,
+            "kind": "default"
+          },
+          {
+            "id": "diagram-37beaff6-f0ea-46d2-aa71-2eed0163f52d",
+            "label": "成长",
+            "x": 30,
+            "y": 82,
+            "kind": "default"
+          },
+          {
+            "id": "diagram-be4a03bf-2e68-4d29-b5dc-5bdfb3276117",
+            "label": "再出发",
+            "x": 14,
+            "y": 38,
+            "kind": "end"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-b04a3864-01b4-47e8-82eb-2cc8c98a5127",
+            "from": "diagram-6c99aca9-9d0d-495e-b0e5-aad8c51f1d29",
+            "to": "diagram-11521b77-d88d-4ff6-9899-a3cc6424845e",
+            "label": "遭遇"
+          },
+          {
+            "id": "link-c79ec5fa-a666-4253-a13a-8813493f7462",
+            "from": "diagram-11521b77-d88d-4ff6-9899-a3cc6424845e",
+            "to": "diagram-1712be94-d8b1-46bb-9f6a-8412c9998cb7",
+            "label": "胜利"
+          },
+          {
+            "id": "link-a74a1c66-32a2-4da6-9dff-501d39860e70",
+            "from": "diagram-1712be94-d8b1-46bb-9f6a-8412c9998cb7",
+            "to": "diagram-37beaff6-f0ea-46d2-aa71-2eed0163f52d",
+            "label": "资源"
+          },
+          {
+            "id": "link-6b3f3fe4-6ed4-474e-87c1-888001d1e7a9",
+            "from": "diagram-37beaff6-f0ea-46d2-aa71-2eed0163f52d",
+            "to": "diagram-be4a03bf-2e68-4d29-b5dc-5bdfb3276117",
+            "label": "变强"
+          },
+          {
+            "id": "link-d82f27f5-7537-4f90-9fff-706b6d46c314",
+            "from": "diagram-be4a03bf-2e68-4d29-b5dc-5bdfb3276117",
+            "to": "diagram-6c99aca9-9d0d-495e-b0e5-aad8c51f1d29",
+            "label": "再次探索"
+          }
+        ]
+      }
+    },
+    {
+      "id": "relationship-c9202032-6a83-4175-bda3-c34ff00eea8b",
+      "type": "relationship",
+      "position": {
+        "x": 1840,
+        "y": 230
+      },
+      "style": {
+        "width": 500,
+        "height": 360
+      },
+      "data": {
+        "title": "阵营与角色关系",
+        "items": [
+          {
+            "id": "diagram-f9a1d8ec-2650-498b-b00a-ff7498c03bc1",
+            "label": "晨曦公会",
+            "x": 22,
+            "y": 24,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-120cc6eb-9be6-40af-bd9a-5c9fb2a9599a",
+            "label": "灰烬骑士团",
+            "x": 78,
+            "y": 22,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-7c169094-0900-4ba9-a519-6af32e336281",
+            "label": "流浪商队",
+            "x": 50,
+            "y": 52,
+            "kind": "entity"
+          },
+          {
+            "id": "diagram-3ff6df92-9971-4f1c-aa32-37c5830c4cac",
+            "label": "玩家",
+            "x": 18,
+            "y": 78,
+            "kind": "start"
+          },
+          {
+            "id": "diagram-15fb44d3-2919-40a3-94ad-8edc22785dc2",
+            "label": "王都",
+            "x": 82,
+            "y": 74,
+            "kind": "entity"
+          }
+        ],
+        "links": [
+          {
+            "id": "link-ef942fb7-d804-47e9-bfaa-34d5043b994f",
+            "from": "diagram-f9a1d8ec-2650-498b-b00a-ff7498c03bc1",
+            "to": "diagram-7c169094-0900-4ba9-a519-6af32e336281",
+            "label": "保护"
+          },
+          {
+            "id": "link-180ab625-0833-4ed0-833b-e4f4395189c9",
+            "from": "diagram-120cc6eb-9be6-40af-bd9a-5c9fb2a9599a",
+            "to": "diagram-f9a1d8ec-2650-498b-b00a-ff7498c03bc1",
+            "label": "敌对"
+          },
+          {
+            "id": "link-68cdc5ef-4299-4232-8c94-a1f7f2359fea",
+            "from": "diagram-7c169094-0900-4ba9-a519-6af32e336281",
+            "to": "diagram-3ff6df92-9971-4f1c-aa32-37c5830c4cac",
+            "label": "雇佣"
+          },
+          {
+            "id": "link-f56cb08b-a100-418a-8c2d-4a6d6db97b62",
+            "from": "diagram-3ff6df92-9971-4f1c-aa32-37c5830c4cac",
+            "to": "diagram-120cc6eb-9be6-40af-bd9a-5c9fb2a9599a",
+            "label": "复仇"
+          },
+          {
+            "id": "link-93629f95-c172-44c9-9729-ce9a2d4929bc",
+            "from": "diagram-3ff6df92-9971-4f1c-aa32-37c5830c4cac",
+            "to": "diagram-15fb44d3-2919-40a3-94ad-8edc22785dc2",
+            "label": "前往"
+          }
+        ]
+      }
+    },
+    {
+      "id": "formula-a7d08007-150d-4a3c-b68e-5a2d13a7dcb6",
+      "type": "formula",
+      "position": {
+        "x": 2380,
+        "y": 230
+      },
+      "style": {
+        "width": 450,
+        "height": 310
+      },
+      "data": {
+        "title": "伤害公式",
+        "formula": "damage = attack × (1 − defense / (defense + 100))",
+        "xLabel": "攻击力",
+        "yLabel": "伤害",
+        "values": [
+          12,
+          18,
+          25,
+          33,
+          42,
+          52,
+          63,
+          75
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "source": "character-8e70eaa1-62e2-48d5-8f79-3ef41778ae07",
+      "target": "quest-d1efa95c-685c-4855-a78a-a1d67683595d",
+      "type": "floating",
+      "label": "发布任务",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-2",
+      "source": "quest-d1efa95c-685c-4855-a78a-a1d67683595d",
+      "target": "item-0d969c03-7936-4400-a0df-2219933f0aad",
+      "type": "floating",
+      "label": "奖励物品",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-3",
+      "source": "item-0d969c03-7936-4400-a0df-2219933f0aad",
+      "target": "loop-ed0421a0-95a5-4b50-b827-cd2173bb7371",
+      "type": "floating",
+      "label": "驱动循环",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-4",
+      "source": "loop-ed0421a0-95a5-4b50-b827-cd2173bb7371",
+      "target": "formula-a7d08007-150d-4a3c-b68e-5a2d13a7dcb6",
+      "type": "floating",
+      "label": "数值平衡",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-5",
+      "source": "character-8e70eaa1-62e2-48d5-8f79-3ef41778ae07",
+      "target": "relationship-c9202032-6a83-4175-bda3-c34ff00eea8b",
+      "type": "floating",
+      "label": "阵营关系",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    }
+  ]
+}

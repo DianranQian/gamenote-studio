@@ -1,0 +1,97 @@
+<svg width="960" height="620" viewBox="0 0 960 620" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf4e6"/>
+      <stop offset="1" stop-color="#f0e0c3"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="620" fill="url(#paper)"/>
+  <rect width="960" height="620" filter="url(#grain)" opacity="0.05"/>
+
+  <g stroke="#c9a077" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 14" opacity="0.7">
+    <rect x="26" y="26" width="908" height="568" rx="34" fill="none"/>
+  </g>
+
+  <text x="58" y="92" font-family="serif" font-size="34" fill="#4a3728" letter-spacing="3">视觉语言 · 童话绘本</text>
+  <text x="60" y="124" font-family="serif" font-size="14" fill="#8a7158" letter-spacing="1">奶油纸张 / 暖蜂蜜 / 珊瑚红 / 叶绿 / 手缝虚线</text>
+
+  <g transform="translate(60 168)">
+    <g>
+      <rect width="116" height="76" rx="18" fill="#f7efdf" stroke="#d9c3a2" stroke-width="2"/>
+      <rect x="14" y="14" width="88" height="48" rx="12" fill="#f7efdf"/>
+      <text x="58" y="106" text-anchor="middle" font-family="serif" font-size="12" fill="#6d5742">纸张</text>
+      <text x="58" y="123" text-anchor="middle" font-family="serif" font-size="11" fill="#a08a72">#f7efdf</text>
+    </g>
+    <g transform="translate(136 0)">
+      <rect width="116" height="76" rx="18" fill="#e2a94a"/>
+      <text x="58" y="106" text-anchor="middle" font-family="serif" font-size="12" fill="#6d5742">蜂蜜</text>
+      <text x="58" y="123" text-anchor="middle" font-family="serif" font-size="11" fill="#a08a72">#e2a94a</text>
+    </g>
+    <g transform="translate(272 0)">
+      <rect width="116" height="76" rx="18" fill="#cf755e"/>
+      <text x="58" y="106" text-anchor="middle" font-family="serif" font-size="12" fill="#6d5742">珊瑚</text>
+      <text x="58" y="123" text-anchor="middle" font-family="serif" font-size="11" fill="#a08a72">#cf755e</text>
+    </g>
+    <g transform="translate(408 0)">
+      <rect width="116" height="76" rx="18" fill="#7fae67"/>
+      <text x="58" y="106" text-anchor="middle" font-family="serif" font-size="12" fill="#6d5742">叶绿</text>
+      <text x="58" y="123" text-anchor="middle" font-family="serif" font-size="11" fill="#a08a72">#7fae67</text>
+    </g>
+    <g transform="translate(544 0)">
+      <rect width="116" height="76" rx="18" fill="#8fb6c4"/>
+      <text x="58" y="106" text-anchor="middle" font-family="serif" font-size="12" fill="#6d5742">天空</text>
+      <text x="58" y="123" text-anchor="middle" font-family="serif" font-size="11" fill="#a08a72">#8fb6c4</text>
+    </g>
+  </g>
+
+  <g transform="translate(60 340)">
+    <rect width="404" height="210" rx="26" fill="#fffaf0" stroke="#c9a077" stroke-width="2.5"/>
+    <path d="M18 18 h368" stroke="#c9a077" stroke-width="2" stroke-dasharray="2 10" opacity="0.5"/>
+    <text x="26" y="58" font-family="serif" font-size="20" fill="#4a3728">节点卡片</text>
+    <text x="26" y="88" font-family="serif" font-size="13" fill="#6d5742">不规则大圆角 · 有纸感 · 选中像铅笔描边</text>
+    <g transform="translate(26 108)">
+      <rect width="150" height="72" rx="18" fill="#f6cf7a" stroke="#d9b464" stroke-width="1.5"/>
+      <rect x="44" y="-9" width="62" height="18" rx="3" fill="#fffaf0" opacity="0.75" stroke="#d9c3a2" stroke-dasharray="2 5"/>
+      <text x="18" y="32" font-family="serif" font-size="12" fill="#5c452f">便签 · 胶带</text>
+      <text x="18" y="52" font-family="serif" font-size="11" fill="#8a7158">写下一个想法</text>
+    </g>
+    <g transform="translate(198 108)">
+      <rect width="178" height="72" rx="18" fill="#f7efdf" stroke="#cf755e" stroke-width="2"/>
+      <circle cx="24" cy="24" r="6" fill="#cf755e"/>
+      <text x="40" y="29" font-family="serif" font-size="12" fill="#4a3728">选中 · 铅笔描边</text>
+      <text x="18" y="52" font-family="serif" font-size="11" fill="#8a7158">3px 柔光 + 暖阴影</text>
+    </g>
+  </g>
+
+  <g transform="translate(516 340)">
+    <rect width="380" height="210" rx="26" fill="#f3e7d0" stroke="#c9a077" stroke-width="2.5"/>
+    <ellipse cx="190" cy="178" rx="132" ry="20" fill="#8a5a3b" opacity="0.18" filter="url(#soft)"/>
+    <path d="M92 142 C 104 120 128 112 150 118 C 172 104 210 106 232 122 C 258 118 282 132 288 152 L 268 176 L 112 176 Z" fill="#a9c487" stroke="#7f9a63" stroke-width="2"/>
+    <path d="M112 176 L 268 176 L 252 198 L 128 198 Z" fill="#a97c52"/>
+    <rect x="196" y="104" width="12" height="56" rx="5" fill="#8a5a3b"/>
+    <path d="M202 66 L 166 120 L 238 120 Z" fill="#7fae67" stroke="#5f8a52" stroke-width="2"/>
+    <path d="M202 84 L 158 144 L 246 144 Z" fill="#6f9c55" stroke="#5f8a52" stroke-width="2"/>
+    <path d="M202 102 L 150 168 L 254 168 Z" fill="#5f8a52" stroke="#4f7644" stroke-width="2"/>
+    <g transform="translate(126 138)">
+      <rect x="6" y="16" width="10" height="24" rx="5" fill="#f6e7c9" stroke="#b98b52" stroke-width="1.5"/>
+      <path d="M0 18 C 4 0 24 0 28 18 C 20 23 8 23 0 18 Z" fill="#d9695a" stroke="#b1544a" stroke-width="1.5"/>
+      <circle cx="10" cy="10" r="2.2" fill="#fff3dc"/>
+      <circle cx="21" cy="13" r="1.8" fill="#fff3dc"/>
+    </g>
+    <text x="24" y="36" font-family="serif" font-size="17" fill="#4a3728">3D 低多边形小岛</text>
+    <text x="24" y="58" font-family="serif" font-size="12" fill="#8a7158">木刻玩具 · 平面着色 · 暖光</text>
+  </g>
+
+  <g transform="translate(786 94)">
+    <path d="M30 0 L38 22 L60 30 L38 38 L30 60 L22 38 L0 30 L22 22 Z" fill="#f6c965" stroke="#fff8e8" stroke-width="3"/>
+    <path d="M-28 48 L-23 62 L-9 67 L-23 72 L-28 86 L-33 72 L-47 67 L-33 62 Z" fill="#fff4d6"/>
+  </g>
+</svg>

@@ -1,0 +1,369 @@
+{
+  "format": "gamenote/canvas",
+  "version": 1,
+  "title": "结构层",
+  "updatedAt": "2026-12-05T04:03:27.838Z",
+  "nodes": [
+    {
+      "id": "text-3cdc5378-db6b-4124-848c-630e1c790149",
+      "type": "text",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "style": {
+        "width": 560,
+        "height": 160
+      },
+      "data": {
+        "title": "结构层",
+        "body": "把玩法与内容组织成可以执行的流程、层级和节奏。"
+      }
+    },
+    {
+      "id": "flow-34d1d0e4-f8f9-4539-9e64-6a5cccbe1c2f",
+      "type": "flow",
+      "position": {
+        "x": 0,
+        "y": 230
+      },
+      "style": {
+        "width": 430,
+        "height": 360
+      },
+      "data": {
+        "title": "任务流程",
+        "steps": [
+          {
+            "id": "flow-1eb12a7d-6ecc-46f1-a75a-da1b01e7b6e5",
+            "label": "接到委托",
+            "kind": "start"
+          },
+          {
+            "id": "flow-f04ca0fc-e11a-4ded-934c-9d76f20d343c",
+            "label": "前往遗迹",
+            "kind": "step"
+          },
+          {
+            "id": "flow-78de512b-791a-4b30-ab96-6cebad9bbaf2",
+            "label": "找到线索？",
+            "kind": "decision"
+          },
+          {
+            "id": "flow-04b0e1d8-3ef8-488e-a122-7a963742b56e",
+            "label": "进入密室",
+            "kind": "step"
+          },
+          {
+            "id": "flow-d2b323f3-91ee-4a1f-80e2-6c4352512054",
+            "label": "完成任务",
+            "kind": "end"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dialogue-00f5727d-3a44-4f5c-a9fd-79718aa6bddf",
+      "type": "dialogue",
+      "position": {
+        "x": 520,
+        "y": 230
+      },
+      "style": {
+        "width": 390,
+        "height": 320
+      },
+      "data": {
+        "title": "铁匠的对话",
+        "lines": [
+          {
+            "id": "line-6a726fad-2875-48f8-93db-e6901f3e7e8e",
+            "speaker": "铁匠",
+            "text": "又是一把卷刃的剑？"
+          },
+          {
+            "id": "line-1c4f1510-acb7-4c2d-af56-ff95ef21565a",
+            "speaker": "旅人",
+            "text": "山里的风比刀还利。"
+          },
+          {
+            "id": "line-2398b08d-a594-4267-a2c8-69c6d49ff384",
+            "speaker": "铁匠",
+            "text": "给我一块矿石，我替你重铸。"
+          }
+        ],
+        "choices": [
+          "交出矿石",
+          "再考虑一下"
+        ]
+      }
+    },
+    {
+      "id": "skilltree-9531f66b-7063-4c59-bcd0-80ab7c6dacb5",
+      "type": "skilltree",
+      "position": {
+        "x": 980,
+        "y": 230
+      },
+      "style": {
+        "width": 460,
+        "height": 340
+      },
+      "data": {
+        "title": "元素法术",
+        "skills": [
+          {
+            "id": "skill-48bff447-3ab1-494f-a296-0fad44a38ab5",
+            "name": "火焰箭",
+            "tier": 0,
+            "cost": "1 点"
+          },
+          {
+            "id": "skill-5dda9d91-b596-45c0-b6fe-d112d9a7fc42",
+            "name": "冰霜新星",
+            "tier": 1,
+            "cost": "2 点"
+          },
+          {
+            "id": "skill-e5de9c15-880b-4f03-bb4a-7f5977d606cb",
+            "name": "连锁闪电",
+            "tier": 1,
+            "cost": "2 点"
+          },
+          {
+            "id": "skill-6033f39f-4a77-4408-85a5-2d008ce1f35f",
+            "name": "元素精通",
+            "tier": 2,
+            "cost": "3 点"
+          },
+          {
+            "id": "skill-e5e23fde-815b-4e77-b5e2-201b62ac8da4",
+            "name": "陨石术",
+            "tier": 3,
+            "cost": "5 点"
+          }
+        ]
+      }
+    },
+    {
+      "id": "worldmap-caef107a-0a65-41d9-8491-9dca7537123d",
+      "type": "worldmap",
+      "position": {
+        "x": 1450,
+        "y": 230
+      },
+      "style": {
+        "width": 460,
+        "height": 330
+      },
+      "data": {
+        "title": "北境地图",
+        "regions": [
+          {
+            "id": "region-71fafb5e-dc14-404e-bd42-6102a1ecc7ec",
+            "name": "晨曦港",
+            "kind": "city",
+            "x": 18,
+            "y": 64
+          },
+          {
+            "id": "region-b040d912-fe84-4295-9230-1c9fb662ba18",
+            "name": "迷雾森林",
+            "kind": "field",
+            "x": 38,
+            "y": 38
+          },
+          {
+            "id": "region-9a085b21-3ae5-4950-94ac-e789b26aaeda",
+            "name": "灰烬矿洞",
+            "kind": "dungeon",
+            "x": 58,
+            "y": 70
+          },
+          {
+            "id": "region-e0b16238-95ff-4afe-ba23-b4edc2fb62c6",
+            "name": "风息高原",
+            "kind": "field",
+            "x": 74,
+            "y": 30
+          },
+          {
+            "id": "region-781055ab-c030-40d2-8e42-a5950f0bb5f0",
+            "name": "王都",
+            "kind": "city",
+            "x": 86,
+            "y": 58
+          }
+        ]
+      }
+    },
+    {
+      "id": "datatable-a462d028-0967-4ed5-9cf3-61204ca14d6f",
+      "type": "datatable",
+      "position": {
+        "x": 1960,
+        "y": 230
+      },
+      "style": {
+        "width": 500,
+        "height": 330
+      },
+      "data": {
+        "title": "武器数值",
+        "columns": [
+          "名称",
+          "攻击",
+          "攻速",
+          "稀有度"
+        ],
+        "rows": [
+          [
+            "短剑",
+            "12",
+            "1.4",
+            "普通"
+          ],
+          [
+            "猎弓",
+            "9",
+            "0.9",
+            "精良"
+          ],
+          [
+            "星辉法杖",
+            "18",
+            "1.1",
+            "史诗"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "timeline-a571f655-8e0f-410e-ad4e-761b87a247ad",
+      "type": "timeline",
+      "position": {
+        "x": 2500,
+        "y": 230
+      },
+      "style": {
+        "width": 480,
+        "height": 310
+      },
+      "data": {
+        "title": "开发里程碑",
+        "unit": "周",
+        "phases": [
+          {
+            "id": "phase-2dd30097-3709-4a0d-a630-a14b40a8e9c1",
+            "name": "原型",
+            "start": 0,
+            "end": 4,
+            "progress": 100,
+            "tone": "#7d9d62"
+          },
+          {
+            "id": "phase-11f3cc02-1696-431e-b21c-a478032b0f4e",
+            "name": "垂直切片",
+            "start": 4,
+            "end": 8,
+            "progress": 70,
+            "tone": "#e2a94a"
+          },
+          {
+            "id": "phase-58395472-9133-4822-b86d-c5ead6092d13",
+            "name": "Alpha",
+            "start": 8,
+            "end": 14,
+            "progress": 32,
+            "tone": "#cf755e"
+          },
+          {
+            "id": "phase-1382adb1-320b-4ab0-bec4-0d4cbb6c8b04",
+            "name": "Beta",
+            "start": 14,
+            "end": 20,
+            "progress": 8,
+            "tone": "#7fa9b8"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-6",
+      "source": "flow-34d1d0e4-f8f9-4539-9e64-6a5cccbe1c2f",
+      "target": "dialogue-00f5727d-3a44-4f5c-a9fd-79718aa6bddf",
+      "type": "floating",
+      "label": "触发剧情",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-7",
+      "source": "skilltree-9531f66b-7063-4c59-bcd0-80ab7c6dacb5",
+      "target": "datatable-a462d028-0967-4ed5-9cf3-61204ca14d6f",
+      "type": "floating",
+      "label": "数值来源",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-8",
+      "source": "worldmap-caef107a-0a65-41d9-8491-9dca7537123d",
+      "target": "flow-34d1d0e4-f8f9-4539-9e64-6a5cccbe1c2f",
+      "type": "floating",
+      "label": "区域事件",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-9",
+      "source": "timeline-a571f655-8e0f-410e-ad4e-761b87a247ad",
+      "target": "flow-34d1d0e4-f8f9-4539-9e64-6a5cccbe1c2f",
+      "type": "floating",
+      "label": "阶段推进",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    },
+    {
+      "id": "e-10",
+      "source": "worldmap-caef107a-0a65-41d9-8491-9dca7537123d",
+      "target": "dialogue-00f5727d-3a44-4f5c-a9fd-79718aa6bddf",
+      "type": "floating",
+      "label": "场景切换",
+      "data": {
+        "edgeVisual": {
+          "shape": "curve",
+          "arrow": "end",
+          "dashed": false,
+          "width": 2
+        }
+      }
+    }
+  ]
+}
