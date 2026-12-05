@@ -31,6 +31,7 @@ import {
   AlignStartVertical,
   AlignVerticalSpaceBetween,
   ArrowLeftRight,
+  Bot,
   BringToFront,
   Cable,
   ChevronDown,
@@ -60,6 +61,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
+import { AiAssistant } from './AiAssistant';
 import { BoardEditor } from './BoardEditor';
 import { Inspector } from './Inspector';
 import { nodeTypes } from './nodes';
@@ -114,8 +116,15 @@ import {
   buildNodeContentFiles,
   isFileBackedNode,
   isFileCapableNode,
+  markdownBodyKeyFor,
 } from './lib/node-files';
 import { SettingsPanel } from './SettingsPanel';
+import {
+  loadAiConfig,
+  saveAiConfig,
+  type AiConfig,
+  type AiProposal,
+} from './lib/ai';
 import { CanvasNavContext } from './canvas-nav';
 import { BoardEditorContext } from './board-editor-nav';
 import { CanvasMetaContext } from './canvas-meta';
@@ -664,6 +673,8 @@ export default function Workspace() {
   );
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [projectBusy, setProjectBusy] = useState(false);
   const [routeStack, setRouteStack] = useState<CanvasRoute[]>(
     () => saved?.routes ?? [],
@@ -2162,6 +2173,36 @@ export default function Workspace() {
       );
     },
     [setNodes],
+  );
+
+  const applyAiProposal = useCallback(
+    (id: string, proposal: AiProposal): boolean => {
+      const target = nodes.find((node) => node.id === id);
+      if (!target) return false;
+      if (target.draggable === false) {
+        showToast(t('节点已锁定，先解锁再编辑'));
+        return false;
+      }
+      setNodes((current) =>
+        current.map((node) => {
+          if (node.id !== id) return node;
+          if (proposal.format === 'md') {
+            const key = markdownBodyKeyFor(node) ?? 'body';
+            return {
+              ...node,
+              data: { ...node.data, [key]: proposal.text },
+            } as AppNode;
+          }
+          return {
+            ...node,
+            data: proposal.data as AppNode['data'],
+          } as AppNode;
+        }),
+      );
+      showToast(t('AI 修改已应用'));
+      return true;
+    },
+    [nodes, setNodes, showToast],
   );
 
   const setNodeFileBacked = useCallback(
@@ -4040,6 +4081,13 @@ export default function Workspace() {
           <span className="button-label">{t('清空')}</span>
         </button>
         <button
+          className={`icon-button ${aiOpen ? 'active' : ''}`}
+          onClick={() => setAiOpen((value) => !value)}
+          title={t('AI 助手')}
+        >
+          <Bot size={16} />
+        </button>
+        <button
           className={`icon-button ${inspectorOpen ? 'active' : ''}`}
           onClick={() => setInspectorOpen((value) => !value)}
           title={t('检查器')}
@@ -4531,6 +4579,7 @@ export default function Workspace() {
             onDeleteEdges={deleteSelectedEdges}
             contentFilesEnabled={contentFilesEnabled}
             onFileBacked={setNodeFileBacked}
+            onAi={() => setAiOpen(true)}
           />
         )}
       </div>
@@ -4578,6 +4627,22 @@ export default function Workspace() {
           edgeVisual={edgeVisual}
           onChangeEdgeVisual={updateDefaultEdgeVisual}
           onApplyEdgeVisualToAll={() => applyEdgeVisual({}, true)}
+          aiConfig={aiConfig}
+          onChangeAiConfig={(patch) => {
+            const next = { ...aiConfig, ...patch };
+            setAiConfig(next);
+            saveAiConfig(next);
+          }}
+        />
+      )}
+
+      {aiOpen && (
+        <AiAssistant
+          node={selectedNode}
+          config={aiConfig}
+          onClose={() => setAiOpen(false)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onApply={applyAiProposal}
         />
       )}
 

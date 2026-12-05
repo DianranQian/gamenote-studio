@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   FileJson,
   GitBranch,
@@ -13,6 +13,12 @@ import {
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import type { MindLayout } from './types';
 import { useI18n } from './lib/i18n';
+import {
+  OLLAMA_DEFAULT_URL,
+  OPENAI_DEFAULT_URL,
+  testAiConnection,
+  type AiConfig,
+} from './lib/ai';
 
 type SettingsPanelProps = {
   onClose: () => void;
@@ -29,6 +35,8 @@ type SettingsPanelProps = {
   edgeVisual: EdgeVisual;
   onChangeEdgeVisual: (patch: Partial<EdgeVisual>) => void;
   onApplyEdgeVisualToAll: () => void;
+  aiConfig: AiConfig;
+  onChangeAiConfig: (patch: Partial<AiConfig>) => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -94,8 +102,15 @@ export function SettingsPanel({
   edgeVisual,
   onChangeEdgeVisual,
   onApplyEdgeVisualToAll,
+  aiConfig,
+  onChangeAiConfig,
 }: SettingsPanelProps) {
   const { lang, setLang, t } = useI18n();
+  const [testState, setTestState] = useState<{
+    status: 'idle' | 'testing' | 'ok' | 'error';
+    message?: string;
+    models?: string[];
+  }>({ status: 'idle' });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -315,24 +330,205 @@ export function SettingsPanel({
             </button>
           </section>
 
-          <section className="setting-section is-muted">
+          <section className="setting-section">
             <header className="setting-section-head">
               <Sparkles size={15} />
               <div>
                 <strong>{t('AI 助手')}</strong>
                 <small>
-                  {t('本地 Ollama 或 OpenAI 兼容接口，后续接入。')}
+                  {t('接入本地 Ollama 或 OpenAI 兼容接口，读取节点内容并生成修改提案。')}
                 </small>
               </div>
             </header>
-            <div className="setting-providers">
-              <span>Ollama</span>
-              <span>{t('OpenAI 兼容')}</span>
-              <span>{t('本地模型')}</span>
+
+            <label className="setting-field">
+              <span>{t('服务商')}</span>
+              <div className="setting-segment">
+                {(
+                  [
+                    ['ollama', 'Ollama'],
+                    ['openai', t('OpenAI 兼容')],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    className={aiConfig.provider === id ? 'active' : ''}
+                    onClick={() => {
+                      let baseUrl = aiConfig.baseUrl;
+                      if (id === 'openai' && baseUrl === OLLAMA_DEFAULT_URL) {
+                        baseUrl = OPENAI_DEFAULT_URL;
+                      }
+                      if (id === 'ollama' && baseUrl === OPENAI_DEFAULT_URL) {
+                        baseUrl = OLLAMA_DEFAULT_URL;
+                      }
+                      onChangeAiConfig({ provider: id, baseUrl });
+                      setTestState({ status: 'idle' });
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </label>
+
+            <label className="setting-field">
+              <span>
+                {t('服务地址')}
+                <em className="setting-inline-hint">
+                  {aiConfig.provider === 'openai'
+                    ? t('OpenAI 兼容地址，通常以 /v1 结尾')
+                    : t('Ollama 默认地址')}
+                </em>
+              </span>
+              <input
+                className="setting-input"
+                value={aiConfig.baseUrl}
+                spellCheck={false}
+                placeholder={
+                  aiConfig.provider === 'openai'
+                    ? OPENAI_DEFAULT_URL
+                    : OLLAMA_DEFAULT_URL
+                }
+                onChange={(event) => {
+                  onChangeAiConfig({ baseUrl: event.target.value });
+                  setTestState({ status: 'idle' });
+                }}
+              />
+            </label>
+
+            <label className="setting-field">
+              <span>{t('模型')}</span>
+              <input
+                className="setting-input"
+                value={aiConfig.model}
+                spellCheck={false}
+                placeholder={
+                  aiConfig.provider === 'openai' ? 'gpt-4o-mini' : 'llama3.1'
+                }
+                onChange={(event) => {
+                  onChangeAiConfig({ model: event.target.value });
+                  setTestState({ status: 'idle' });
+                }}
+              />
+            </label>
+
+            {aiConfig.provider === 'openai' && (
+              <label className="setting-field">
+                <span>
+                  {t('API Key')}
+                  <em className="setting-inline-hint">
+                    {t('只保存在本机，不写进项目')}
+                  </em>
+                </span>
+                <input
+                  className="setting-input"
+                  type="password"
+                  value={aiConfig.apiKey}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t('本地服务可以留空')}
+                  onChange={(event) =>
+                    onChangeAiConfig({ apiKey: event.target.value })
+                  }
+                />
+              </label>
+            )}
+
+            <label className="setting-range">
+              <span>
+                {t('温度')} · {aiConfig.temperature.toFixed(1)}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.1}
+                value={aiConfig.temperature}
+                onChange={(event) =>
+                  onChangeAiConfig({ temperature: Number(event.target.value) })
+                }
+              />
+              <small>{t('数值越低越稳定，越高越发散。')}</small>
+            </label>
+
+            <div className="setting-test-row">
+              <button
+                className="ghost-button"
+                disabled={
+                  testState.status === 'testing' ||
+                  !aiConfig.baseUrl.trim() ||
+                  !aiConfig.model.trim()
+                }
+                onClick={async () => {
+                  setTestState({ status: 'testing' });
+                  try {
+                    const result = await testAiConnection(aiConfig);
+                    setTestState({
+                      status: 'ok',
+                      message:
+                        result.models.length > 0
+                          ? t('连接成功，找到 {count} 个模型', {
+                              count: result.models.length,
+                            })
+                          : t('连接成功'),
+                      models: result.models,
+                    });
+                  } catch (caught) {
+                    const code =
+                      caught instanceof Error ? caught.message : 'AI_UNKNOWN';
+                    const message =
+                      code === 'AI_NOT_CONFIGURED'
+                        ? t('请先填写服务地址和模型。')
+                        : code === 'AI_NETWORK'
+                          ? t('无法连接，请检查地址、代理或服务是否启动。')
+                          : code.startsWith('AI_HTTP ')
+                            ? `${t('连接失败')}：${code.slice(8)}`
+                            : t('连接失败');
+                    setTestState({ status: 'error', message });
+                  }
+                }}
+              >
+                {testState.status === 'testing'
+                  ? t('正在测试…')
+                  : t('测试连接')}
+              </button>
+              {testState.message && (
+                <span
+                  className={`setting-test-result ${testState.status}`}
+                >
+                  {testState.message}
+                </span>
+              )}
             </div>
+
+            {testState.models && testState.models.length > 0 && (
+              <label className="setting-field">
+                <span>{t('发现的模型')}</span>
+                <select
+                  className="setting-input"
+                  value={
+                    testState.models.includes(aiConfig.model)
+                      ? aiConfig.model
+                      : ''
+                  }
+                  onChange={(event) => {
+                    if (!event.target.value) return;
+                    onChangeAiConfig({ model: event.target.value });
+                  }}
+                >
+                  <option value="">{t('选择模型')}</option>
+                  {testState.models.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <p className="setting-note">
               {t(
-                '接入后会读取当前节点的内容文件，生成修改提案、预览差异，确认后再写回。API Key 只保存在本机设置里，不写进项目。',
+                '接入后会读取当前节点的内容，生成修改提案、预览差异，确认后再写回。API Key 只保存在本机设置里，不写进项目。',
               )}
             </p>
           </section>

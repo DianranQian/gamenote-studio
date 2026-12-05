@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Edge } from '@xyflow/react';
-import { ArrowLeftRight, Copy, Image as ImageIcon, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Bot, Copy, Image as ImageIcon, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import { isFileCapableNode } from './lib/node-files';
 import {
@@ -41,6 +41,7 @@ type InspectorProps = {
   onDeleteEdges?: () => void;
   contentFilesEnabled?: boolean;
   onFileBacked?: (id: string, fileBacked: boolean | undefined) => void;
+  onAi?: () => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -260,6 +261,7 @@ export function Inspector({
   onDeleteEdges,
   contentFilesEnabled = true,
   onFileBacked,
+  onAi,
 }: InspectorProps) {
   const { t } = useI18n();
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -594,6 +596,16 @@ export function Inspector({
           )}
 
           <div className="inspector-actions">
+            {onAi && isFileCapableNode(node) && (
+              <button
+                className="ghost-button ai-entry"
+                onClick={onAi}
+                title={t('用 AI 修改这个节点')}
+              >
+                <Bot size={14} />
+                {t('AI 修改')}
+              </button>
+            )}
             <button
               className="ghost-button"
               onClick={onDuplicate}

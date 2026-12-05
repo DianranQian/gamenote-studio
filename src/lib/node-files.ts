@@ -24,14 +24,14 @@ export type NodeContentFile = {
 };
 
 /** 正文放进 .md 的节点：key 是正文所在的 data 字段。 */
-const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
+export const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
   text: 'body',
   note: 'text',
   markdown: 'source',
 };
 
 /** 整体数据放进 .json 的结构化节点。媒体和画布节点继续内联。 */
-const JSON_CONTENT_KINDS = new Set<NodeKind>([
+export const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'ui',
   'level2d',
   'flow',
@@ -56,6 +56,22 @@ const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'formula',
   'custom',
 ]);
+
+/** 节点正文所在的 data 字段；只有文本类节点返回。 */
+export function markdownBodyKeyFor(node: AppNode): string | null {
+  const type = (node.type ?? 'text') as NodeKind;
+  return MARKDOWN_BODY_KEY[type] ?? null;
+}
+
+/** 内容文件格式；不支持内容文件化的节点返回 null。 */
+export function contentFormatForNode(
+  node: AppNode,
+): NodeContentFormat | null {
+  const type = (node.type ?? 'text') as NodeKind;
+  if (type in MARKDOWN_BODY_KEY) return 'md';
+  if (JSON_CONTENT_KINDS.has(type)) return 'json';
+  return null;
+}
 
 /** 这个类型的节点是否支持内容文件化。媒体、画布和分组不支持。 */
 export function isFileCapableNode(node: AppNode): boolean {
