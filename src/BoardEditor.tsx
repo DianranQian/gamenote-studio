@@ -88,7 +88,7 @@ function RowTools({
   );
 }
 
-function BuildPreview({ node }: { node: GameBoardNode }) {
+export function BuildPreview({ node }: { node: GameBoardNode }) {
   const shared = {
     id: node.id,
     selected: false,

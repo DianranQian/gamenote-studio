@@ -79,6 +79,7 @@ import { ProjectManager } from './ProjectManager';
 import { ProjectPanel } from './ProjectPanel';
 import { LevelEditor } from './LevelEditor';
 import { Scene3DEditor } from './Scene3DEditor';
+import { StructuredEditor } from './StructuredEditor';
 import { TextEditor } from './TextEditor';
 import { UiEditor } from './UiEditor';
 import { VideoPlayer } from './VideoPlayer';
@@ -692,6 +693,32 @@ const BOARD_WINDOW_TYPES = new Set([
 
 function isBoardWindowNode(node: AppNode): boolean {
   return BOARD_WINDOW_TYPES.has(node.type ?? '');
+}
+
+const STRUCTURED_WINDOW_TYPES = new Set([
+  'flow',
+  'dialogue',
+  'skilltree',
+  'worldmap',
+  'timeline',
+  'loop',
+  'relationship',
+  'architecture',
+  'statemachine',
+  'erd',
+  'userflow',
+  'componenttree',
+  'character',
+  'quest',
+  'item',
+  'userstory',
+  'api',
+  'testcase',
+  'custom',
+]);
+
+function isStructuredWindowNode(node: AppNode): boolean {
+  return STRUCTURED_WINDOW_TYPES.has(node.type ?? '');
 }
 
 function isTextWindowNode(node: AppNode): boolean {
@@ -5091,7 +5118,15 @@ export default function Workspace() {
                 onClose={() => closeEditorWindow(node.id)}
               />
             )}
-            {isBoardWindowNode(node) && (
+            {isStructuredWindowNode(node) && (
+              <StructuredEditor
+                node={node as GameBoardNode}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {isBoardWindowNode(node) && !isStructuredWindowNode(node) && (
               <BoardEditor
                 node={node as GameBoardNode}
                 active={active}

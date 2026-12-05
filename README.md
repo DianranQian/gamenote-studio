@@ -163,6 +163,17 @@ npm run desktop:build:win
 
 ![精灵动画与 3D 关卡节点](docs/screenshots/sprite-level3d.jpg)
 
+**结构化节点**
+
+![结构化节点编辑器](docs/screenshots/structured-editor.jpg)
+
+- 流程、对话、技能树、世界地图、时间线、循环 / 关系 / 架构 / 状态机 / ERD / 用户流程 / 组件树、角色卡、任务卡、物品卡、用户故事、API、测试用例和自定义模组，共用同一套三栏编辑器。
+- 左侧是条目列表：可以搜索、拖拽排序、用 `Alt + ↑↓` 调整顺序、`Delete` 删除；中间的预览会随修改实时更新，右侧只显示当前条目的字段。
+- 新增、删除和排序都进入编辑器草稿；`Ctrl/Cmd + Z` / `Ctrl/Cmd + Y` 只撤销编辑器里的修改，保存后才写回画布。
+- 保存前会校验必填、数值范围和引用关系；出错时点错误项会跳到具体条目和字段，不会只弹一个笼统的“保存失败”。
+- 数据表仍是专用表格编辑器，数值曲线仍是曲线编辑器；其余结构化节点都不再各写一套弹窗。
+- 旧画布缺字段时会在读取时补空数组，打开不会白屏。
+
 ## 字体
 
 界面手写体使用 [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile)，通过 `@fontsource/zcool-kuaile` 随应用本地分发，许可证是 SIL Open Font License 1.1。许可证全文在 [`public/licenses/OFL-ZCOOL-KuaiLe.txt`](public/licenses/OFL-ZCOOL-KuaiLe.txt)。

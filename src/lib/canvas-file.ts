@@ -29,32 +29,115 @@ export type CanvasDocument = {
  * 旧版把可编辑体块存在 model3d.scene 里。拆出 level3d 后，
  * 读取时把这些节点转成 3D 关卡；纯 GLB 预览节点保持不变。
  */
+const STRUCTURED_DIAGRAM_TYPES = new Set([
+  'loop',
+  'relationship',
+  'architecture',
+  'statemachine',
+  'erd',
+  'userflow',
+  'componenttree',
+]);
+
+const STRUCTURED_SHEET_TYPES = new Set([
+  'character',
+  'quest',
+  'item',
+  'userstory',
+  'api',
+  'testcase',
+  'custom',
+]);
+
+/**
+ * 旧版结构化节点可能缺字段。缺数组时补空数组，
+ * 否则预览（例如 sections.slice）会在打开旧画布时直接报错。
+ */
 export function migrateLegacyNodes(nodes: AppNode[]): AppNode[] {
   return nodes.map((node) => {
-    if (node.type !== 'model3d') return node;
-    const data = node.data as {
-      label?: string;
-      scene?: unknown;
-      src?: unknown;
-      ref?: unknown;
-    };
-    if (!Array.isArray(data.scene)) return node;
-    // 空场景 + 已有 GLB 时，旧节点实际显示的是模型预览，保持原样。
-    if (!data.scene.length && typeof data.src === 'string' && data.src) {
-      return node;
+    if (node.type === 'model3d') {
+      const data = node.data as {
+        label?: string;
+        scene?: unknown;
+        src?: unknown;
+        ref?: unknown;
+      };
+      if (!Array.isArray(data.scene)) return node;
+      // 空场景 + 已有 GLB 时，旧节点实际显示的是模型预览，保持原样。
+      if (!data.scene.length && typeof data.src === 'string' && data.src) {
+        return node;
+      }
+      return {
+        ...node,
+        type: 'level3d',
+        data: {
+          label:
+            typeof data.label === 'string' && data.label !== '3D 预览'
+              ? data.label
+              : '3D 关卡',
+          scene: data.scene,
+          ref: data.ref,
+        },
+      } as AppNode;
     }
-    return {
-      ...node,
-      type: 'level3d',
-      data: {
-        label:
-          typeof data.label === 'string' && data.label !== '3D 预览'
-            ? data.label
-            : '3D 关卡',
-        scene: data.scene,
-        ref: data.ref,
-      },
-    } as AppNode;
+
+    const data = node.data as Record<string, unknown>;
+    let patch: Record<string, unknown> | null = null;
+    const ensureArray = (key: string) => {
+      if (Array.isArray(data[key])) return;
+      patch ??= {};
+      patch[key] = [];
+    };
+    const ensureString = (key: string) => {
+      if (typeof data[key] === 'string') return;
+      patch ??= {};
+      patch[key] = '';
+    };
+
+    switch (node.type) {
+      case 'flow':
+        ensureArray('steps');
+        break;
+      case 'dialogue':
+        ensureArray('lines');
+        ensureArray('choices');
+        break;
+      case 'skilltree':
+        ensureArray('skills');
+        break;
+      case 'worldmap':
+        ensureArray('regions');
+        break;
+      case 'timeline':
+        ensureArray('phases');
+        break;
+      case 'datatable':
+        ensureArray('columns');
+        ensureArray('rows');
+        break;
+      case 'formula':
+        ensureArray('values');
+        ensureString('formula');
+        ensureString('xLabel');
+        ensureString('yLabel');
+        break;
+      default:
+        if (STRUCTURED_DIAGRAM_TYPES.has(node.type ?? '')) {
+          ensureArray('items');
+          ensureArray('links');
+        } else if (STRUCTURED_SHEET_TYPES.has(node.type ?? '')) {
+          ensureArray('sections');
+          ensureArray('tags');
+          ensureString('subtitle');
+          if (typeof data.accent !== 'string') {
+            patch ??= {};
+            patch.accent = '#cf755e';
+          }
+        }
+    }
+
+    if (!patch) return node;
+    return { ...node, data: { ...data, ...patch } } as AppNode;
   });
 }
 

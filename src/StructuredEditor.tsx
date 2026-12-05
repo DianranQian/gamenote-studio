@@ -1,0 +1,513 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  GripVertical,
+  Plus,
+  Redo2,
+  Search,
+  Shapes,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import type { GameBoardNode } from './types';
+import { EditorShell } from './EditorShell';
+import { useEditorDraft } from './lib/editor-draft';
+import { translate as t } from './lib/i18n';
+import { BuildPreview } from './BoardEditor';
+import { buildStructuredSpec } from './structured-specs';
+import type {
+  StructuredData,
+  StructuredError,
+  StructuredItem,
+} from './structured-shared';
+
+type StructuredEditorProps = {
+  node: GameBoardNode;
+  onChange: (id: string, patch: Record<string, unknown>) => void;
+  onClose: () => void;
+  active?: boolean;
+};
+
+const TEXT_ENTRY = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+export function StructuredEditor({
+  node,
+  onChange,
+  onClose,
+  active = true,
+}: StructuredEditorProps) {
+  const initial = useMemo(
+    () => JSON.parse(JSON.stringify(node.data)) as StructuredData,
+    // 只在打开某个节点时初始化一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.id],
+  );
+  const initialSpec = useMemo(
+    () => buildStructuredSpec(node.type, initial),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.id, node.type],
+  );
+  const [selectedId, setSelectedId] = useState(
+    () => initialSpec?.items[0]?.id ?? '',
+  );
+  const [query, setQuery] = useState('');
+  const [errors, setErrors] = useState<StructuredError[]>([]);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const fieldsRef = useRef<HTMLDivElement>(null);
+
+  const { draft, dirty, canUndo, canRedo, update, undo, redo } =
+    useEditorDraft(initial);
+
+  const spec = useMemo(
+    () => buildStructuredSpec(node.type, draft),
+    [draft, node.type],
+  );
+
+  const draftNode = useMemo(
+    () => ({ ...node, data: draft } as GameBoardNode),
+    [draft, node],
+  );
+
+  const items = useMemo(() => spec?.items ?? [], [spec]);
+  const selected =
+    items.find((item) => item.id === selectedId) ?? items[0] ?? null;
+  const selectedIndex = selected
+    ? items.findIndex((item) => item.id === selected.id)
+    : -1;
+
+  const filteredItems = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword || !spec) return items;
+    return items.filter((item) =>
+      [
+        spec.itemLabel(item),
+        spec.itemMeta?.(item) ?? '',
+        spec.itemSearch?.(item) ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(keyword),
+    );
+  }, [items, query, spec]);
+
+  const edit = useCallback(
+    (patch: StructuredData) => {
+      setErrors([]);
+      update(patch);
+    },
+    [update],
+  );
+
+  const setItems = useCallback(
+    (next: StructuredItem[]) => {
+      if (!spec) return;
+      edit({ [spec.itemsKey]: next });
+    },
+    [edit, spec],
+  );
+
+  const updateItem = useCallback(
+    (id: string, patch: StructuredData) => {
+      if (!spec) return;
+      setItems(
+        spec.items.map((item) =>
+          item.id === id ? { ...item, ...patch } : item,
+        ),
+      );
+    },
+    [setItems, spec],
+  );
+
+  const addItem = useCallback(() => {
+    if (!spec) return;
+    const item = spec.createItem();
+    setItems([...spec.items, item]);
+    setSelectedId(item.id);
+    setQuery('');
+  }, [setItems, spec]);
+
+  const removeItem = useCallback(
+    (id: string) => {
+      if (!spec) return;
+      const index = spec.items.findIndex((item) => item.id === id);
+      const remaining = spec.items.filter((item) => item.id !== id);
+      if (spec.removeItem) edit(spec.removeItem(draft, id));
+      else setItems(remaining);
+      const next = remaining[Math.min(index, remaining.length - 1)];
+      setSelectedId(next?.id ?? '');
+    },
+    [draft, edit, setItems, spec],
+  );
+
+  const moveItem = useCallback(
+    (fromId: string, toId: string) => {
+      if (!spec || fromId === toId) return;
+      const from = spec.items.findIndex((item) => item.id === fromId);
+      const to = spec.items.findIndex((item) => item.id === toId);
+      if (from < 0 || to < 0) return;
+      const next = [...spec.items];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      setItems(next);
+    },
+    [setItems, spec],
+  );
+
+  const moveSelected = useCallback(
+    (delta: number) => {
+      if (!spec || !selected) return;
+      const target = spec.items[selectedIndex + delta];
+      if (!target) return;
+      moveItem(selected.id, target.id);
+    },
+    [moveItem, selected, selectedIndex, spec],
+  );
+
+  const focusError = useCallback((error: StructuredError) => {
+    if (error.itemId) setSelectedId(error.itemId);
+    if (!error.field) return;
+    window.setTimeout(() => {
+      fieldsRef.current
+        ?.querySelector<HTMLElement>(`[data-field="${error.field}"]`)
+        ?.focus();
+    }, 30);
+  }, []);
+
+  const close = useCallback(() => {
+    if (dirty && !window.confirm(t('有未保存的修改，确定关闭吗？'))) return;
+    onClose();
+  }, [dirty, onClose]);
+
+  const save = useCallback(() => {
+    const nextErrors = spec?.validate?.(draft) ?? [];
+    if (nextErrors.length) {
+      setErrors(nextErrors);
+      const first = nextErrors[0];
+      if (first.itemId) setSelectedId(first.itemId);
+      window.setTimeout(() => {
+        fieldsRef.current
+          ?.querySelector<HTMLElement>(`[data-field="${first.field ?? ''}"]`)
+          ?.focus();
+      }, 30);
+      return;
+    }
+    onChange(node.id, draft);
+    onClose();
+  }, [draft, node.id, onChange, onClose, spec]);
+
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        (target && TEXT_ENTRY.has(target.tagName)) ||
+        target?.isContentEditable;
+      if (typing) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, redo, undo]);
+
+  const onListKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement;
+      if (TEXT_ENTRY.has(target.tagName)) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (event.altKey) {
+          moveSelected(event.key === 'ArrowDown' ? 1 : -1);
+          return;
+        }
+        const index = filteredItems.findIndex(
+          (item) => item.id === selected?.id,
+        );
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const next =
+          filteredItems[
+            Math.min(
+              filteredItems.length - 1,
+              Math.max(0, (index < 0 ? 0 : index) + delta),
+            )
+          ];
+        if (next) setSelectedId(next.id);
+        return;
+      }
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        selected
+      ) {
+        event.preventDefault();
+        removeItem(selected.id);
+        return;
+      }
+      if (
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        (event.key === 'n' || event.key === 'N')
+      ) {
+        event.preventDefault();
+        addItem();
+      }
+    },
+    [addItem, filteredItems, moveSelected, removeItem, selected],
+  );
+
+  if (!spec) return null;
+
+  return (
+    <EditorShell
+      title={spec.title}
+      icon={<Shapes size={15} />}
+      typeClass={spec.typeClass}
+      ariaLabel={spec.title}
+      source={`${spec.subtitle} · ${items.length} ${t('个条目')}`}
+      panelClassName="text-editor"
+      className="structured-editor"
+      bodyClassName="structured-editor-body"
+      onClose={close}
+      onSave={save}
+      saveLabel={t('保存')}
+      footerHint={t(
+        '拖左侧排序 · 方向键切换 · Alt + ↑↓ 移动 · Delete 删除 · Ctrl/Cmd+Enter 保存',
+      )}
+      dirty={dirty}
+      active={active}
+    >
+      <aside className="structured-list">
+        <header className="structured-list-head">
+          <div>
+            <strong>{t('条目')}</strong>
+            <span>{items.length}</span>
+          </div>
+          <button
+            type="button"
+            className="structured-icon-button accent"
+            onClick={addItem}
+            title={spec.addLabel}
+          >
+            <Plus size={14} />
+          </button>
+        </header>
+
+        <label className="structured-search">
+          <Search size={13} />
+          <input
+            value={query}
+            placeholder={t('搜索条目')}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+
+        <div
+          className="structured-items"
+          role="listbox"
+          tabIndex={0}
+          aria-label={t('条目列表')}
+          onKeyDown={onListKeyDown}
+        >
+          {filteredItems.length === 0 ? (
+            <p className="structured-empty">
+              {query.trim() ? t('没有匹配的条目') : spec.emptyLabel}
+            </p>
+          ) : (
+            filteredItems.map((item) => {
+              const activeItem = item.id === selected?.id;
+              return (
+                <div
+                  key={item.id}
+                  className={`structured-item ${
+                    activeItem ? 'active' : ''
+                  } ${dropTargetId === item.id ? 'drop-target' : ''}`}
+                  draggable
+                  onDragStart={(event) => {
+                    setDraggingId(item.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', item.id);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    if (dropTargetId !== item.id) setDropTargetId(item.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dropTargetId === item.id) setDropTargetId(null);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const from =
+                      draggingId ??
+                      event.dataTransfer.getData('text/plain');
+                    if (from) moveItem(from, item.id);
+                    setDraggingId(null);
+                    setDropTargetId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingId(null);
+                    setDropTargetId(null);
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="structured-item-main"
+                    role="option"
+                    aria-selected={activeItem}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    <GripVertical size={13} className="structured-grip" />
+                    <span className="structured-item-text">
+                      <strong>{spec.itemLabel(item)}</strong>
+                      {spec.itemMeta && <small>{spec.itemMeta(item)}</small>}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="structured-icon-button danger structured-item-remove"
+                    title={t('删除条目')}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      removeItem(item.id);
+                    }}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <footer className="structured-list-foot">
+          <button
+            type="button"
+            className="structured-icon-button"
+            onClick={undo}
+            disabled={!canUndo}
+            title={t('撤销')}
+          >
+            <Undo2 size={13} />
+          </button>
+          <button
+            type="button"
+            className="structured-icon-button"
+            onClick={redo}
+            disabled={!canRedo}
+            title={t('重做')}
+          >
+            <Redo2 size={13} />
+          </button>
+          <span>
+            {selectedIndex >= 0 ? selectedIndex + 1 : 0} / {items.length}
+          </span>
+        </footer>
+      </aside>
+
+      <div className="board-editor-stage structured-preview">
+        <BuildPreview node={draftNode} />
+      </div>
+
+      <aside className="structured-fields" ref={fieldsRef}>
+        <header className="structured-fields-head">
+          <div>
+            <strong>
+              {selected ? spec.itemLabel(selected) : t('未选择条目')}
+            </strong>
+            <span>{selected ? spec.itemMeta?.(selected) : spec.emptyLabel}</span>
+          </div>
+          <div className="structured-fields-actions">
+            <button
+              type="button"
+              className="structured-icon-button"
+              onClick={() => moveSelected(-1)}
+              disabled={selectedIndex <= 0}
+              title={t('上移条目')}
+            >
+              <ArrowUp size={13} />
+            </button>
+            <button
+              type="button"
+              className="structured-icon-button"
+              onClick={() => moveSelected(1)}
+              disabled={selectedIndex < 0 || selectedIndex >= items.length - 1}
+              title={t('下移条目')}
+            >
+              <ArrowDown size={13} />
+            </button>
+            <button
+              type="button"
+              className="structured-icon-button danger"
+              onClick={() => selected && removeItem(selected.id)}
+              disabled={!selected}
+              title={t('删除条目')}
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        </header>
+
+        {errors.length > 0 && (
+          <div className="structured-errors" role="alert">
+            <strong>
+              {t('保存前还有 {count} 个问题', { count: errors.length })}
+            </strong>
+            <ul>
+              {errors.map((error, index) => (
+                <li key={`${error.itemId ?? 'global'}-${index}`}>
+                  <button type="button" onClick={() => focusError(error)}>
+                    {error.message}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {spec.topFields && (
+          <section className="structured-group">
+            <span className="structured-group-title">{t('节点信息')}</span>
+            {spec.topFields(draft, edit)}
+          </section>
+        )}
+
+        <section className="structured-group">
+          <span className="structured-group-title">{t('当前条目')}</span>
+          {selected ? (
+            spec.renderFields(
+              selected,
+              (patch) => updateItem(selected.id, patch),
+              { items },
+            )
+          ) : (
+            <p className="structured-empty">{spec.emptyLabel}</p>
+          )}
+        </section>
+
+        {spec.renderExtras && (
+          <section className="structured-group">
+            <span className="structured-group-title">{t('其他')}</span>
+            {spec.renderExtras(draft, edit, { items, selected })}
+          </section>
+        )}
+      </aside>
+    </EditorShell>
+  );
+}

@@ -53,16 +53,18 @@ export function useEditorDraft<T>(
 
   const update = useCallback(
     (patch: Partial<T> | ((current: T) => T)) => {
+      // 副作用放在 updater 外面：StrictMode 会双调用 updater，
+      // 在里面改 ref 会让第二次调用把这次修改误判成“合并”。
+      const now = Date.now();
+      const push = now - lastPushRef.current > coalesceMs;
+      if (push) lastPushRef.current = now;
+
       setState((current) => {
         const next =
           typeof patch === 'function'
             ? patch(current.draft)
             : { ...current.draft, ...patch };
         if (serialize(next) === serialize(current.draft)) return current;
-
-        const now = Date.now();
-        const push = now - lastPushRef.current > coalesceMs;
-        if (push) lastPushRef.current = now;
 
         return {
           ...current,
@@ -79,9 +81,9 @@ export function useEditorDraft<T>(
 
   const replace = useCallback(
     (next: T) => {
+      lastPushRef.current = 0;
       setState((current) => {
         if (serialize(next) === serialize(current.draft)) return current;
-        lastPushRef.current = 0;
         return {
           ...current,
           draft: next,
@@ -103,10 +105,10 @@ export function useEditorDraft<T>(
   }, []);
 
   const undo = useCallback(() => {
+    lastPushRef.current = 0;
     setState((current) => {
       if (current.past.length === 0) return current;
       const previous = current.past[current.past.length - 1];
-      lastPushRef.current = 0;
       return {
         ...current,
         draft: previous,
@@ -117,10 +119,10 @@ export function useEditorDraft<T>(
   }, []);
 
   const redo = useCallback(() => {
+    lastPushRef.current = 0;
     setState((current) => {
       if (current.future.length === 0) return current;
       const next = current.future[0];
-      lastPushRef.current = 0;
       return {
         ...current,
         draft: next,
