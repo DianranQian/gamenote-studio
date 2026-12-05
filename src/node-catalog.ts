@@ -111,7 +111,7 @@ export const NODE_CATALOG: NodeCatalogItem[] = [
     kind: 'model3d',
     label: '3D 模型',
     shortLabel: '3D',
-    description: 'GLB / glTF 模型预览与旋转查看。',
+    description: 'GLB 预览，以及可编辑的 3D 体块场景。',
     category: 'media',
     icon: Box,
     shortcut: '3',

@@ -4,7 +4,13 @@
 
 **GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one infinite canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds. The interface switches between Chinese and English from Settings.
 
-界面是童话手账风：奶油纸张、暖色墨水、蜂蜜 / 珊瑚 / 叶子三种强调色、虚线接缝和不规则卡片。
+界面是童话手账风：奶油纸张、暖色墨水、蜂蜜 / 珊瑚 / 叶子三种强调色、虚线接缝和不规则卡片。设置里另有深色和素白两套主题，以及会收窄侧栏的紧凑密度。
+
+![游戏手记主界面](docs/screenshots/hero.jpg)
+
+| 纸墨 | 深色 | 素白 |
+| --- | --- | --- |
+| ![纸墨主题](docs/screenshots/hero.jpg) | ![深色主题](docs/screenshots/theme-dark.jpg) | ![素白主题](docs/screenshots/theme-light.jpg) |
 
 ## 功能
 
@@ -12,7 +18,9 @@
 - **多项目隔离**：每个接入的文件夹就是一个独立项目，各自拥有自己的画布，切换项目不会串图；项目之间在资源面板里有明确分界。
 - **多画布**：一个项目里可以有多张画布，支持子画布跳转和面包屑返回。
 - **中英双语**：在设置里切换中文 / English，立即生效并记住选择；节点库、检查器、编辑器与操作提示都会跟随。
+- **三套主题与界面密度**：纸墨、深色、素白三套色调；舒适 / 紧凑两档密度，紧凑模式会收窄顶栏、工具栏和侧栏，给画布留出更多空间。
 - **31 种节点**：文本、便签、Markdown、图片、3D、2D 关卡、音频、视频、画布，以及角色、任务、物品、流程、对话、技能树、地图、数据表、时间线、用户故事、架构、状态机、API、ERD、用户流程、组件树、测试用例、UI 布局和自定义模组。
+- **手动编辑每个节点**：2D 关卡有瓦片画笔、橡皮、填充、调色板和增删行列；3D 场景可以在网格里摆放体块、移动旋转缩放、换颜色和复制删除。AI 只是加速器，不是前置条件。
 - **双向连线**：支持两条独立方向的线，各自写方向文字，中间再写共享关系名。
 - **检查器**：节点、分组、连线、线段的属性都可以单独编辑。
 - **内容文件化**：开启后节点正文写入 `nodes/*.md` / `nodes/*.json`，画布文件只保留布局、连线和引用；可以全局开关，也可以单节点覆盖。
@@ -89,6 +97,36 @@ npm run desktop:build:win
 
 桌面版内部用 `127.0.0.1:47831` 加载本地资源，端口固定是为了让 IndexedDB 里记住的文件夹句柄在下次启动时还能恢复。只监听本机，不对外网开放。
 
+## 手动编辑节点
+
+双击节点正文、点节点头部的「编辑」，或在检查器里点对应入口，就能直接编辑。手动编辑和 AI 提案走同一条保存管线，最终都写回节点数据。
+
+**2D 关卡**
+
+![2D 关卡编辑器](docs/screenshots/level-editor.jpg)
+
+- 瓦片网格：拖动涂格子，Alt + 点击吸取角色。
+- 调色板：地面、平台、水域 / 信息、墙体、植被、重点 / 出生点、事件 / 记忆。
+- 工具：画笔、橡皮、填充、内部撤销 / 重做、清空。
+- 地图尺寸可改宽高；可以导出 `.glevel.json`，也可以直接写回 `level2d` 节点。
+- 节点数据保持 `{ label, rows, legend, ref }`，旧地图不需要迁移。
+
+**3D 场景**
+
+![3D 场景编辑器](docs/screenshots/scene-editor.jpg)
+
+- 在设计阶段摆体块：方块、圆柱、圆锥、球体。
+- 拖拽轴移动 / 旋转 / 缩放，支持 0.5 格吸附、顶视 / 前视 / 45° 相机和聚焦。
+- 支持选中、复制、删除、换颜色和清空；保存为节点里的 `scene` 数组。
+- 没有 `scene` 的旧节点继续显示原来的 GLB 或品牌小岛，不会被破坏。
+- 这是 blockout（体块草图），不是建模、地形或物理系统。
+
+## 字体
+
+界面手写体使用 [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile)，通过 `@fontsource/zcool-kuaile` 随应用本地分发，许可证是 SIL Open Font License 1.1。许可证全文在 [`public/licenses/OFL-ZCOOL-KuaiLe.txt`](public/licenses/OFL-ZCOOL-KuaiLe.txt)。
+
+`Noto Serif SC` 只作为系统字体回退名写在 CSS 里，仓库和安装包里都不包含这份字体文件；如果系统没有，就继续用宋体 / 系统衬线字体。应用没有引用任何需要额外授权的商业字体。
+
 ## 项目文件夹与内容存储
 
 顶栏「管理」→「接入文件夹」，选择一个游戏工程、代码仓库或素材文件夹。应用只读取文件夹内容，不复制资源。
@@ -124,6 +162,16 @@ npm run desktop:build:win
 
 两个文件夹都可以直接用「接入文件夹」打开，也可以双击里面的 `canvas.gnote.json`。
 示例只读取、不复制，里面的文件就是普通文件，可以直接用编辑器改。
+
+## MCP：让其他 AI 软件直接读写项目
+
+仓库里带一个本地 MCP 服务，Claude Desktop、Cursor、VS Code 等 MCP 客户端可以直接读取和修改项目文件，而不需要打开游戏手记。
+
+```bash
+npm run mcp -- /path/to/project
+```
+
+它只操作 `canvas.gnote.json`、`canvases/*.gnote.json` 和 `nodes/*.md|json`，支持列出画布、读写节点、创建 / 更新 / 删除节点、连线、搜索，以及查看 31 种节点的示例数据。完整配置见 [`mcp/README.md`](mcp/README.md)。
 
 ## 支持 / Support
 

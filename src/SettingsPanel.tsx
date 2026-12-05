@@ -5,6 +5,8 @@ import {
   Languages,
   ListOrdered,
   Lock,
+  Palette,
+  Rows3,
   Settings2,
   Sparkles,
   Spline,
@@ -19,6 +21,12 @@ import {
   testAiConnection,
   type AiConfig,
 } from './lib/ai';
+import {
+  UI_DENSITIES,
+  UI_THEMES,
+  type UiDensity,
+  type UiTheme,
+} from './lib/ui-prefs';
 
 type SettingsPanelProps = {
   onClose: () => void;
@@ -35,6 +43,10 @@ type SettingsPanelProps = {
   edgeVisual: EdgeVisual;
   onChangeEdgeVisual: (patch: Partial<EdgeVisual>) => void;
   onApplyEdgeVisualToAll: () => void;
+  uiTheme: UiTheme;
+  onChangeUiTheme: (theme: UiTheme) => void;
+  uiDensity: UiDensity;
+  onChangeUiDensity: (density: UiDensity) => void;
   aiConfig: AiConfig;
   onChangeAiConfig: (patch: Partial<AiConfig>) => void;
 };
@@ -102,6 +114,10 @@ export function SettingsPanel({
   edgeVisual,
   onChangeEdgeVisual,
   onApplyEdgeVisualToAll,
+  uiTheme,
+  onChangeUiTheme,
+  uiDensity,
+  onChangeUiDensity,
   aiConfig,
   onChangeAiConfig,
 }: SettingsPanelProps) {
@@ -171,6 +187,64 @@ export function SettingsPanel({
               >
                 English
               </button>
+            </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Palette size={15} />
+              <div>
+                <strong>{t('界面主题')}</strong>
+                <small>{t('切换整体色调，立即生效并保存在本机。')}</small>
+              </div>
+            </header>
+
+            <div className="setting-theme-grid">
+              {UI_THEMES.map((theme) => (
+                <button
+                  key={theme.id}
+                  className={`setting-theme ${
+                    uiTheme === theme.id ? 'active' : ''
+                  }`}
+                  onClick={() => onChangeUiTheme(theme.id)}
+                  title={t(theme.hint)}
+                >
+                  <span className="setting-theme-swatch" aria-hidden>
+                    {theme.swatch.map((color) => (
+                      <i key={color} style={{ background: color }} />
+                    ))}
+                  </span>
+                  <span className="setting-theme-copy">
+                    <strong>{t(theme.label)}</strong>
+                    <small>{t(theme.hint)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Rows3 size={15} />
+              <div>
+                <strong>{t('界面密度')}</strong>
+                <small>
+                  {t('紧凑模式会收窄顶栏和侧栏，给画布留出更多空间。')}
+                </small>
+              </div>
+            </header>
+
+            <div className="setting-segment">
+              {UI_DENSITIES.map((density) => (
+                <button
+                  key={density.id}
+                  className={uiDensity === density.id ? 'active' : ''}
+                  onClick={() => onChangeUiDensity(density.id)}
+                  title={t(density.hint)}
+                >
+                  {t(density.label)}
+                </button>
+              ))}
             </div>
           </section>
 

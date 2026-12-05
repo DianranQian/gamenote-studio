@@ -51,10 +51,24 @@ export type NoteData = {
 };
 export type ImageData = { src: string; alt: string; ref?: SourceRef };
 export type MarkdownData = { source: string; editing: boolean; ref?: SourceRef };
+export type SceneObjectKind = 'box' | 'cylinder' | 'cone' | 'sphere';
+
+export type SceneObject = {
+  id: string;
+  kind: SceneObjectKind;
+  name: string;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: [number, number, number];
+  color: string;
+};
+
 export type Model3DData = {
   label: string;
   src?: string;
   name?: string;
+  /** 设计阶段的 3D 场景对象；没有时继续显示品牌小岛或 GLB。 */
+  scene?: SceneObject[];
   ref?: SourceRef;
 };
 export type Level2DData = {

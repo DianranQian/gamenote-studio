@@ -49,6 +49,7 @@ import type {
 import { renderMarkdown } from './lib/markdown';
 import { parseLevelText } from './lib/project';
 import { DEFAULT_ROLE, LEVEL_MAP, ROLE_COLORS } from './lib/level';
+import { buildSceneGroup } from './lib/scene3d';
 import { readImageFile } from './lib/image';
 import { useCanvasNav } from './canvas-nav';
 import { useEditor } from './editor-nav';
@@ -822,6 +823,7 @@ export const Model3DNodeView = memo(function Model3DNodeView({
   selected,
 }: NodeProps<Model3DNode>) {
   const { updateNodeData } = useReactFlow();
+  const openEditor = useEditor();
   const hostRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<'empty' | 'loading' | 'ready' | 'error'>(
@@ -1039,6 +1041,18 @@ export const Model3DNodeView = memo(function Model3DNodeView({
     /* 载入内容 ------------------------------------------------------ */
 
     const load = async () => {
+      if (data.scene?.length) {
+        subject.add(buildSceneGroup(data.scene));
+        const grid = new THREE.GridHelper(12, 24, 0xc9a077, 0xe3d2b8);
+        const gridMaterial = grid.material as THREE.Material;
+        gridMaterial.transparent = true;
+        gridMaterial.opacity = 0.6;
+        stage.add(grid);
+        setStatus('ready');
+        frameCamera();
+        return;
+      }
+
       if (!data.src) {
         buildDiorama();
         setStatus('empty');
@@ -1150,21 +1164,23 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       scene.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.geometry.dispose();
-          const material = child.material;
-          if (Array.isArray(material)) {
-            material.forEach((item) => item.dispose());
-          } else {
-            material.dispose();
-          }
+        const renderable = child as THREE.Mesh & {
+          geometry?: THREE.BufferGeometry;
+          material?: THREE.Material | THREE.Material[];
+        };
+        renderable.geometry?.dispose();
+        const material = renderable.material;
+        if (Array.isArray(material)) {
+          material.forEach((item) => item.dispose());
+        } else {
+          material?.dispose();
         }
       });
       shadowTexture.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [data.src]);
+  }, [data.src, data.scene]);
 
   const applyModelFile = async (file: File) => {
     try {
@@ -1191,15 +1207,29 @@ export const Model3DNodeView = memo(function Model3DNodeView({
         <span>{data.name || data.label}</span>
         <button
           className="node-action nodrag"
-          onClick={() => fileRef.current?.click()}
-          title={data.src ? t('替换成另一个 GLB') : t('载入本地 GLB / glTF 模型')}
+          onClick={() => openEditor(id)}
+          title={t('打开 3D 场景编辑器')}
         >
-          {data.src ? t('换模型') : t('载入 GLB')}
+          {t('编辑')}
         </button>
+        {!data.scene?.length && (
+          <button
+            className="node-action nodrag"
+            onClick={() => fileRef.current?.click()}
+            title={data.src ? t('替换成另一个 GLB') : t('载入本地 GLB / glTF 模型')}
+          >
+            {data.src ? t('换模型') : t('载入 GLB')}
+          </button>
+        )}
       </div>
       <div
         ref={hostRef}
         className="model-host nodrag"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          openEditor(id);
+        }}
+        title={t('拖动旋转 · 双击打开 3D 场景编辑器')}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) {
             event.preventDefault();
@@ -1222,7 +1252,9 @@ export const Model3DNodeView = memo(function Model3DNodeView({
             : status === 'error'
               ? error || t('模型读取失败 · 显示示例小岛')
               : status === 'ready'
-                ? data.name || t('拖拽旋转 · 滚轮缩放画布')
+                ? data.scene?.length
+                  ? t('{count} 个对象 · 双击编辑', { count: data.scene.length })
+                  : data.name || t('拖拽旋转 · 滚轮缩放画布')
                 : t('拖入 .glb 或点「载入 GLB」')}
         </span>
       </div>

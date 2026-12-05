@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Edge } from '@xyflow/react';
-import { ArrowLeftRight, Bot, Copy, Grid3x3, Image as ImageIcon, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Bot, Box, Copy, Grid3x3, Image as ImageIcon, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import { isFileCapableNode } from './lib/node-files';
 import {
@@ -43,6 +43,7 @@ type InspectorProps = {
   onFileBacked?: (id: string, fileBacked: boolean | undefined) => void;
   onAi?: () => void;
   onOpenLevelEditor?: () => void;
+  onOpenSceneEditor?: () => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -264,6 +265,7 @@ export function Inspector({
   onFileBacked,
   onAi,
   onOpenLevelEditor,
+  onOpenSceneEditor,
 }: InspectorProps) {
   const { t } = useI18n();
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -598,6 +600,16 @@ export function Inspector({
           )}
 
           <div className="inspector-actions">
+            {onOpenSceneEditor && node.type === 'model3d' && (
+              <button
+                className="ghost-button scene-entry"
+                onClick={onOpenSceneEditor}
+                title={t('打开 3D 场景编辑器')}
+              >
+                <Box size={14} />
+                {t('编辑场景')}
+              </button>
+            )}
             {onOpenLevelEditor && node.type === 'level2d' && (
               <button
                 className="ghost-button level-entry"

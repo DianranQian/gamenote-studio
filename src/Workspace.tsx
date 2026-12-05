@@ -75,6 +75,7 @@ import { NodeLibrary } from './NodeLibrary';
 import { ProjectManager } from './ProjectManager';
 import { ProjectPanel } from './ProjectPanel';
 import { LevelEditor } from './LevelEditor';
+import { Scene3DEditor } from './Scene3DEditor';
 import { TextEditor } from './TextEditor';
 import { UiEditor } from './UiEditor';
 import { VideoPlayer } from './VideoPlayer';
@@ -120,6 +121,16 @@ import {
   markdownBodyKeyFor,
 } from './lib/node-files';
 import { SettingsPanel } from './SettingsPanel';
+import {
+  applyUiDensity,
+  applyUiTheme,
+  DENSITY_KEY,
+  loadUiDensity,
+  loadUiTheme,
+  THEME_KEY,
+  type UiDensity,
+  type UiTheme,
+} from './lib/ui-prefs';
 import {
   loadAiConfig,
   saveAiConfig,
@@ -674,6 +685,8 @@ export default function Workspace() {
   );
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [uiTheme, setUiTheme] = useState<UiTheme>(loadUiTheme);
+  const [uiDensity, setUiDensity] = useState<UiDensity>(loadUiDensity);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [projectBusy, setProjectBusy] = useState(false);
@@ -682,6 +695,7 @@ export default function Workspace() {
   );
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editingLevelId, setEditingLevelId] = useState<string | null>(null);
+  const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
   const [editingUiId, setEditingUiId] = useState<string | null>(null);
   const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
   const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
@@ -788,6 +802,8 @@ export default function Workspace() {
     nodes.find((node) => node.id === editingNodeId) ?? null;
   const editingLevelNode =
     nodes.find((node) => node.id === editingLevelId) ?? null;
+  const editingSceneNode =
+    nodes.find((node) => node.id === editingSceneId) ?? null;
   const editingUiNode = nodes.find((node) => node.id === editingUiId) ?? null;
   const editingBoardNode =
     nodes.find((node) => node.id === editingBoardId) ?? null;
@@ -1002,6 +1018,16 @@ export default function Workspace() {
   }, [layoutLocked, showToast]);
 
   useEffect(() => {
+    applyUiTheme(uiTheme);
+    localStorage.setItem(THEME_KEY, uiTheme);
+  }, [uiTheme]);
+
+  useEffect(() => {
+    applyUiDensity(uiDensity);
+    localStorage.setItem(DENSITY_KEY, uiDensity);
+  }, [uiDensity]);
+
+  useEffect(() => {
     localStorage.setItem('gamenote-studio.show-index', showIndex ? '1' : '0');
   }, [showIndex]);
 
@@ -1174,6 +1200,10 @@ export default function Workspace() {
       }
       if (node?.type === 'level2d') {
         setEditingLevelId(id);
+        return;
+      }
+      if (node?.type === 'model3d') {
+        setEditingSceneId(id);
         return;
       }
       setEditingNodeId(id);
@@ -4286,7 +4316,13 @@ export default function Workspace() {
               variant={BackgroundVariant.Dots}
               gap={26}
               size={1.4}
-              color="#d9c3a2"
+              color={
+                uiTheme === 'dark'
+                  ? '#3c3f49'
+                  : uiTheme === 'light'
+                    ? '#d6dae2'
+                    : '#d9c3a2'
+              }
             />
             <Controls showInteractive={false} />
             <MiniMap
@@ -4591,6 +4627,9 @@ export default function Workspace() {
             onOpenLevelEditor={() => {
               if (selectedNode) setEditingLevelId(selectedNode.id);
             }}
+            onOpenSceneEditor={() => {
+              if (selectedNode) setEditingSceneId(selectedNode.id);
+            }}
           />
         )}
       </div>
@@ -4638,6 +4677,10 @@ export default function Workspace() {
           edgeVisual={edgeVisual}
           onChangeEdgeVisual={updateDefaultEdgeVisual}
           onApplyEdgeVisualToAll={() => applyEdgeVisual({}, true)}
+          uiTheme={uiTheme}
+          onChangeUiTheme={setUiTheme}
+          uiDensity={uiDensity}
+          onChangeUiDensity={setUiDensity}
           aiConfig={aiConfig}
           onChangeAiConfig={(patch) => {
             const next = { ...aiConfig, ...patch };
@@ -4654,6 +4697,14 @@ export default function Workspace() {
           onClose={() => setAiOpen(false)}
           onOpenSettings={() => setSettingsOpen(true)}
           onApply={applyAiProposal}
+        />
+      )}
+
+      {editingSceneNode && (
+        <Scene3DEditor
+          node={editingSceneNode}
+          onChange={updateData}
+          onClose={() => setEditingSceneId(null)}
         />
       )}
 
