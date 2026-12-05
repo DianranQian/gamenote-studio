@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Check, LayoutDashboard, X } from 'lucide-react';
 import type { UiData, UiNode } from './types';
 import { UI_ACCENTS, UI_TEMPLATES, UiWireframe } from './ui-wireframe';
+import { translate as t } from './lib/i18n';
 
 type UiEditorProps = {
   node: UiNode;
@@ -11,6 +12,7 @@ type UiEditorProps = {
 
 export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
   const data = node.data as UiData;
+  const template = UI_TEMPLATES.find((item) => item.id === data.template);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -35,7 +37,7 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
       <section
         className="text-editor ui-editor"
         role="dialog"
-        aria-label="UI 布局设计器"
+        aria-label={t('UI 布局设计器')}
       >
         <header className="editor-head">
           <div className="editor-head-title">
@@ -43,14 +45,14 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
               <LayoutDashboard size={15} />
             </span>
             <div>
-              <strong>UI 布局设计器</strong>
+              <strong>{t('UI 布局设计器')}</strong>
               <span className="editor-source">
-                {data.device === 'mobile' ? '手机界面' : '桌面界面'} ·{' '}
-                {UI_TEMPLATES.find((item) => item.id === data.template)?.label}
+                {data.device === 'mobile' ? t('手机界面') : t('桌面界面')} ·{' '}
+                {template ? t(template.label) : ''}
               </span>
             </div>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭设计器">
+          <button className="icon-button" onClick={onClose} title={t('关闭设计器')}>
             <X size={16} />
           </button>
         </header>
@@ -62,7 +64,7 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
 
           <aside className="ui-editor-controls">
             <label className="ui-field">
-              <span>界面名称</span>
+              <span>{t('界面名称')}</span>
               <input
                 value={data.title}
                 onChange={(event) =>
@@ -72,25 +74,25 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
             </label>
 
             <div className="ui-field">
-              <span>设备</span>
+              <span>{t('设备')}</span>
               <div className="ui-segment">
                 <button
                   className={data.device === 'desktop' ? 'active' : ''}
                   onClick={() => onChange(node.id, { device: 'desktop' })}
                 >
-                  桌面
+                  {t('桌面')}
                 </button>
                 <button
                   className={data.device === 'mobile' ? 'active' : ''}
                   onClick={() => onChange(node.id, { device: 'mobile' })}
                 >
-                  手机
+                  {t('手机')}
                 </button>
               </div>
             </div>
 
             <div className="ui-field">
-              <span>布局模板</span>
+              <span>{t('布局模板')}</span>
               <div className="ui-template-list">
                 {UI_TEMPLATES.map((template) => (
                   <button
@@ -100,15 +102,15 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
                     }`}
                     onClick={() => onChange(node.id, { template: template.id })}
                   >
-                    <strong>{template.label}</strong>
-                    <small>{template.hint}</small>
+                    <strong>{t(template.label)}</strong>
+                    <small>{t(template.hint)}</small>
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="ui-field">
-              <span>主色</span>
+              <span>{t('主色')}</span>
               <div className="swatches">
                 {UI_ACCENTS.map((color) => (
                   <button
@@ -125,17 +127,19 @@ export function UiEditor({ node, onChange, onClose }: UiEditorProps) {
             </div>
 
             <p className="ui-editor-hint">
-              先搭出信息结构，再回到画布上补充流程、数据和设计说明。布局会随节点尺寸自动缩放。
+              {t(
+                '先搭出信息结构，再回到画布上补充流程、数据和设计说明。布局会随节点尺寸自动缩放。',
+              )}
             </p>
           </aside>
         </div>
 
         <footer className="editor-foot">
-          <span>UI 布局节点 · 双击节点可再次打开</span>
-          <span className="editor-foot-hint">Esc 关闭</span>
+          <span>{t('UI 布局节点 · 双击节点可再次打开')}</span>
+          <span className="editor-foot-hint">{t('Esc 关闭')}</span>
           <button className="primary-button" onClick={onClose}>
             <Check size={14} />
-            完成
+            {t('完成')}
           </button>
         </footer>
       </section>

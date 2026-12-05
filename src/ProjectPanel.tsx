@@ -30,6 +30,7 @@ import {
   type ProjectFile,
 } from './lib/project';
 import { displayProjectName } from './lib/sample';
+import { useI18n } from './lib/i18n';
 
 const KIND_ICONS: Record<AssetKind, LucideIcon> = {
   image: ImageIcon,
@@ -88,6 +89,7 @@ function TreeRow({
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(depth === 0);
 
   if (entry.kind === 'folder') {
@@ -131,11 +133,11 @@ function TreeRow({
         className="asset-row file canvas-asset"
         style={{ paddingLeft: 8 + depth * 12 + 15 }}
         onDoubleClick={() => onOpenCanvas(projectId, entry)}
-        title={`${entry.path}\n双击打开这张画布`}
+        title={`${entry.path}\n${t('双击打开这张画布')}`}
       >
         <LayoutTemplate size={14} className="asset-kind kind-canvas" />
         <span>{entry.name}</span>
-        <small>画布</small>
+        <small>{t('画布')}</small>
       </div>
     );
   }
@@ -155,7 +157,7 @@ function TreeRow({
         event.dataTransfer.effectAllowed = 'copy';
       }}
       onDoubleClick={() => onAdd(projectId, entry)}
-      title={`${entry.path}\n拖到画布，或双击放到画布中央`}
+      title={`${entry.path}\n${t('拖到画布，或双击放到画布中央')}`}
     >
       <Icon size={14} className={`asset-kind kind-${entry.assetKind}`} />
       <span>{entry.name}</span>
@@ -176,6 +178,7 @@ export function ProjectPanel({
   onOpenCanvas,
   onClose,
 }: ProjectPanelProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const normalized = query.trim().toLowerCase();
   const active = projects.find((project) => project.id === activeId) ?? null;
@@ -187,12 +190,12 @@ export function ProjectPanel({
   return (
     <aside className="project-panel">
       <div className="project-head">
-        <strong>资源库</strong>
+        <strong>{t('资源库')}</strong>
         <div className="project-head-actions">
           <button
             className="icon-button slim"
             onClick={onManage}
-            title="项目管理"
+            title={t('项目管理')}
           >
             <Settings2 size={14} />
           </button>
@@ -200,7 +203,7 @@ export function ProjectPanel({
             className="icon-button slim"
             onClick={onAddFolder}
             disabled={busy}
-            title="接入一个外置文件夹"
+            title={t('接入一个外置文件夹')}
           >
             {busy ? (
               <Loader2 size={14} className="spin" />
@@ -211,7 +214,7 @@ export function ProjectPanel({
           <button
             className="icon-button slim"
             onClick={onClose}
-            title="收起资源面板"
+            title={t('收起资源面板')}
           >
             <X size={15} />
           </button>
@@ -223,10 +226,11 @@ export function ProjectPanel({
           <span className="project-empty-icon">
             <FolderPlus size={26} />
           </span>
-          <strong>接入外置文件夹</strong>
+          <strong>{t('接入外置文件夹')}</strong>
           <p>
-            把游戏工程、代码仓库或参考素材文件夹接进来，当成资源库直接读取。
-            不复制文件，也不改动工程。
+            {t(
+              '把游戏工程、代码仓库或参考素材文件夹接进来，当成资源库直接读取。不复制文件，也不改动工程。',
+            )}
           </p>
           <button className="primary-button" onClick={onAddFolder} disabled={busy}>
             {busy ? (
@@ -234,19 +238,22 @@ export function ProjectPanel({
             ) : (
               <FolderPlus size={14} />
             )}
-            {busy ? '正在读取…' : '添加文件夹'}
+            {busy ? t('正在读取…') : t('添加文件夹')}
           </button>
           <small>
-            可以接入多个文件夹，每个文件夹是独立项目、独立画布；
-            下次打开会记住它们，读取权限由浏览器确认。
+            {t(
+              '可以接入多个文件夹，每个文件夹是独立项目、独立画布；下次打开会记住它们，读取权限由浏览器确认。',
+            )}
           </small>
         </div>
       ) : (
         <>
           <div className="folder-tabs">
             <div className="folder-tabs-label">
-              <span>项目</span>
-              <small>{projects.length} 个 · 各自独立画布</small>
+              <span>{t('项目')}</span>
+              <small>
+                {t('{count} 个 · 各自独立画布', { count: projects.length })}
+              </small>
             </div>
             {projects.map((project, index) => {
               const isActive = project.id === activeId;
@@ -268,7 +275,9 @@ export function ProjectPanel({
                     title={
                       project.authorized
                         ? displayProjectName(project)
-                        : `「${displayProjectName(project)}」需要重新授权读取`
+                        : t('「{name}」需要重新授权读取', {
+                            name: displayProjectName(project),
+                          })
                     }
                   >
                     {project.authorized ? (
@@ -277,12 +286,12 @@ export function ProjectPanel({
                       <ShieldAlert size={13} />
                     )}
                     <span>{displayProjectName(project)}</span>
-                    {!project.authorized && <em>授权</em>}
+                    {!project.authorized && <em>{t('重新授权')}</em>}
                   </button>
                   <button
                     className="folder-tab-remove"
                     onClick={() => onRemove(project.id)}
-                    title="断开这个文件夹"
+                    title={t('断开这个文件夹')}
                   >
                     <X size={11} />
                   </button>
@@ -301,17 +310,20 @@ export function ProjectPanel({
                 <span className="project-folder-name">{active.name}</span>
                 <span>
                   {active.authorized
-                    ? `${active.fileCount} 个文件 · 已忽略 ${active.ignoredCount} 个编译/缓存项`
-                    : '浏览器需要你重新确认读取权限'}
+                    ? t('{count} 个文件 · 已忽略 {ignored} 个编译/缓存项', {
+                        count: active.fileCount,
+                        ignored: active.ignoredCount,
+                      })
+                    : t('浏览器需要你重新确认读取权限')}
                 </span>
-                {active.truncated && <em>文件较多，仅读取了前 8000 个</em>}
+                {active.truncated && <em>{t('文件较多，仅读取了前 8000 个')}</em>}
               </div>
 
               {active.authorized ? (
                 <>
                   <input
                     className="project-search"
-                    placeholder="搜索资源…"
+                    placeholder={t('搜索资源…')}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                   />
@@ -329,18 +341,20 @@ export function ProjectPanel({
                       />
                     ))}
                     {!entries.length && (
-                      <p className="asset-empty">没有匹配的资源</p>
+                      <p className="asset-empty">{t('没有匹配的资源')}</p>
                     )}
                   </div>
 
                   <div className="project-foot">
-                    这是「{displayProjectName(active)}」的画布与资源 · 拖到画布或双击居中
+                    {t('这是「{name}」的画布与资源 · 拖到画布或双击居中', {
+                      name: displayProjectName(active),
+                    })}
                   </div>
                 </>
               ) : (
                 <div className="project-locked">
                   <ShieldAlert size={24} />
-                  <p>浏览器已收回这个文件夹的读取权限。</p>
+                  <p>{t('浏览器已收回这个文件夹的读取权限。')}</p>
                   <button
                     className="primary-button"
                     onClick={() => onReauthorize(active.id)}
@@ -351,14 +365,14 @@ export function ProjectPanel({
                     ) : (
                       <FolderOpen size={14} />
                     )}
-                    重新授权
+                    {t('重新授权')}
                   </button>
                 </div>
               )}
             </>
           ) : (
             <div className="project-empty compact">
-              <p>选择上面的文件夹查看资源。</p>
+              <p>{t('选择上面的文件夹查看资源。')}</p>
             </div>
           )}
         </>

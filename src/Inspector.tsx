@@ -17,6 +17,7 @@ import {
   type VideoData,
 } from './types';
 import { readImageFile } from './lib/image';
+import { useI18n, translate } from './lib/i18n';
 
 type InspectorProps = {
   node: AppNode | null;
@@ -83,6 +84,7 @@ function EdgeInspector({
   onTogglePair,
   onDelete,
 }: EdgeInspectorProps) {
+  const { t } = useI18n();
   const single = edges.length === 1;
   const label = single && typeof edges[0].label === 'string' ? edges[0].label : '';
 
@@ -91,10 +93,10 @@ function EdgeInspector({
       <div className="inspector-section">
         <div className="inspector-type">
           <span className="type-dot" />
-          <strong>连线</strong>
+          <strong>{t('连线')}</strong>
           <code>
             {edges.length > 1
-              ? `${edges.length} 条`
+              ? t('{count} 条', { count: edges.length })
               : (edges[0]?.id ?? '').slice(0, 14)}
           </code>
         </div>
@@ -106,14 +108,14 @@ function EdgeInspector({
       </div>
 
       <div className="inspector-section">
-        <div className="inspector-label">线型</div>
+        <div className="inspector-label">{t('线型')}</div>
         <div className="edge-shape-row">
           {EDGE_SHAPES.map((shape) => (
             <button
               key={shape.id}
               className={`edge-shape ${visual.shape === shape.id ? 'active' : ''}`}
               onClick={() => onVisual({ shape: shape.id })}
-              title={shape.label}
+              title={t(shape.label)}
             >
               <svg viewBox="0 0 32 18" aria-hidden>
                 <path d={shape.path} />
@@ -124,16 +126,16 @@ function EdgeInspector({
       </div>
 
       <div className="inspector-section">
-        <div className="inspector-label">箭头</div>
+        <div className="inspector-label">{t('箭头')}</div>
         <div className="edge-shape-row">
           {EDGE_ARROWS.map((arrow) => (
             <button
               key={arrow.id}
               className={`edge-shape wide ${visual.arrow === arrow.id ? 'active' : ''}`}
               onClick={() => onVisual({ arrow: arrow.id })}
-              title={arrow.label}
+              title={t(arrow.label)}
             >
-              {arrow.label}
+              {t(arrow.label)}
             </button>
           ))}
         </div>
@@ -143,10 +145,10 @@ function EdgeInspector({
             checked={visual.dashed}
             onChange={(event) => onVisual({ dashed: event.target.checked })}
           />
-          <span>虚线</span>
+          <span>{t('虚线')}</span>
         </label>
         <label className="field">
-          <span>粗细 · {visual.width}px</span>
+          <span>{t('粗细')} · {visual.width}px</span>
           <input
             type="range"
             min={1}
@@ -160,29 +162,31 @@ function EdgeInspector({
 
       {single && (
         <div className="inspector-section">
-          <div className="inspector-label">文字</div>
-          <TextField label="连线文字" value={label} onChange={onLabel} />
+          <div className="inspector-label">{t('文字')}</div>
+          <TextField label={t('连线文字')} value={label} onChange={onLabel} />
           <div className="edge-pair-block">
             <div className="edge-pair-head">
-              <span>双向成对</span>
+              <span>{t('双向成对')}</span>
               <button
                 className={hasReverse ? 'active' : ''}
                 disabled={layoutLocked}
                 onClick={onTogglePair}
               >
                 <ArrowLeftRight size={13} />
-                {hasReverse ? '已双向' : '生成反线'}
+                {hasReverse ? t('已双向') : t('生成反线')}
               </button>
             </div>
             {hasReverse ? (
               <TextField
-                label="中间关系名"
+                label={t('中间关系名')}
                 value={pairLabel}
                 onChange={onPairLabel}
               />
             ) : (
               <p className="edge-pair-hint">
-                生成后两条线分开弯曲；中间写关系名，两条线上仍可各自写方向文字。
+                {t(
+                  '生成后两条线分开弯曲；中间写关系名，两条线上仍可各自写方向文字。',
+                )}
               </p>
             )}
           </div>
@@ -194,10 +198,10 @@ function EdgeInspector({
           className="danger-button"
           onClick={onDelete}
           disabled={layoutLocked}
-          title={layoutLocked ? '布局已锁定，先解锁再删除' : undefined}
+          title={layoutLocked ? t('布局已锁定，先解锁再删除') : undefined}
         >
           <Trash2 size={14} />
-          删除连线
+          {t('删除连线')}
         </button>
       </div>
     </>
@@ -257,6 +261,7 @@ export function Inspector({
   contentFilesEnabled = true,
   onFileBacked,
 }: InspectorProps) {
+  const { t } = useI18n();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const width = Math.round(
     node?.measured?.width ?? Number(node?.style?.width ?? 0),
@@ -268,8 +273,8 @@ export function Inspector({
   return (
     <aside className="inspector">
       <div className="inspector-head">
-        <strong>检查器</strong>
-        <button className="icon-button" onClick={onClose} title="收起检查器">
+        <strong>{t('检查器')}</strong>
+        <button className="icon-button" onClick={onClose} title={t('收起检查器')}>
           <X size={16} />
         </button>
       </div>
@@ -279,13 +284,13 @@ export function Inspector({
           <div className="inspector-section">
             <div className="inspector-type">
               <span className="type-dot" />
-              <strong>{NODE_LABELS[node.type ?? 'text']}</strong>
+              <strong>{t(NODE_LABELS[node.type ?? 'text'])}</strong>
               <code>{node.id.slice(0, 14)}</code>
             </div>
           </div>
 
           <div className="inspector-section">
-            <div className="inspector-label">位置与尺寸</div>
+            <div className="inspector-label">{t('位置与尺寸')}</div>
             <div className="field-row">
               <label className="field">
                 <span>X</span>
@@ -318,7 +323,7 @@ export function Inspector({
             </div>
             <div className="field-row">
               <label className="field">
-                <span>宽</span>
+                <span>{t('宽')}</span>
                 <input
                   type="number"
                   value={width}
@@ -332,7 +337,7 @@ export function Inspector({
                 />
               </label>
               <label className="field">
-                <span>高</span>
+                <span>{t('高')}</span>
                 <input
                   type="number"
                   value={height}
@@ -349,10 +354,10 @@ export function Inspector({
           </div>
 
           <div className="inspector-section">
-            <div className="inspector-label">内容</div>
+            <div className="inspector-label">{t('内容')}</div>
             {node.type === 'group' && (
               <TextField
-                label="分组名称"
+                label={t('分组名称')}
                 value={(node.data as GroupData).label}
                 onChange={(value) => onData(node.id, { label: value })}
               />
@@ -360,12 +365,12 @@ export function Inspector({
             {node.type === 'text' && (
               <>
                 <TextField
-                  label="标题"
+                  label={t('标题')}
                   value={(node.data as TextData).title}
                   onChange={(value) => onData(node.id, { title: value })}
                 />
                 <TextField
-                  label="正文"
+                  label={t('正文')}
                   value={(node.data as TextData).body}
                   onChange={(value) => onData(node.id, { body: value })}
                   multiline
@@ -375,13 +380,13 @@ export function Inspector({
             {node.type === 'note' && (
               <>
                 <TextField
-                  label="便签内容"
+                  label={t('便签内容')}
                   value={(node.data as NoteData).text}
                   onChange={(value) => onData(node.id, { text: value })}
                   multiline
                 />
                 <div className="field">
-                  <span>颜色</span>
+                  <span>{t('颜色')}</span>
                   <div className="swatches">
                     {NOTE_COLORS.map((color) => (
                       <button
@@ -409,29 +414,29 @@ export function Inspector({
                   </div>
                 )}
                 <div className="field">
-                  <span>图片文件</span>
+                  <span>{t('图片文件')}</span>
                   <div className="field-actions">
                     <button
                       className="ghost-button"
                       onClick={() => imageInputRef.current?.click()}
                     >
                       <ImageIcon size={14} />
-                      {(node.data as ImageData).src ? '替换图片' : '选择图片'}
+                      {(node.data as ImageData).src ? t('替换图片') : t('选择图片')}
                     </button>
                     {(node.data as ImageData).src && (
                       <button
                         className="ghost-button"
                         onClick={() =>
-                          onData(node.id, { src: '', alt: '图片' })
+                          onData(node.id, { src: '', alt: translate('图片') })
                         }
                       >
-                        移除
+                        {t('移除')}
                       </button>
                     )}
                   </div>
                 </div>
                 <TextField
-                  label="说明"
+                  label={t('说明')}
                   value={(node.data as ImageData).alt}
                   onChange={(value) => onData(node.id, { alt: value })}
                 />
@@ -449,13 +454,15 @@ export function Inspector({
                   }}
                 />
                 <p className="inspector-hint">
-                  也可以把资源面板里的图片，直接拖到画布上的图片节点里替换。
+                  {t(
+                    '也可以把资源面板里的图片，直接拖到画布上的图片节点里替换。',
+                  )}
                 </p>
               </>
             )}
             {node.type === 'markdown' && (
               <TextField
-                label="Markdown 源文"
+                label={t('Markdown 源文')}
                 value={(node.data as MarkdownData).source}
                 onChange={(value) => onData(node.id, { source: value })}
                 multiline
@@ -464,13 +471,13 @@ export function Inspector({
             {node.type === 'model3d' && (
               <>
                 <TextField
-                  label="标题"
+                  label={t('标题')}
                   value={(node.data as Model3DData).label}
                   onChange={(value) => onData(node.id, { label: value })}
                 />
                 {(node.data as Model3DData).src && (
                   <div className="field">
-                    <span>模型文件</span>
+                    <span>{t('模型文件')}</span>
                     <div className="field-actions">
                       <button
                         className="ghost-button"
@@ -478,73 +485,75 @@ export function Inspector({
                           onData(node.id, { src: '', name: '' })
                         }
                       >
-                        移除模型
+                        {t('移除')}模型
                       </button>
                     </div>
                   </div>
                 )}
                 <p className="inspector-hint">
-                  把 .glb / .gltf 拖进节点即可替换；也可以从项目资源面板拖入。
+                  {t(
+                    '把 .glb / .gltf 拖进节点即可替换；也可以从项目资源面板拖入。',
+                  )}
                 </p>
               </>
             )}
             {node.type === 'audio' && (
               <>
                 <TextField
-                  label="名称"
+                  label={t('名称')}
                   value={(node.data as AudioData).name}
                   onChange={(value) => onData(node.id, { name: value })}
                 />
                 {(node.data as AudioData).src && (
                   <div className="field">
-                    <span>音频文件</span>
+                    <span>{t('音频文件')}</span>
                     <div className="field-actions">
                       <button
                         className="ghost-button"
                         onClick={() =>
-                          onData(node.id, { src: '', name: '音频' })
+                          onData(node.id, { src: '', name: translate('音频') })
                         }
                       >
-                        移除音频
+                        {t('移除')}音频
                       </button>
                     </div>
                   </div>
                 )}
                 <p className="inspector-hint">
-                  支持拖入本地音频或项目音频文件，播放控件在节点上。
+                  {t('支持拖入本地音频或项目音频文件，播放控件在节点上。')}
                 </p>
               </>
             )}
             {node.type === 'video' && (
               <>
                 <TextField
-                  label="名称"
+                  label={t('名称')}
                   value={(node.data as VideoData).name}
                   onChange={(value) => onData(node.id, { name: value })}
                 />
                 {(node.data as VideoData).src && (
                   <div className="field">
-                    <span>视频文件</span>
+                    <span>{t('视频文件')}</span>
                     <div className="field-actions">
                       <button
                         className="ghost-button"
                         onClick={() =>
-                          onData(node.id, { src: '', name: '视频' })
+                          onData(node.id, { src: '', name: translate('视频') })
                         }
                       >
-                        移除视频
+                        {t('移除')}视频
                       </button>
                     </div>
                   </div>
                 )}
                 <p className="inspector-hint">
-                  支持拖入本地视频或项目视频文件，节点上直接播放。
+                  {t('支持拖入本地视频或项目视频文件，节点上直接播放。')}
                 </p>
               </>
             )}
             {node.type === 'level2d' && (
               <TextField
-                label="标题"
+                label={t('标题')}
                 value={node.data.label}
                 onChange={(value) => onData(node.id, { label: value })}
               />
@@ -553,7 +562,7 @@ export function Inspector({
 
           {isFileCapableNode(node) && onFileBacked && (
             <div className="inspector-section">
-              <div className="inspector-label">存储</div>
+              <div className="inspector-label">{t('存储')}</div>
               <label className="field edge-check">
                 <input
                   type="checkbox"
@@ -562,21 +571,23 @@ export function Inspector({
                     onFileBacked(node.id, event.target.checked)
                   }
                 />
-                <span>内容存为独立文件</span>
+                <span>{t('内容存为独立文件')}</span>
               </label>
               <p className="inspector-hint">
                 {node.fileBacked === undefined
-                  ? `跟随全局：${
-                      contentFilesEnabled ? '写入 nodes/' : '内联在画布 JSON'
-                    }`
-                  : '已单独设置，不随全局开关变化'}
+                  ? t('跟随全局：{mode}', {
+                      mode: contentFilesEnabled
+                        ? t('写入 nodes/')
+                        : t('内联在画布 JSON'),
+                    })
+                  : t('已单独设置，不随全局开关变化')}
               </p>
               {node.fileBacked !== undefined && (
                 <button
                   className="ghost-button"
                   onClick={() => onFileBacked(node.id, undefined)}
                 >
-                  跟随全局
+                  {t('跟随全局')}
                 </button>
               )}
             </div>
@@ -587,19 +598,19 @@ export function Inspector({
               className="ghost-button"
               onClick={onDuplicate}
               disabled={layoutLocked}
-              title={layoutLocked ? '布局已锁定，先解锁再复制' : undefined}
+              title={layoutLocked ? t('布局已锁定，先解锁再复制') : undefined}
             >
               <Copy size={14} />
-              复制
+              {t('复制')}
             </button>
             <button
               className="danger-button"
               onClick={onDelete}
               disabled={layoutLocked}
-              title={layoutLocked ? '布局已锁定，先解锁再删除' : undefined}
+              title={layoutLocked ? t('布局已锁定，先解锁再删除') : undefined}
             >
               <Trash2 size={14} />
-              删除
+              {t('删除')}
             </button>
           </div>
         </>
@@ -626,8 +637,8 @@ export function Inspector({
         />
       ) : (
         <div className="inspector-empty">
-          <p>没有选中元素。</p>
-          <small>点选节点、连线或分组查看属性；画布上的元素都可以编辑。</small>
+          <p>{t('没有选中元素。')}</p>
+          <small>{t('点选节点、连线或分组查看属性；画布上的元素都可以编辑。')}</small>
         </div>
       )}
     </aside>

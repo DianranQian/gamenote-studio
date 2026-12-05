@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { UiData, UiTemplate } from './types';
+import { translate as t } from './lib/i18n';
 
 export const UI_TEMPLATES: { id: UiTemplate; label: string; hint: string }[] = [
   { id: 'workspace', label: '工作台', hint: '侧栏 + 卡片 + 图表' },
@@ -22,7 +23,7 @@ export function UiWireframe({ data }: { data: UiData }) {
           <i />
           <i />
         </span>
-        <span className="ui-window-title">{data.title || '新界面'}</span>
+        <span className="ui-window-title">{data.title || t('新界面')}</span>
         <span className="ui-window-size">
           {data.device === 'mobile' ? '390 × 844' : '1440 × 900'}
         </span>
@@ -115,11 +116,11 @@ export function UiWireframe({ data }: { data: UiData }) {
           {data.template === 'auth' && (
             <div className="wire-auth">
               <span className="wire-auth-logo" />
-              <strong>{data.title || '新界面'}</strong>
+              <strong>{data.title || t('新界面')}</strong>
               <span className="wire-input" />
               <span className="wire-input" />
               <span className="wire-button accent" />
-              <small>建立账号 · 找回密码</small>
+              <small>{t('建立账号 · 找回密码')}</small>
             </div>
           )}
 

@@ -1,3 +1,4 @@
+import { translate } from './lib/i18n';
 import type { Edge, Node } from '@xyflow/react';
 
 export type NodeKind =
@@ -464,7 +465,7 @@ export function createNode(
         type: 'text',
         position,
         style,
-        data: { title: '新文本', body: '双击这里输入内容……' },
+        data: { title: translate('新文本'), body: translate('双击这里输入内容……') },
       };
     case 'note':
       return {
@@ -472,7 +473,7 @@ export function createNode(
         type: 'note',
         position,
         style,
-        data: { text: '写下一个想法、待办或设计决定。', color: NOTE_COLORS[0] },
+        data: { text: translate('写下一个想法、待办或设计决定。'), color: NOTE_COLORS[0] },
       };
     case 'image':
       return {
@@ -480,7 +481,7 @@ export function createNode(
         type: 'image',
         position,
         style,
-        data: { src: '', alt: '图片' },
+        data: { src: '', alt: translate('图片') },
       };
     case 'markdown':
       return {
@@ -491,7 +492,9 @@ export function createNode(
         data: {
           editing: false,
           source:
-            '# Markdown 节点\n\n把**设计文档**、清单和表格放在画布上。\n\n- 双击进入编辑\n- 支持标题、列表、代码\n',
+            translate(
+              '# Markdown 节点\n\n把**设计文档**、清单和表格放在画布上。\n\n- 双击进入编辑\n- 支持标题、列表、代码\n',
+            ),
         },
       };
     case 'model3d':
@@ -500,7 +503,7 @@ export function createNode(
         type: 'model3d',
         position,
         style,
-        data: { label: '3D 预览' },
+        data: { label: translate('3D 预览') },
       };
     case 'level2d':
       return {
@@ -508,7 +511,7 @@ export function createNode(
         type: 'level2d',
         position,
         style,
-        data: { label: '2D 关卡' },
+        data: { label: translate('2D 关卡') },
       };
     case 'audio':
       return {
@@ -516,7 +519,7 @@ export function createNode(
         type: 'audio',
         position,
         style,
-        data: { src: '', name: '音频' },
+        data: { src: '', name: translate('音频') },
       };
     case 'video':
       return {
@@ -524,7 +527,7 @@ export function createNode(
         type: 'video',
         position,
         style,
-        data: { src: '', name: '视频' },
+        data: { src: '', name: translate('视频') },
       };
     case 'canvas':
       return {
@@ -532,7 +535,7 @@ export function createNode(
         type: 'canvas',
         position,
         style,
-        data: { label: '子画布', nodeCount: 0, edgeCount: 0 },
+        data: { label: translate('子画布'), nodeCount: 0, edgeCount: 0 },
       };
     case 'ui':
       return {
@@ -541,7 +544,7 @@ export function createNode(
         position,
         style,
         data: {
-          title: '新界面',
+          title: translate('新界面'),
           device: 'desktop',
           template: 'workspace',
           accent: '#cf755e',

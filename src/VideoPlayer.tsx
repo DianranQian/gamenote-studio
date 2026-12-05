@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Film, FolderOpen, X } from 'lucide-react';
+import { translate as t } from './lib/i18n';
 
 type VideoPlayerProps = {
   name: string;
@@ -40,7 +41,7 @@ export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
       <section
         className="text-editor media-viewer"
         role="dialog"
-        aria-label={`${name} 播放器`}
+        aria-label={t('{name} 播放器', { name })}
       >
         <header className="editor-head">
           <div className="editor-head-title">
@@ -48,7 +49,7 @@ export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
               <Film size={15} />
             </span>
             <div>
-              <strong>{name || '视频'}</strong>
+              <strong>{name || t('视频')}</strong>
               {source && (
                 <span className="editor-source" title={source}>
                   <FolderOpen size={10} />
@@ -57,7 +58,7 @@ export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
               )}
             </div>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭播放器">
+          <button className="icon-button" onClick={onClose} title={t('关闭播放器')}>
             <X size={16} />
           </button>
         </header>
@@ -67,8 +68,8 @@ export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
         </div>
 
         <footer className="editor-foot">
-          <span>内置播放器 · 视频文件仍留在项目文件夹里</span>
-          <span className="editor-foot-hint">Esc 关闭</span>
+          <span>{t('内置播放器 · 视频文件仍留在项目文件夹里')}</span>
+          <span className="editor-foot-hint">{t('Esc 关闭')}</span>
         </footer>
       </section>
     </div>

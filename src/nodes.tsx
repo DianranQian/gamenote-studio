@@ -66,6 +66,7 @@ import {
   TimelineNodeView,
   WorldMapNodeView,
 } from './game-nodes';
+import { translate as t } from './lib/i18n';
 import {
   formatTime,
   mediaKindOfFile,
@@ -87,7 +88,7 @@ function NodeMeta({ id }: { id: string }) {
   return (
     <span className="node-meta">
       {meta.showIndex && number && (
-        <span className="node-index" title={`序号 ${number}`}>
+        <span className="node-index" title={t('序号 {n}', { n: number })}>
           {number}
         </span>
       )}
@@ -102,8 +103,8 @@ function NodeMeta({ id }: { id: string }) {
           }}
           title={
             collapsed
-              ? `展开 ${childCount} 个下级`
-              : `折叠 ${childCount} 个下级`
+              ? t('展开 {count} 个下级', { count: childCount })
+              : t('折叠 {count} 个下级', { count: childCount })
           }
         >
           {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
@@ -144,13 +145,13 @@ export const TextNodeView = memo(function TextNodeView({
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <Type size={14} />
-        <span>{data.title || '文本'}</span>
+        <span>{data.title || t('文本')}</span>
         <button
           className="node-action nodrag"
           onClick={() => openEditor(id)}
-          title="打开文本编辑器"
+          title={t('打开文本编辑器')}
         >
-          编辑
+          {t('编辑')}
         </button>
       </div>
       <div
@@ -159,10 +160,10 @@ export const TextNodeView = memo(function TextNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title="拖动移动 · 双击打开编辑器"
+        title={t('拖动移动 · 双击打开编辑器')}
       >
-        <div className="node-read-title">{data.title || '未命名文本'}</div>
-        <div className="node-read-body">{data.body || '双击编辑…'}</div>
+        <div className="node-read-title">{data.title || t('未命名文本')}</div>
+        <div className="node-read-body">{data.body || t('双击编辑…')}</div>
       </div>
       <Handle type="source" position={Position.Right} className="port" />
     </div>
@@ -189,13 +190,13 @@ export const NoteNodeView = memo(function NoteNodeView({
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <StickyNote size={14} />
-        <span>便签</span>
+        <span>{t('便签')}</span>
         <button
           className="node-action nodrag"
           onClick={() => openEditor(id)}
-          title="打开便签编辑器"
+          title={t('打开便签编辑器')}
         >
-          编辑
+          {t('编辑')}
         </button>
       </div>
       <div
@@ -204,9 +205,9 @@ export const NoteNodeView = memo(function NoteNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title="拖动移动 · 双击打开编辑器"
+        title={t('拖动移动 · 双击打开编辑器')}
       >
-        <div className="note-read-text">{data.text || '双击写点什么…'}</div>
+        <div className="note-read-text">{data.text || t('双击写点什么…')}</div>
       </div>
       <Handle type="source" position={Position.Right} className="port" />
     </div>
@@ -227,7 +228,7 @@ export const ImageNodeView = memo(function ImageNodeView({
 
   const chooseFile = () => fileRef.current?.click();
   const clearImage = () =>
-    updateNodeData(id, { ...data, src: '', alt: '图片' });
+    updateNodeData(id, { ...data, src: '', alt: t('图片') });
 
   return (
     <div className={`node-card image-node ${selected ? 'is-selected' : ''}`}>
@@ -235,43 +236,43 @@ export const ImageNodeView = memo(function ImageNodeView({
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <ImageIcon size={14} />
-        <span>{data.alt || '图片'}</span>
+        <span>{data.alt || t('图片')}</span>
         {data.src && (
           <button
             className="node-action nodrag"
             onClick={chooseFile}
-            title="替换图片"
+            title={t('替换图片')}
           >
-            替换
+            {t('替换')}
           </button>
         )}
       </div>
       <div className="image-body" onDoubleClick={chooseFile}>
         {data.src ? (
           <>
-            <img src={data.src} alt={data.alt} draggable={false} title="双击替换图片" />
+            <img src={data.src} alt={data.alt} draggable={false} title={t('双击替换图片')} />
             <div className="image-actions">
               <button
                 className="image-action nodrag"
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={chooseFile}
               >
-                替换
+                {t('替换')}
               </button>
               <button
                 className="image-action danger nodrag"
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={clearImage}
               >
-                移除
+                {t('移除')}
               </button>
             </div>
           </>
         ) : (
           <button className="image-empty nodrag" onClick={chooseFile}>
             <ImageIcon size={28} />
-            <span>选择本地图片</span>
-            <small>也可以把图片拖进来</small>
+            <span>{t('选择本地图片')}</span>
+            <small>{t('也可以把图片拖进来')}</small>
           </button>
         )}
       </div>
@@ -331,7 +332,7 @@ export const AudioNodeView = memo(function AudioNodeView({
       try {
         await audio.play();
       } catch {
-        setError('无法播放，请重新选择文件');
+        setError(t('无法播放，请重新选择文件'));
       }
     } else {
       audio.pause();
@@ -346,10 +347,10 @@ export const AudioNodeView = memo(function AudioNodeView({
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <Music4 size={14} />
-        <span>{data.name || '音频'}</span>
+        <span>{data.name || t('音频')}</span>
         {data.src && (
-          <button className="node-action nodrag" onClick={chooseFile} title="替换音频">
-            替换
+          <button className="node-action nodrag" onClick={chooseFile} title={t('替换音频')}>
+            {t('替换')}
           </button>
         )}
       </div>
@@ -369,13 +370,13 @@ export const AudioNodeView = memo(function AudioNodeView({
             onLoadedMetadata={(event) =>
               setDuration(event.currentTarget.duration)
             }
-            onError={() => setError('音频格式无法读取')}
+            onError={() => setError(t('音频格式无法读取'))}
           />
           <div className="audio-controls nodrag">
             <button
               className="audio-play"
               onClick={toggle}
-              title={playing ? '暂停' : '播放'}
+              title={playing ? t('暂停') : t('播放')}
             >
               {playing ? <Pause size={16} /> : <Play size={16} />}
             </button>
@@ -414,8 +415,8 @@ export const AudioNodeView = memo(function AudioNodeView({
         <div className="audio-body">
           <button className="media-empty nodrag" onClick={chooseFile}>
             <Music4 size={24} />
-            <span>选择本地音频</span>
-            <small>也可以把音频拖进来</small>
+            <span>{t('选择本地音频')}</span>
+            <small>{t('也可以把音频拖进来')}</small>
           </button>
         </div>
       )}
@@ -432,7 +433,7 @@ export const AudioNodeView = memo(function AudioNodeView({
             const binary = await readBinaryFile(file);
             updateNodeData(id, { ...data, src: binary.src, name: binary.name });
           } catch (nextError) {
-            setError(nextError instanceof Error ? nextError.message : '读取失败');
+            setError(nextError instanceof Error ? nextError.message : t('读取失败'));
           }
         }}
       />
@@ -487,16 +488,16 @@ export const VideoNodeView = memo(function VideoNodeView({
         if ((event.target as HTMLElement).closest('button')) return;
         openPlayer();
       }}
-      title="双击用内置播放器放大播放"
+      title={t('双击用内置播放器放大播放')}
     >
       <NodeResizer minWidth={260} minHeight={180} isVisible={selected} color="#cf755e" />
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <Film size={14} />
-        <span>{data.name || '视频'}</span>
+        <span>{data.name || t('视频')}</span>
         {data.src && (
-          <button className="node-action nodrag" onClick={chooseFile} title="替换视频">
-            替换
+          <button className="node-action nodrag" onClick={chooseFile} title={t('替换视频')}>
+            {t('替换')}
           </button>
         )}
       </div>
@@ -526,13 +527,13 @@ export const VideoNodeView = memo(function VideoNodeView({
               event.stopPropagation();
               openPlayer();
             }}
-            onError={() => setError('视频格式无法读取')}
+            onError={() => setError(t('视频格式无法读取'))}
           />
           {!playing && (
             <button
               className="video-center nodrag"
               onClick={togglePlay}
-              title="播放"
+              title={t('播放')}
             >
               <Play size={20} />
             </button>
@@ -541,7 +542,7 @@ export const VideoNodeView = memo(function VideoNodeView({
             <button
               className="video-mini-button"
               onClick={togglePlay}
-              title={playing ? '暂停' : '播放'}
+              title={playing ? t('暂停') : t('播放')}
             >
               {playing ? <Pause size={14} /> : <Play size={14} />}
             </button>
@@ -565,20 +566,20 @@ export const VideoNodeView = memo(function VideoNodeView({
             <button
               className="video-mini-button"
               onClick={openPlayer}
-              title="在内置播放器中放大"
+              title={t('在内置播放器中放大')}
             >
               <Maximize2 size={14} />
             </button>
           </div>
-          <span className="media-open-hint">双击放大</span>
+          <span className="media-open-hint">{t('双击放大')}</span>
           {error && <span className="media-error">{error}</span>}
         </div>
       ) : (
         <div className="video-body">
           <button className="media-empty nodrag" onClick={chooseFile}>
             <Film size={26} />
-            <span>选择本地视频</span>
-            <small>也可以把视频拖进来</small>
+            <span>{t('选择本地视频')}</span>
+            <small>{t('也可以把视频拖进来')}</small>
           </button>
         </div>
       )}
@@ -595,7 +596,7 @@ export const VideoNodeView = memo(function VideoNodeView({
             const binary = await readBinaryFile(file);
             updateNodeData(id, { ...data, src: binary.src, name: binary.name });
           } catch (nextError) {
-            setError(nextError instanceof Error ? nextError.message : '读取失败');
+            setError(nextError instanceof Error ? nextError.message : t('读取失败'));
           }
         }}
       />
@@ -626,7 +627,7 @@ export const UiNodeView = memo(function UiNodeView({
         if ((event.target as HTMLElement).closest('button')) return;
         open();
       }}
-      title="双击打开 UI 布局设计器"
+      title={t('双击打开 UI 布局设计器')}
     >
       <NodeResizer
         minWidth={300}
@@ -637,9 +638,9 @@ export const UiNodeView = memo(function UiNodeView({
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <LayoutDashboard size={14} />
-        <span>{data.title || 'UI 布局'}</span>
+        <span>{data.title || t('UI 布局')}</span>
         <span className="node-badge">
-          {data.device === 'mobile' ? '手机' : '桌面'}
+          {data.device === 'mobile' ? t('手机') : t('桌面')}
         </span>
         <button
           className="node-action nodrag"
@@ -647,9 +648,9 @@ export const UiNodeView = memo(function UiNodeView({
             event.stopPropagation();
             open();
           }}
-          title="打开 UI 布局设计器"
+          title={t('打开 UI 布局设计器')}
         >
-          设计
+          {t('设计')}
         </button>
       </div>
       <div className="ui-node-body">
@@ -689,14 +690,14 @@ export const CanvasNodeView = memo(function CanvasNodeView({
         event.stopPropagation();
         open();
       }}
-      title={data.ref?.path ?? '尚未关联画布文件'}
+      title={data.ref?.path ?? t('尚未关联画布文件')}
     >
       <NodeResizer minWidth={260} minHeight={180} isVisible={selected} color="#c9a077" />
       <Handle type="target" position={Position.Left} className="port" />
       <div className="node-head">
         <LayoutTemplate size={14} />
         <span>{data.label}</span>
-        <span className="node-badge">子画布</span>
+        <span className="node-badge">{t('子画布')}</span>
       </div>
       <div className="canvas-body nodrag">
         <div className="canvas-mini">
@@ -715,10 +716,10 @@ export const CanvasNodeView = memo(function CanvasNodeView({
         </div>
         <div className="canvas-meta">
           <span className="canvas-path">
-            {data.ref?.path ?? '未关联项目文件'}
+            {data.ref?.path ?? t('未关联项目文件')}
           </span>
           <small>
-            {data.nodeCount ?? 0} 个节点 · {data.edgeCount ?? 0} 条连线
+            {t('{nodes} 个节点 · {edges} 条连线', { nodes: data.nodeCount ?? 0, edges: data.edgeCount ?? 0 })}
           </small>
           <button
             className="node-action"
@@ -728,7 +729,7 @@ export const CanvasNodeView = memo(function CanvasNodeView({
             }}
             disabled={!data.ref}
           >
-            打开画布
+            {t('打开画布')}
           </button>
         </div>
       </div>
@@ -749,7 +750,7 @@ export const GroupNodeView = memo(function GroupNodeView({
   const { updateNodeData } = useReactFlow();
 
   const rename = () => {
-    const next = window.prompt('分组名称', data.label)?.trim();
+    const next = window.prompt(t('分组名称'), data.label)?.trim();
     if (next) updateNodeData(id, { label: next });
   };
 
@@ -761,7 +762,7 @@ export const GroupNodeView = memo(function GroupNodeView({
         isVisible={selected}
         color="#b7a06e"
       />
-      <div className="group-tag" onDoubleClick={rename} title="拖动移动分组 · 双击重命名">
+      <div className="group-tag" onDoubleClick={rename} title={t('拖动移动分组 · 双击重命名')}>
         <Frame size={14} />
         <span>{data.label}</span>
       </div>
@@ -791,9 +792,9 @@ export const MarkdownNodeView = memo(function MarkdownNodeView({
         <button
           className="node-action nodrag"
           onClick={() => openEditor(id)}
-          title="打开 Markdown 编辑器"
+          title={t('打开 Markdown 编辑器')}
         >
-          编辑
+          {t('编辑')}
         </button>
       </div>
       <div
@@ -802,7 +803,7 @@ export const MarkdownNodeView = memo(function MarkdownNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title="拖动移动 · 双击打开编辑器"
+        title={t('拖动移动 · 双击打开编辑器')}
         dangerouslySetInnerHTML={{ __html: renderMarkdown(data.source) }}
       />
       <Handle type="source" position={Position.Right} className="port" />
@@ -1069,7 +1070,7 @@ export const Model3DNodeView = memo(function Model3DNodeView({
         if (disposed) return;
         buildDiorama();
         setStatus('error');
-        setError('模型读取失败');
+        setError(t('模型读取失败'));
         frameCamera();
       }
     };
@@ -1175,7 +1176,7 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       });
     } catch (nextError) {
       setError(
-        nextError instanceof Error ? nextError.message : '模型读取失败',
+        nextError instanceof Error ? nextError.message : t('模型读取失败'),
       );
     }
   };
@@ -1190,9 +1191,9 @@ export const Model3DNodeView = memo(function Model3DNodeView({
         <button
           className="node-action nodrag"
           onClick={() => fileRef.current?.click()}
-          title={data.src ? '替换成另一个 GLB' : '载入本地 GLB / glTF 模型'}
+          title={data.src ? t('替换成另一个 GLB') : t('载入本地 GLB / glTF 模型')}
         >
-          {data.src ? '换模型' : '载入 GLB'}
+          {data.src ? t('换模型') : t('载入 GLB')}
         </button>
       </div>
       <div
@@ -1216,12 +1217,12 @@ export const Model3DNodeView = memo(function Model3DNodeView({
       >
         <span className={`model-tip ${status === 'error' ? 'is-error' : ''}`}>
           {status === 'loading'
-            ? '正在加载模型…'
+            ? t('正在加载模型…')
             : status === 'error'
-              ? error || '模型读取失败 · 显示示例小岛'
+              ? error || t('模型读取失败 · 显示示例小岛')
               : status === 'ready'
-                ? data.name || '拖拽旋转 · 滚轮缩放画布'
-                : '拖入 .glb 或点「载入 GLB」'}
+                ? data.name || t('拖拽旋转 · 滚轮缩放画布')
+                : t('拖入 .glb 或点「载入 GLB」')}
         </span>
       </div>
       <input
@@ -1302,7 +1303,7 @@ export const Level2DNodeView = memo(function Level2DNodeView({
         file.name.replace(/\.(glevel\.)?json$/i, ''),
       );
       if (!parsed) {
-        setError('需要 rows / legend 格式的地图 JSON');
+        setError(t('需要 rows / legend 格式的地图 JSON'));
         return;
       }
       setError('');
@@ -1312,7 +1313,7 @@ export const Level2DNodeView = memo(function Level2DNodeView({
         legend: parsed.legend,
       });
     } catch {
-      setError('读取地图文件失败');
+      setError(t('读取地图文件失败'));
     }
   };
 
@@ -1524,13 +1525,13 @@ export const Level2DNodeView = memo(function Level2DNodeView({
       <div className="node-head">
         <Layers size={14} />
         <span>{data.label}</span>
-        <span className="node-badge">瓦片</span>
+        <span className="node-badge">{t('瓦片')}</span>
         <button
           className="node-action nodrag"
           onClick={chooseFile}
-          title="替换 2D 地图"
+          title={t('替换 2D 地图')}
         >
-          换地图
+          {t('换地图')}
         </button>
         <input
           ref={fileRef}
@@ -1551,7 +1552,7 @@ export const Level2DNodeView = memo(function Level2DNodeView({
           event.stopPropagation();
           chooseFile();
         }}
-        title="双击替换地图"
+        title={t('双击替换地图')}
       >
         <canvas ref={canvasRef} />
       </div>

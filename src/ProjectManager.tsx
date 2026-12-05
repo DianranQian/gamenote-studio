@@ -16,6 +16,7 @@ import {
   SAMPLE_TITLE,
   displayProjectName,
 } from './lib/sample';
+import { useI18n } from './lib/i18n';
 
 type ProjectManagerProps = {
   projects: GameProject[];
@@ -40,6 +41,7 @@ export function ProjectManager({
   onGenerate,
   onClose,
 }: ProjectManagerProps) {
+  const { t } = useI18n();
   const sample = projects.find((project) => project.name === SAMPLE_FOLDER) ?? null;
 
   return (
@@ -49,13 +51,17 @@ export function ProjectManager({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="project-manager" role="dialog" aria-label="项目管理">
+      <section className="project-manager" role="dialog" aria-label={t('项目管理')}>
         <header className="manager-head">
           <div>
-            <strong>项目管理</strong>
-            <span>一个文件夹 = 一个独立项目，各自一张画布，资源原地读取不复制。</span>
+            <strong>{t('项目管理')}</strong>
+            <span>
+              {t(
+                '一个文件夹 = 一个独立项目，各自一张画布，资源原地读取不复制。',
+              )}
+            </span>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭项目管理">
+          <button className="icon-button" onClick={onClose} title={t('关闭项目管理')}>
             <X size={16} />
           </button>
         </header>
@@ -69,8 +75,9 @@ export function ProjectManager({
               <strong>{SAMPLE_TITLE}</strong>
               <span className="sample-folder">{SAMPLE_FOLDER}</span>
               <p>
-                用游戏手记设计游戏手记。产品愿景、交互、视觉、架构、桌面化计划，
-                以及品牌模型、主题音乐和氛围参考，都放在这个文件夹里。
+                {t(
+                  '用游戏手记设计游戏手记。产品愿景、交互、视觉、架构、桌面化计划，以及品牌模型、主题音乐和氛围参考，都放在这个文件夹里。',
+                )}
               </p>
             </div>
             <div className="sample-actions">
@@ -81,7 +88,7 @@ export function ProjectManager({
                   ) : (
                     <FolderOpen size={14} />
                   )}
-                  接入示例文件夹
+                  {t('接入示例文件夹')}
                 </button>
               ) : !sample.authorized ? (
                 <button
@@ -94,7 +101,7 @@ export function ProjectManager({
                   ) : (
                     <ShieldAlert size={14} />
                   )}
-                  重新授权
+                  {t('重新授权')}
                 </button>
               ) : (
                 <button
@@ -107,17 +114,17 @@ export function ProjectManager({
                   ) : (
                     <Sparkles size={14} />
                   )}
-                  生成示例画布
+                  {t('生成示例画布')}
                 </button>
               )}
               {!sample && (
-                <small>选择仓库里的 examples/gamenote-design 文件夹</small>
+                <small>{t('选择仓库里的 examples/gamenote-design 文件夹')}</small>
               )}
             </div>
           </div>
 
           <div className="manager-section-title">
-            <span>已接入的项目</span>
+            <span>{t('已接入的项目')}</span>
             <em>{projects.length}</em>
           </div>
 
@@ -145,11 +152,11 @@ export function ProjectManager({
                       </strong>
                       {active && (
                         <span className="manager-active">
-                          <Check size={10} /> 当前
+                          <Check size={10} /> {t('当前')}
                         </span>
                       )}
                       {!project.authorized && (
-                        <span className="manager-locked">待授权</span>
+                        <span className="manager-locked">{t('待授权')}</span>
                       )}
                     </div>
                     <span className="manager-item-path">
@@ -158,8 +165,11 @@ export function ProjectManager({
                     </span>
                     <span className="manager-item-meta">
                       {project.authorized
-                        ? `${project.fileCount} 个文件 · 忽略 ${project.ignoredCount} 个编译/缓存项`
-                        : '浏览器已收回读取权限'}
+                        ? t('{count} 个文件 · 忽略 {ignored} 个编译/缓存项', {
+                            count: project.fileCount,
+                            ignored: project.ignoredCount,
+                          })
+                        : t('浏览器已收回读取权限')}
                     </span>
                   </div>
                   <div className="manager-item-actions">
@@ -170,7 +180,7 @@ export function ProjectManager({
                             className="mini-button"
                             onClick={() => onSelect(project.id)}
                           >
-                            切换到此项目
+                            {t('切换到此项目')}
                           </button>
                         )}
                         <button
@@ -179,7 +189,7 @@ export function ProjectManager({
                           disabled={busy}
                         >
                           <Sparkles size={11} />
-                          生成画布
+                          {t('生成画布')}
                         </button>
                       </>
                     ) : (
@@ -189,13 +199,13 @@ export function ProjectManager({
                         disabled={busy}
                       >
                         <RefreshCw size={11} />
-                        重新授权
+                        {t('重新授权')}
                       </button>
                     )}
                     <button
                       className="mini-button danger"
                       onClick={() => onRemove(project.id)}
-                      title="断开这个文件夹"
+                      title={t('断开这个文件夹')}
                     >
                       <Trash2 size={11} />
                     </button>
@@ -210,13 +220,14 @@ export function ProjectManager({
               ) : (
                 <FolderPlus size={16} />
               )}
-              添加另一个项目文件夹
+              {t('添加另一个项目文件夹')}
             </button>
           </div>
 
           <p className="manager-foot">
-            每个项目的画布与子画布分别保存在本地，互不合并。
-            文件夹句柄保存在本地 IndexedDB，下次打开会尝试恢复并查询读取权限。
+            {t(
+              '每个项目的画布与子画布分别保存在本地，互不合并。文件夹句柄保存在本地 IndexedDB，下次打开会尝试恢复并查询读取权限。',
+            )}
           </p>
         </div>
       </section>

@@ -148,6 +148,8 @@ import {
   type NodeKind,
   type VideoData,
 } from './types';
+import { translate, useI18n } from './lib/i18n';
+import { translate as t } from './lib/i18n';
 import './styles.css';
 
 const STORAGE_KEY = 'gamenote-studio.workspace.v2';
@@ -501,7 +503,7 @@ function displayNodeName(node: AppNode): string {
     return data.text.trim().slice(0, 20);
   }
   const type = (node.type ?? 'text') as keyof typeof NODE_LABELS;
-  return NODE_LABELS[type] ?? '节点';
+  return translate(NODE_LABELS[type] ?? '节点');
 }
 
 // 沿连线向下收集所有后代，用于折叠分支、隐藏分组和批量操作。
@@ -609,28 +611,34 @@ function StatusBar({
   saveError: boolean;
 }) {
   const { zoom } = useViewport();
+  const { t } = useI18n();
 
   return (
     <footer className="statusbar">
       <span>{Math.round(zoom * 100)}%</span>
-      <span>{nodeCount} 个节点</span>
-      <span>{edgeCount} 条连线</span>
+      <span>{t('{count} 个节点', { count: nodeCount })}</span>
+      <span>{t('{count} 条连线', { count: edgeCount })}</span>
       <span
         className={saveError ? 'status-error' : saved ? 'status-saved' : 'status-dirty'}
       >
         {saveError
-          ? '本地缓存已满，大图可能未保存'
+          ? t('本地缓存已满，大图可能未保存')
           : saved
-            ? '已保存到本地'
-            : '正在保存…'}
+            ? t('已保存到本地')
+            : t('正在保存…')}
       </span>
       <span className="statusbar-spacer" />
-      <span>V 选择 · H 平移 · Ctrl/Cmd+G 打组 · 双击空白新建便签 · 拖资源上画布</span>
+      <span>
+        {t(
+          'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · 双击空白新建便签 · 拖资源上画布',
+        )}
+      </span>
     </footer>
   );
 }
 
 export default function Workspace() {
+  const { lang } = useI18n();
   const saved = useMemo(() => loadInitialWorkspace(), []);
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(
     saved?.nodes ?? INITIAL_NODES,
@@ -796,7 +804,7 @@ export default function Workspace() {
   );
   // 布局锁定时，节点级 draggable 会被显式关掉，
   // 这样即使之前手动解锁过单个节点，也不会被拖动。
-  const displayNodes = useMemo(
+  const displayNodes = useMemo<AppNode[]>(
     () =>
       visibleNodes.map((node) => {
         const className = [
@@ -805,17 +813,20 @@ export default function Workspace() {
         ]
           .filter(Boolean)
           .join(' ');
+        // data 浅拷贝让切换语言时节点内容区也重新渲染，而画布状态不受影响。
+        const data = { ...node.data } as AppNode['data'];
         if (!layoutLocked && className !== node.className) {
-          return { ...node, className: className || undefined };
+          return { ...node, data, className: className || undefined };
         }
         return {
           ...node,
+          data,
           draggable: layoutLocked ? false : node.draggable,
           connectable: layoutLocked ? false : node.connectable,
           className: className || undefined,
         };
-      }),
-    [visibleNodes, layoutLocked, connectSourceId],
+      }) as AppNode[],
+    [visibleNodes, layoutLocked, connectSourceId, lang],
   );
   const nodeById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
@@ -873,8 +884,8 @@ export default function Workspace() {
     const source = nodes.find((node) => node.id === first.source);
     const target = nodes.find((node) => node.id === first.target);
     return {
-      source: source ? displayNodeName(source) : '起点',
-      target: target ? displayNodeName(target) : '终点',
+      source: source ? displayNodeName(source) : translate('起点'),
+      target: target ? displayNodeName(target) : translate('终点'),
     };
   }, [selectedEdges, nodes]);
   const fileStorageStats = useMemo(() => {
@@ -971,7 +982,7 @@ export default function Workspace() {
   // 布局锁定时，所有会改变节点位置、尺寸或数量的操作都走这里。
   const guardLayout = useCallback(() => {
     if (!layoutLocked) return false;
-    showToast('布局已锁定，先解锁再调整');
+    showToast(t('布局已锁定，先解锁再调整'));
     return true;
   }, [layoutLocked, showToast]);
 
@@ -1143,7 +1154,7 @@ export default function Workspace() {
     (id: string) => {
       const node = nodes.find((entry) => entry.id === id);
       if (node?.draggable === false) {
-        showToast('节点已锁定，先解锁再编辑');
+        showToast(t('节点已锁定，先解锁再编辑'));
         return;
       }
       setEditingNodeId(id);
@@ -1155,7 +1166,7 @@ export default function Workspace() {
     (id: string) => {
       const node = nodes.find((entry) => entry.id === id);
       if (node?.draggable === false) {
-        showToast('节点已锁定，先解锁再编辑');
+        showToast(t('节点已锁定，先解锁再编辑'));
         return;
       }
       setEditingUiId(id);
@@ -1167,7 +1178,7 @@ export default function Workspace() {
     (id: string) => {
       const node = nodes.find((entry) => entry.id === id);
       if (node?.draggable === false) {
-        showToast('节点已锁定，先解锁再编辑');
+        showToast(t('节点已锁定，先解锁再编辑'));
         return;
       }
       setEditingBoardId(id);
@@ -1179,7 +1190,7 @@ export default function Workspace() {
     (id: string) => {
       const node = nodes.find((entry) => entry.id === id);
       if (node?.draggable === false) {
-        showToast('节点已锁定，先解锁再播放');
+        showToast(t('节点已锁定，先解锁再播放'));
         return;
       }
       setViewerNodeId(id);
@@ -1220,7 +1231,7 @@ export default function Workspace() {
       path = CANVAS_FILE,
     ): Promise<boolean> => {
       if (!target.handle) {
-        showToast('这个项目没有可写入的文件夹句柄');
+        showToast(t('这个项目没有可写入的文件夹句柄'));
         return false;
       }
       try {
@@ -1230,7 +1241,7 @@ export default function Workspace() {
             ? state
             : await requestFolderPermission(target.handle, 'readwrite');
         if (granted !== 'granted') {
-          showToast('没有写入权限，画布只保存在本地缓存');
+          showToast(t('没有写入权限，画布只保存在本地缓存'));
           return false;
         }
 
@@ -1253,7 +1264,7 @@ export default function Workspace() {
         return true;
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : '写入项目失败',
+          error instanceof Error ? error.message : t('写入项目失败'),
         );
         return false;
       }
@@ -1265,20 +1276,20 @@ export default function Workspace() {
     async (target?: GameProject) => {
       const project = target ?? activeProject;
       if (!project) {
-        showToast('先接入一个项目文件夹');
+        showToast(t('先接入一个项目文件夹'));
         return false;
       }
       setProjectBusy(true);
       try {
         const saved = await writeCanvasForProject(
           project,
-          currentRoute?.title ?? '主画布',
+          currentRoute?.title ?? t('主画布'),
           nodes,
           edges,
           canvasPath,
         );
         if (!saved) return false;
-        showToast(`已写入项目：${canvasPath}`);
+        showToast(t('已写入项目：{path}', { path: canvasPath }));
         if (project.handle) {
           try {
             const refreshed = withSampleAlias(
@@ -1330,7 +1341,7 @@ export default function Workspace() {
           },
         );
         if (!document) {
-          showToast('画布文件格式无法识别');
+          showToast(t('画布文件格式无法识别'));
           return;
         }
         const nextNodes = document.nodes;
@@ -1366,13 +1377,13 @@ export default function Workspace() {
         setIsSaved(true);
         switchingProjectRef.current = false;
 
-        showToast(`已打开「${document.title}」`);
+        showToast(t('已打开「{title}」', { title: document.title }));
         window.setTimeout(() => {
           void fitView({ padding: '6%', duration: 300, maxZoom: 0.85 });
         }, 100);
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : '打开画布失败',
+          error instanceof Error ? error.message : t('打开画布失败'),
         );
       }
     },
@@ -1392,12 +1403,12 @@ export default function Workspace() {
     (ref: { projectId: string; path: string }) => {
       const project = projects.find((entry) => entry.id === ref.projectId);
       if (!project) {
-        showToast('找不到画布的来源项目');
+        showToast(t('找不到画布的来源项目'));
         return;
       }
       const entry = findProjectFile(project.entries, ref.path);
       if (!entry) {
-        showToast('画布文件不存在，可能已被移动');
+        showToast(t('画布文件不存在，可能已被移动'));
         return;
       }
       void loadCanvasEntry(project, entry, 'push');
@@ -1414,7 +1425,7 @@ export default function Workspace() {
         ? findProjectFile(project.entries, route.path)
         : null;
       if (!project || !entry) {
-        showToast('这张画布暂时不可用');
+        showToast(t('这张画布暂时不可用'));
         return;
       }
       try {
@@ -1455,12 +1466,12 @@ export default function Workspace() {
         setIsSaved(true);
         switchingProjectRef.current = false;
 
-        showToast(`已回到「${document.title}」`);
+        showToast(t('已回到「{title}」', { title: document.title }));
         window.setTimeout(() => {
           void fitView({ padding: '6%', duration: 280, maxZoom: 0.85 });
         }, 100);
       } catch {
-        showToast('读取画布失败');
+        showToast(t('读取画布失败'));
       }
     },
     [
@@ -1506,7 +1517,7 @@ export default function Workspace() {
       if (!project.authorized) {
         // 没拿到权限就不切换活动项目，避免旧画布被写进新项目。
         if (!options?.silent) {
-          showToast(`「${displayProjectName(project)}」需要重新授权读取`);
+          showToast(t('「{name}」需要重新授权读取', { name: displayProjectName(project) }));
         }
         return;
       }
@@ -1546,7 +1557,7 @@ export default function Workspace() {
         );
         commit(snapshot.nodes, snapshot.edges, routes);
         if (!options?.silent) {
-          showToast(`已切换到「${displayProjectName(project)}」`);
+          showToast(t('已切换到「{name}」', { name: displayProjectName(project) }));
         }
         reveal();
         return;
@@ -1582,7 +1593,7 @@ export default function Workspace() {
               ],
             );
             if (!options?.silent) {
-              showToast(`已打开「${document.title}」`);
+              showToast(t('已打开「{title}」', { title: document.title }));
             }
             reveal();
             return;
@@ -1595,7 +1606,9 @@ export default function Workspace() {
       commit([], [], []);
       if (!options?.silent) {
         showToast(
-          `已切换到「${displayProjectName(project)}」：这是它自己的空白画布`,
+          t('已切换到「{name}」：这是它自己的空白画布', {
+            name: displayProjectName(project),
+          }),
         );
       }
     },
@@ -1615,7 +1628,7 @@ export default function Workspace() {
       center: { x: number; y: number },
       options?: { open?: boolean },
     ) => {
-      const label = window.prompt('新建画布', '新画布')?.trim();
+      const label = window.prompt(t('新建画布'), t('新画布'))?.trim();
       if (!label) return;
 
       const project = activeProject;
@@ -1625,7 +1638,7 @@ export default function Workspace() {
       let canvasEntry: ProjectFile | null = null;
 
       if (project?.handle) {
-        const safe = label.replace(/[\\/:*?"<>|]/g, '-').slice(0, 40) || '新画布';
+        const safe = label.replace(/[\\/:*?"<>|]/g, '-').slice(0, 40) || t('新画布');
         const fileName = `${safe}.gnote.json`;
         path = `canvases/${fileName}`;
         try {
@@ -1635,7 +1648,7 @@ export default function Workspace() {
               ? state
               : await requestFolderPermission(project.handle, 'readwrite');
           if (granted !== 'granted') {
-            showToast('没有写入权限，无法创建画布文件');
+            showToast(t('没有写入权限，无法创建画布文件'));
             return;
           }
           const directory = await project.handle.getDirectoryHandle('canvases', {
@@ -1645,7 +1658,7 @@ export default function Workspace() {
             await directory.getFileHandle(fileName);
             if (
               !window.confirm(
-                `画布「${label}」已经存在，要覆盖它吗？`,
+                t('画布「{name}」已经存在，要覆盖它吗？', { name: label }),
               )
             ) {
               return;
@@ -1673,7 +1686,7 @@ export default function Workspace() {
           );
         } catch (error) {
           showToast(
-            error instanceof Error ? error.message : '创建画布失败',
+            error instanceof Error ? error.message : t('创建画布失败'),
           );
           return;
         }
@@ -1681,11 +1694,11 @@ export default function Workspace() {
 
       if (options?.open) {
         if (!refreshedProject || !canvasEntry) {
-          showToast('先接入项目文件夹，才能新建独立画布');
+          showToast(t('先接入项目文件夹，才能新建独立画布'));
           return;
         }
         await loadCanvasEntry(refreshedProject, canvasEntry, 'push');
-        showToast(`已新建并打开「${label}」`);
+        showToast(t('已新建并打开「{name}」', { name: label }));
         return;
       }
 
@@ -1712,8 +1725,8 @@ export default function Workspace() {
       ]);
       showToast(
         saved
-          ? `已创建画布「${label}」并放到画布上`
-          : `已放置「${label}」，接入项目后才会落成文件`,
+          ? t('已创建画布「{name}」并放到画布上', { name: label })
+          : t('已放置「{name}」，接入项目后才会落成文件', { name: label }),
       );
     },
     [
@@ -1785,7 +1798,7 @@ export default function Workspace() {
       setPointer(null);
       pressingRef.current = false;
       if (next === 'connect') {
-        showToast('连线模式：点击起点，再点击终点');
+        showToast(t('连线模式：点击起点，再点击终点'));
       }
     },
     [guardLayout, showToast],
@@ -1801,8 +1814,8 @@ export default function Workspace() {
     localStorage.setItem('gamenote-studio.layout-locked', next ? '1' : '0');
     showToast(
       next
-        ? '布局已锁定：节点不能拖动、缩放或增删'
-        : '布局已解锁，可以自由整理',
+        ? t('布局已锁定：节点不能拖动、缩放或增删')
+        : t('布局已解锁，可以自由整理'),
     );
   }, [layoutLocked, showToast]);
 
@@ -1812,8 +1825,8 @@ export default function Workspace() {
     localStorage.setItem('gamenote-studio.content-files', next ? '1' : '0');
     showToast(
       next
-        ? '节点内容文件化已开启：保存时写入 nodes/ 目录'
-        : '节点内容文件化已关闭：内容内联在画布 JSON',
+        ? t('节点内容文件化已开启：保存时写入 nodes/ 目录')
+        : t('节点内容文件化已关闭：内容内联在画布 JSON'),
     );
   }, [contentFilesEnabled, showToast]);
 
@@ -1880,11 +1893,11 @@ export default function Workspace() {
       await openProject(next, { persist: true });
       showToast(
         next.name === SAMPLE_FOLDER
-          ? '已接入示例项目「游戏手记 · 自举设计」'
-          : `已接入「${next.name}」`,
+          ? t('已接入示例项目「游戏手记 · 自举设计」')
+          : t('已接入「{name}」', { name: next.name }),
       );
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '无法读取文件夹');
+      showToast(error instanceof Error ? error.message : t('无法读取文件夹'));
     } finally {
       setProjectBusy(false);
     }
@@ -1896,7 +1909,7 @@ export default function Workspace() {
       if (!target) return;
       if (
         !window.confirm(
-          `断开「${target.name}」？\n\n它的本地画布快照会一起移除；项目文件夹里的文件不会被删除。`,
+          t('断开「{name}」？\n\n它的本地画布快照会一起移除；项目文件夹里的文件不会被删除。', { name: target.name }),
         )
       ) {
         return;
@@ -1920,7 +1933,7 @@ export default function Workspace() {
           setIsSaved(true);
         }
       }
-      showToast(`已断开「${target.name}」`);
+      showToast(t('已断开「{name}」', { name: target.name }));
     },
     [
       projects,
@@ -1938,12 +1951,12 @@ export default function Workspace() {
       const stored = await listFolderHandles();
       const item = stored.find((entry) => entry.id === id);
       if (!item) {
-        showToast('文件夹记录已失效，请重新添加');
+        showToast(t('文件夹记录已失效，请重新添加'));
         return;
       }
       const granted = await requestFolderPermission(item.handle);
       if (granted !== 'granted') {
-        showToast('没有获得读取权限');
+        showToast(t('没有获得读取权限'));
         return;
       }
       const next = withSampleAlias(await scanProject(item.handle, id));
@@ -1951,9 +1964,9 @@ export default function Workspace() {
         current.map((entry) => (entry.id === id ? next : entry)),
       );
       await openProject(next, { persist: false, force: true });
-      showToast(`已重新读取「${next.name}」`);
+      showToast(t('已重新读取「{name}」', { name: next.name }));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '重新授权失败');
+      showToast(error instanceof Error ? error.message : t('重新授权失败'));
     } finally {
       setProjectBusy(false);
     }
@@ -2009,7 +2022,7 @@ export default function Workspace() {
             kind = 'text';
             patch = {
               title: entry.name,
-              body: `资源路径：${payload.path}\n\n该类型暂未内嵌预览，先作为设计参考放在画布上。`,
+              body: t('资源路径：{path}\n\n该类型暂未内嵌预览，先作为设计参考放在画布上。', { path: payload.path }),
             };
             break;
         }
@@ -2034,7 +2047,7 @@ export default function Workspace() {
         ]);
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : '读取文件失败',
+          error instanceof Error ? error.message : t('读取文件失败'),
         );
       }
     },
@@ -2059,7 +2072,7 @@ export default function Workspace() {
       if (event.key === 'Escape') {
         setConnectSourceId(null);
         setMode('select');
-        showToast('已退出连线模式');
+        showToast(t('已退出连线模式'));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -2078,7 +2091,7 @@ export default function Workspace() {
   const handlePlaceDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     if (layoutLocked) {
-      showToast('布局已锁定，先解锁再添加节点');
+      showToast(t('布局已锁定，先解锁再添加节点'));
       return;
     }
     event.preventDefault();
@@ -2256,7 +2269,7 @@ export default function Workspace() {
             { ...filled, selected: true },
           ]);
         } catch (error) {
-          showToast(error instanceof Error ? error.message : '读取文件失败');
+          showToast(error instanceof Error ? error.message : t('读取文件失败'));
         }
       }
     },
@@ -2295,7 +2308,7 @@ export default function Workspace() {
         ? nodes.find((node) => node.id === dropNodeId)
         : null;
       if (layoutLocked && !dropNode) {
-        showToast('布局已锁定，先解锁再拖入新资源');
+        showToast(t('布局已锁定，先解锁再拖入新资源'));
         return;
       }
       const position = screenToFlowPosition({
@@ -2365,7 +2378,7 @@ export default function Workspace() {
               src: binary.src,
             });
           } catch (error) {
-            showToast(error instanceof Error ? error.message : '读取模型失败');
+            showToast(error instanceof Error ? error.message : t('读取模型失败'));
           }
           return;
         }
@@ -2384,7 +2397,7 @@ export default function Workspace() {
               src: binary.src,
             });
           } catch (error) {
-            showToast(error instanceof Error ? error.message : '读取媒体失败');
+            showToast(error instanceof Error ? error.message : t('读取媒体失败'));
           }
           return;
         }
@@ -2490,7 +2503,7 @@ export default function Workspace() {
     const ids = new Set(targets.map((node) => node.id));
     if (!ids.size) {
       if (nodes.some((node) => node.selected)) {
-        showToast('选中的节点已锁定，先解锁再删除');
+        showToast(t('选中的节点已锁定，先解锁再删除'));
       }
       return;
     }
@@ -2540,7 +2553,7 @@ export default function Workspace() {
           : node,
       ),
     );
-    showToast(lock ? '已锁定，节点不再响应拖动和编辑' : '已解锁');
+    showToast(lock ? t('已锁定，节点不再响应拖动和编辑') : t('已解锁'));
   }, [nodes, setNodes, showToast]);
 
   const hideSelected = useCallback(() => {
@@ -2556,7 +2569,7 @@ export default function Workspace() {
       ),
     );
     setHiddenPanelOpen(false);
-    showToast(`已隐藏 ${ids.size} 个节点`);
+    showToast(t('已隐藏 {count} 个节点', { count: ids.size }));
   }, [nodes, setNodes, showToast]);
 
   const unhideNode = useCallback(
@@ -2575,7 +2588,7 @@ export default function Workspace() {
       current.map((node) => (node.hidden ? { ...node, hidden: false } : node)),
     );
     setHiddenPanelOpen(false);
-    showToast('已显示全部隐藏节点');
+    showToast(t('已显示全部隐藏节点'));
   }, [setNodes, showToast]);
 
   const bringToFront = useCallback(() => {
@@ -2592,7 +2605,7 @@ export default function Workspace() {
         order.has(node.id) ? { ...node, zIndex: order.get(node.id) } : node,
       ),
     );
-    showToast('已置于顶层');
+    showToast(t('已置于顶层'));
   }, [nodes, setNodes, showToast]);
 
   const sendToBack = useCallback(() => {
@@ -2610,7 +2623,7 @@ export default function Workspace() {
         order.has(node.id) ? { ...node, zIndex: order.get(node.id) } : node,
       ),
     );
-    showToast('已置于底层');
+    showToast(t('已置于底层'));
   }, [nodes, setNodes, showToast]);
 
   const toggleCollapse = useCallback(
@@ -2651,7 +2664,7 @@ export default function Workspace() {
     (layout: MindLayout = mindLayout) => {
       if (guardLayout()) return;
       if (visibleNodes.some((node) => node.type === 'group')) {
-        showToast('先解组，再整理成思维导图');
+        showToast(t('先解组，再整理成思维导图'));
         return;
       }
       const layoutNodes = visibleNodes.filter((node) => !node.parentId);
@@ -2879,8 +2892,8 @@ export default function Workspace() {
         current.map((edge) => withEdgeVisual(edge, edgeVisual)),
       );
       const label =
-        MIND_LAYOUTS.find((item) => item.id === layout)?.label ?? '思维导图';
-      showToast(`已整理为${label}`);
+        translate(MIND_LAYOUTS.find((item) => item.id === layout)?.label ?? '思维导图');
+      showToast(t('已整理为{layout}', { layout: label }));
       window.setTimeout(() => {
         void fitView({ padding: '8%', duration: 380, maxZoom: 0.9 });
       }, 80);
@@ -2902,7 +2915,7 @@ export default function Workspace() {
   const copySelected = useCallback(() => {
     const selected = nodes.filter((node) => node.selected);
     if (!selected.length) {
-      showToast('先选中要复制的节点');
+      showToast(t('先选中要复制的节点'));
       return;
     }
     clipboardRef.current = selected.map((node) => ({
@@ -2910,14 +2923,14 @@ export default function Workspace() {
       style: node.style ? { ...node.style } : undefined,
       data: { ...node.data },
     })) as AppNode[];
-    showToast(`已复制 ${selected.length} 个节点`);
+    showToast(t('已复制 {count} 个节点', { count: selected.length }));
   }, [nodes, showToast]);
 
   const pasteClipboard = useCallback(() => {
     if (guardLayout()) return;
     const source = clipboardRef.current;
     if (!source.length) {
-      showToast('剪贴板里还没有节点');
+      showToast(t('剪贴板里还没有节点'));
       return;
     }
     setNodes((current) => {
@@ -2951,7 +2964,7 @@ export default function Workspace() {
         ? node.position
         : { x: node.position.x + 60, y: node.position.y + 60 },
     })) as AppNode[];
-    showToast(`已粘贴 ${source.length} 个节点`);
+    showToast(t('已粘贴 {count} 个节点', { count: source.length }));
   }, [setNodes, showToast, guardLayout]);
 
   const groupSelected = useCallback(() => {
@@ -2960,11 +2973,11 @@ export default function Workspace() {
       (node) => node.selected && node.type !== 'group',
     );
     if (targets.length < 2) {
-      showToast('至少选中两个节点才能打组');
+      showToast(t('至少选中两个节点才能打组'));
       return;
     }
     if (targets.some((node) => node.parentId)) {
-      showToast('先把嵌套的分组解开，再重新打组');
+      showToast(t('先把嵌套的分组解开，再重新打组'));
       return;
     }
 
@@ -3009,13 +3022,13 @@ export default function Workspace() {
           width: right - left + pad * 2,
           height: bottom - top + pad * 2 + header,
         },
-        data: { label: `分组 · ${targets.length}` },
+        data: { label: t('分组 · {count}', { count: targets.length }) },
         selected: true,
         zIndex: 0,
       } as AppNode;
       return [...rest, group, ...children];
     });
-    showToast('已打组 · 拖动组内空白处可整体移动');
+    showToast(t('已打组 · 拖动组内空白处可整体移动'));
   }, [nodes, setNodes, showToast, guardLayout]);
 
   const ungroupSelected = useCallback(() => {
@@ -3024,7 +3037,7 @@ export default function Workspace() {
       (node) => node.selected && node.type === 'group',
     );
     if (!groups.length) {
-      showToast('先选中一个分组');
+      showToast(t('先选中一个分组'));
       return;
     }
     const groupIds = new Set(groups.map((group) => group.id));
@@ -3051,7 +3064,7 @@ export default function Workspace() {
       }
       return next;
     });
-    showToast('已解组，节点保留在原位');
+    showToast(t('已解组，节点保留在原位'));
   }, [nodes, setNodes, showToast, guardLayout]);
 
   const alignSelected = useCallback(
@@ -3110,7 +3123,7 @@ export default function Workspace() {
           (node) => node.selected && node.draggable !== false,
         ).length < 3
       ) {
-        showToast('至少选中三个未锁定节点才能等距分布');
+        showToast(t('至少选中三个未锁定节点才能等距分布'));
         return;
       }
       setNodes((current) => {
@@ -3162,7 +3175,7 @@ export default function Workspace() {
     const history = historyRef.current;
     const previous = history.past.pop();
     if (!previous) {
-      showToast('没有可以撤销的操作');
+      showToast(t('没有可以撤销的操作'));
       return;
     }
     history.future.push({ nodes, edges });
@@ -3173,14 +3186,14 @@ export default function Workspace() {
     window.setTimeout(() => {
       restoringRef.current = false;
     }, 0);
-    showToast('已撤销');
+    showToast(t('已撤销'));
   }, [nodes, edges, setNodes, setEdges, showToast]);
 
   const redo = useCallback(() => {
     const history = historyRef.current;
     const next = history.future.pop();
     if (!next) {
-      showToast('没有可以重做的操作');
+      showToast(t('没有可以重做的操作'));
       return;
     }
     history.past.push({ nodes, edges });
@@ -3191,7 +3204,7 @@ export default function Workspace() {
     window.setTimeout(() => {
       restoringRef.current = false;
     }, 0);
-    showToast('已重做');
+    showToast(t('已重做'));
   }, [nodes, edges, setNodes, setEdges, showToast]);
 
   const saveNow = useCallback(async () => {
@@ -3201,13 +3214,13 @@ export default function Workspace() {
       setSaveError(false);
     } catch {
       setSaveError(true);
-      showToast('保存失败：本地缓存空间不足');
+      showToast(t('保存失败：本地缓存空间不足'));
       return;
     }
     if (activeProject?.handle) {
       await saveCanvasToProject(activeProject);
     } else {
-      showToast('已保存到浏览器缓存');
+      showToast(t('已保存到浏览器缓存'));
     }
   }, [
     nodes,
@@ -3226,12 +3239,12 @@ export default function Workspace() {
       );
       if (!target) {
         setManagerOpen(true);
-        showToast('先接入一个项目文件夹');
+        showToast(t('先接入一个项目文件夹'));
         return;
       }
       if (!target.authorized) {
         setManagerOpen(true);
-        showToast('这个项目需要重新授权');
+        showToast(t('这个项目需要重新授权'));
         return;
       }
       const hasOwnContent = nodes.some(
@@ -3240,7 +3253,7 @@ export default function Workspace() {
       if (
         hasOwnContent &&
         !window.confirm(
-          `用「${displayProjectName(target)}」的资源重新生成画布？当前画布会被覆盖。`,
+          t('用「{name}」的资源重新生成画布？当前画布会被覆盖。', { name: displayProjectName(target) }),
         )
       ) {
         return;
@@ -3250,7 +3263,7 @@ export default function Workspace() {
       try {
         const canvas = await buildSampleCanvas(target);
         if (!canvas) {
-          showToast('项目里没有可用的设计资源');
+          showToast(t('项目里没有可用的设计资源'));
           return;
         }
         const nextEdges = canvas.edges.map((edge) =>
@@ -3260,7 +3273,7 @@ export default function Workspace() {
           {
             projectId: target.id,
             path: CANVAS_FILE,
-            title: '主画布',
+            title: t('主画布'),
           },
         ];
         const crossProject = target.id !== activeProjectId;
@@ -3280,7 +3293,7 @@ export default function Workspace() {
         }
         setIsSaved(true);
         switchingProjectRef.current = false;
-        showToast(`已从「${displayProjectName(target)}」生成画布`);
+        showToast(t('已从「{name}」生成画布', { name: displayProjectName(target) }));
         window.setTimeout(() => {
           void fitView({ padding: '6%', duration: 320, maxZoom: 0.85 });
         }, 120);
@@ -3289,13 +3302,13 @@ export default function Workspace() {
         void (async () => {
           const saved = await writeCanvasForProject(
             target,
-            '主画布',
+            t('主画布'),
             canvas.nodes,
             canvas.edges,
             CANVAS_FILE,
           );
           if (saved) {
-            showToast(`已写入项目：${CANVAS_FILE}`);
+            showToast(t('已写入项目：{path}', { path: CANVAS_FILE }));
             if (target.handle) {
               try {
                 const refreshed = withSampleAlias(
@@ -3314,7 +3327,7 @@ export default function Workspace() {
         })();
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : '生成画布失败',
+          error instanceof Error ? error.message : t('生成画布失败'),
         );
       } finally {
         setProjectBusy(false);
@@ -3336,7 +3349,7 @@ export default function Workspace() {
 
   const clearCanvas = useCallback(() => {
     if (guardLayout()) return;
-    if (!window.confirm('清空画布上的所有节点和连线？')) return;
+    if (!window.confirm(t('清空画布上的所有节点和连线？'))) return;
     setNodes([]);
     setEdges([]);
   }, [setNodes, setEdges, guardLayout]);
@@ -3352,7 +3365,7 @@ export default function Workspace() {
           (edge) => edge.source === sourceId && edge.target === targetId,
         )
       ) {
-        showToast('这两个节点已经有连线');
+        showToast(t('这两个节点已经有连线'));
         return false;
       }
       setEdges((current) =>
@@ -3372,7 +3385,7 @@ export default function Workspace() {
         ),
       );
       showToast(
-        `已连线：${displayNodeName(source)} → ${displayNodeName(target)}`,
+        t('已连线：{source} → {target}', { source: displayNodeName(source), target: displayNodeName(target) }),
       );
       return true;
     },
@@ -3475,13 +3488,13 @@ export default function Workspace() {
         setConnectSourceId(current.sourceId);
         const node = nodes.find((entry) => entry.id === current.sourceId);
         showToast(
-          `起点：${node ? displayNodeName(node) : '节点'}，再点击目标节点`,
+          t('起点：{node}，再点击目标节点', { node: node ? displayNodeName(node) : t('节点') }),
         );
         return;
       }
       if (connectSourceId === current.sourceId) {
         setConnectSourceId(null);
-        showToast('已取消连线起点');
+        showToast(t('已取消连线起点'));
         return;
       }
       connectNodes(connectSourceId, current.sourceId);
@@ -3647,26 +3660,28 @@ export default function Workspace() {
           <span className="brand-mark">
             <Sparkles size={14} />
           </span>
-          <span className="brand-name">游戏手记</span>
-          <small className="brand-en">GameNote Studio</small>
+          <span className="brand-name">{t('游戏手记')}</span>
+          <small className="brand-en">
+            {lang === 'zh' ? 'GameNote Studio' : 'Game & Software Design'}
+          </small>
         </div>
         <span className="topbar-divider" />
         <span
           className="project-name"
           title={activeProject ? displayProjectName(activeProject) : undefined}
         >
-          {activeProject ? displayProjectName(activeProject) : '未命名工作区'}
+          {activeProject ? displayProjectName(activeProject) : t('未命名工作区')}
           {projects.length > 1 && (
             <em className="project-count">+{projects.length - 1}</em>
           )}
         </span>
         {routeStack.length > 0 && (
-          <nav className="canvas-crumbs" aria-label="画布路径">
+          <nav className="canvas-crumbs" aria-label={t('画布路径')}>
             {routeStack.length > 1 && (
               <button
                 className="crumb-back"
                 onClick={() => void goToRoute(routeStack.length - 2)}
-                title="返回上一张画布"
+                title={t('返回上一张画布')}
               >
                 ‹
               </button>
@@ -3695,14 +3710,14 @@ export default function Workspace() {
         <button
           className="icon-button"
           onClick={undo}
-          title="撤销（Ctrl/Cmd + Z）"
+          title={t('撤销（Ctrl/Cmd + Z）')}
         >
           <Undo2 size={16} />
         </button>
         <button
           className="icon-button"
           onClick={redo}
-          title="重做（Ctrl/Cmd + Shift + Z）"
+          title={t('重做（Ctrl/Cmd + Shift + Z）')}
         >
           <Redo2 size={16} />
         </button>
@@ -3711,8 +3726,8 @@ export default function Workspace() {
           onClick={toggleLayoutLock}
           title={
             layoutLocked
-              ? '布局已锁定：节点位置固定，点击解锁'
-              : '锁定布局：固定所有节点的位置与尺寸'
+              ? t('布局已锁定：节点位置固定，点击解锁')
+              : t('锁定布局：固定所有节点的位置与尺寸')
           }
         >
           {layoutLocked ? <Lock size={16} /> : <Unlock size={16} />}
@@ -3721,7 +3736,7 @@ export default function Workspace() {
         <button
           className={`icon-button ${showIndex ? 'active' : ''}`}
           onClick={() => setShowIndex((value) => !value)}
-          title={showIndex ? '隐藏思维导图序号' : '显示思维导图序号'}
+          title={showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
         >
           <ListOrdered size={16} />
         </button>
@@ -3729,7 +3744,7 @@ export default function Workspace() {
           <button
             className={`icon-button ${mindMenuOpen ? 'active' : ''}`}
             onClick={() => setMindMenuOpen((value) => !value)}
-            title="整理成思维导图"
+            title={t('整理成思维导图')}
           >
             <GitBranch size={16} />
             <ChevronDown size={10} className="mind-caret" />
@@ -3737,8 +3752,8 @@ export default function Workspace() {
           {mindMenuOpen && (
             <div className="mind-popover">
               <header>
-                <strong>思维导图形式</strong>
-                <span>按连线整理</span>
+                <strong>{t('思维导图形式')}</strong>
+                <span>{t('按连线整理')}</span>
               </header>
               {MIND_LAYOUTS.map((item) => (
                 <button
@@ -3754,13 +3769,15 @@ export default function Workspace() {
                 >
                   <i className={`mind-shape shape-${item.id}`} />
                   <span>
-                    <strong>{item.label}</strong>
-                    <small>{item.hint}</small>
+                    <strong>{t(item.label)}</strong>
+                    <small>{t(item.hint)}</small>
                   </span>
                 </button>
               ))}
               <p className="mind-hint">
-                整理只执行一次，之后仍可自由拖动；定稿后可用顶栏锁图标固定布局。
+                {t(
+                  '整理只执行一次，之后仍可自由拖动；定稿后可用顶栏锁图标固定布局。',
+                )}
               </p>
             </div>
           )}
@@ -3769,23 +3786,23 @@ export default function Workspace() {
           <button
             className={`icon-button ${edgeMenuOpen ? 'active' : ''}`}
             onClick={() => setEdgeMenuOpen((value) => !value)}
-            title="连线样式"
+            title={t('连线样式')}
           >
             <Spline size={16} />
           </button>
           {edgeMenuOpen && (
             <div className="edge-popover">
               <header>
-                <strong>连线样式</strong>
+                <strong>{t('连线样式')}</strong>
                 <span>
                   {selectedEdges.length
-                    ? `选中 ${selectedEdges.length} 条`
-                    : '全部连线'}
+                    ? t('选中 {count} 条', { count: selectedEdges.length })
+                    : t('全部连线')}
                 </span>
               </header>
 
               <div className="edge-field">
-                <span>线型</span>
+                <span>{t('线型')}</span>
                 <div className="edge-shape-row">
                   {EDGE_SHAPES.map((shape) => (
                     <button
@@ -3794,19 +3811,19 @@ export default function Workspace() {
                         activeEdgeVisual.shape === shape.id ? 'active' : ''
                       }`}
                       onClick={() => applyEdgeVisual({ shape: shape.id })}
-                      title={shape.label}
+                      title={t(shape.label)}
                     >
                       <svg viewBox="0 0 32 18" aria-hidden>
                         <path d={shape.path} />
                       </svg>
-                      <small>{shape.label}</small>
+                      <small>{t(shape.label)}</small>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="edge-field">
-                <span>箭头</span>
+                <span>{t('箭头')}</span>
                 <div className="edge-segment">
                   {EDGE_ARROWS.map((arrow) => (
                     <button
@@ -3816,7 +3833,7 @@ export default function Workspace() {
                       }
                       onClick={() => applyEdgeVisual({ arrow: arrow.id })}
                     >
-                      {arrow.label}
+                      {t(arrow.label)}
                     </button>
                   ))}
                 </div>
@@ -3831,10 +3848,10 @@ export default function Workspace() {
                       applyEdgeVisual({ dashed: event.target.checked })
                     }
                   />
-                  虚线
+                  {t('虚线')}
                 </label>
                 <label className="edge-width">
-                  粗细
+                  {t('粗细')}
                   <input
                     type="range"
                     min={1}
@@ -3850,14 +3867,14 @@ export default function Workspace() {
 
               {selectedEdges.length === 1 && (
                 <label className="edge-label-field">
-                  <span>连线文字</span>
+                  <span>{t('连线文字')}</span>
                   <input
                     value={
                       typeof selectedEdges[0].label === 'string'
                         ? selectedEdges[0].label
                         : ''
                     }
-                    placeholder="例如：解锁、触发、依赖"
+                    placeholder={t('例如：解锁、触发、依赖')}
                     onChange={(event) =>
                       updateSelectedEdgeLabel(event.target.value)
                     }
@@ -3868,21 +3885,21 @@ export default function Workspace() {
               {selectedEdges.length === 1 && (
                 <div className="edge-pair-block">
                   <div className="edge-pair-head">
-                    <span>双向成对</span>
+                    <span>{t('双向成对')}</span>
                     <button
                       className={selectedPair.hasReverse ? 'active' : ''}
                       onClick={toggleBidirectional}
                     >
                       <ArrowLeftRight size={13} />
-                      {selectedPair.hasReverse ? '已双向' : '生成反线'}
+                      {selectedPair.hasReverse ? t('已双向') : t('生成反线')}
                     </button>
                   </div>
                   {selectedPair.hasReverse ? (
                     <label className="edge-label-field">
-                      <span>中间关系名</span>
+                      <span>{t('中间关系名')}</span>
                       <input
                         value={selectedPair.label}
-                        placeholder="例如：盟友 / 敌对 / 依赖"
+                        placeholder={t('例如：盟友 / 敌对 / 依赖')}
                         onChange={(event) =>
                           updatePairLabel(event.target.value)
                         }
@@ -3890,7 +3907,9 @@ export default function Workspace() {
                     </label>
                   ) : (
                     <p className="edge-pair-hint">
-                      生成后两条线会分开弯曲；中间写关系名，两条线上仍可各自写方向文字。
+                      {t(
+                        '生成后两条线会分开弯曲；中间写关系名，两条线上仍可各自写方向文字。',
+                      )}
                     </p>
                   )}
                 </div>
@@ -3899,11 +3918,11 @@ export default function Workspace() {
               <footer className="edge-popover-foot">
                 <span>
                   {selectedEdges.length
-                    ? '只改选中的连线'
-                    : '也会成为新连线的默认样式'}
+                    ? t('只改选中的连线')
+                    : t('也会成为新连线的默认样式')}
                 </span>
                 <button onClick={() => applyEdgeVisual({}, true)}>
-                  应用到全部
+                  {t('应用到全部')}
                 </button>
               </footer>
             </div>
@@ -3913,7 +3932,7 @@ export default function Workspace() {
           <button
             className={`icon-button ${hiddenPanelOpen ? 'active' : ''}`}
             onClick={() => setHiddenPanelOpen((value) => !value)}
-            title={`隐藏节点（${hiddenNodes.length}）`}
+            title={t('隐藏节点（{count}）', { count: hiddenNodes.length })}
           >
             <EyeOff size={16} />
             {hiddenNodes.length > 0 && (
@@ -3923,11 +3942,11 @@ export default function Workspace() {
           {hiddenPanelOpen && (
             <div className="hidden-popover">
               <header>
-                <strong>隐藏的节点</strong>
-                <span>{hiddenNodes.length} 个</span>
+                <strong>{t('隐藏的节点')}</strong>
+                <span>{t('{count} 个', { count: hiddenNodes.length })}</span>
               </header>
               {hiddenNodes.length === 0 ? (
-                <p className="hidden-empty">还没有隐藏任何节点。</p>
+                <p className="hidden-empty">{t('还没有隐藏任何节点。')}</p>
               ) : (
                 <ul>
                   {hiddenNodes.map((node) => (
@@ -3937,7 +3956,7 @@ export default function Workspace() {
                         className="hidden-restore"
                         onClick={() => unhideNode(node.id)}
                       >
-                        显示
+                        {t('显示')}
                       </button>
                     </li>
                   ))}
@@ -3945,7 +3964,7 @@ export default function Workspace() {
               )}
               {hiddenNodes.length > 0 && (
                 <button className="hidden-restore-all" onClick={unhideAll}>
-                  全部显示
+                  {t('全部显示')}
                 </button>
               )}
             </div>
@@ -3960,43 +3979,43 @@ export default function Workspace() {
             setProjectOpen(next);
             if (next && window.innerWidth < 1280) setInspectorOpen(false);
           }}
-          title="项目资源"
+          title={t('项目资源')}
         >
           <FolderOpen size={15} />
-          <span className="button-label">项目</span>
+          <span className="button-label">{t('项目')}</span>
         </button>
         <button
           className="ghost-button"
           onClick={() => setManagerOpen(true)}
-          title="项目管理"
+          title={t('项目管理')}
         >
           <Settings2 size={14} />
-          <span className="button-label">管理</span>
+          <span className="button-label">{t('管理')}</span>
         </button>
         <button
           className="ghost-button"
           onClick={() => setSettingsOpen(true)}
-          title="打开设置"
+          title={t('打开设置')}
         >
           <SlidersHorizontal size={14} />
-          <span className="button-label">设置</span>
+          <span className="button-label">{t('设置')}</span>
         </button>
         <button
           className="ghost-button new-canvas-button"
           onClick={createCanvasAndOpen}
-          title="新建一张独立画布并立即打开"
+          title={t('新建一张独立画布并立即打开')}
         >
           <PanelsTopLeft size={14} />
-          <span className="button-label">新建画布</span>
+          <span className="button-label">{t('新建画布')}</span>
         </button>
         <button
           className="ghost-button"
           onClick={() => void generateFromProject()}
           disabled={projectBusy}
-          title="用当前项目里的真实资源生成一张设计画布"
+          title={t('用当前项目里的真实资源生成一张设计画布')}
         >
           <Sparkles size={14} />
-          <span className="button-label">生成画布</span>
+          <span className="button-label">{t('生成画布')}</span>
         </button>
         <button
           className={`ghost-button content-file-button ${
@@ -4005,25 +4024,25 @@ export default function Workspace() {
           onClick={toggleContentFiles}
           title={
             contentFilesEnabled
-              ? '节点内容文件化：开启，保存时写入 nodes/'
-              : '节点内容文件化：关闭，内容内联在画布 JSON'
+              ? t('节点内容文件化：开启，保存时写入 nodes/')
+              : t('节点内容文件化：关闭，内容内联在画布 JSON')
           }
         >
           <FileJson size={14} />
-          <span className="button-label">文件化</span>
+          <span className="button-label">{t('文件化')}</span>
         </button>
-        <button className="ghost-button" onClick={saveNow} title="保存到项目文件夹">
+        <button className="ghost-button" onClick={saveNow} title={t('保存到项目文件夹')}>
           <Save size={14} />
-          <span className="button-label">保存</span>
+          <span className="button-label">{t('保存')}</span>
         </button>
-        <button className="ghost-button" onClick={clearCanvas} title="清空当前画布">
+        <button className="ghost-button" onClick={clearCanvas} title={t('清空当前画布')}>
           <Trash2 size={14} />
-          <span className="button-label">清空</span>
+          <span className="button-label">{t('清空')}</span>
         </button>
         <button
           className={`icon-button ${inspectorOpen ? 'active' : ''}`}
           onClick={() => setInspectorOpen((value) => !value)}
-          title="检查器"
+          title={t('检查器')}
         >
           <PanelRight size={16} />
         </button>
@@ -4035,28 +4054,28 @@ export default function Workspace() {
             <button
               className={`tool ${mode === 'select' && !activeTool ? 'active' : ''}`}
               onClick={() => chooseMode('select')}
-              title="选择工具（V）"
+              title={t('选择工具（V）')}
             >
               <MousePointer2 size={18} />
-              <span>选择</span>
+              <span>{t('选择')}</span>
               <kbd className="tool-key">V</kbd>
             </button>
             <button
               className={`tool ${mode === 'hand' ? 'active' : ''}`}
               onClick={() => chooseMode('hand')}
-              title="手型工具（H）：拖动平移画布"
+              title={t('手型工具（H）：拖动平移画布')}
             >
               <Hand size={18} />
-              <span>平移</span>
+              <span>{t('平移')}</span>
               <kbd className="tool-key">H</kbd>
             </button>
             <button
               className={`tool ${mode === 'connect' ? 'active' : ''}`}
               onClick={() => chooseMode('connect')}
-              title="连线工具（E）：点击起点，再点击终点"
+              title={t('连线工具（E）：点击起点，再点击终点')}
             >
               <Cable size={18} />
-              <span>连线</span>
+              <span>{t('连线')}</span>
               <kbd className="tool-key">E</kbd>
             </button>
           </div>
@@ -4069,17 +4088,17 @@ export default function Workspace() {
               libraryOpen ? 'active' : ''
             }`}
             onClick={() => setLibraryOpen((value) => !value)}
-            title={`打开节点库（${NODE_CATALOG.length} 种节点）`}
+            title={t('打开节点库（{count} 种节点）', { count: NODE_CATALOG.length })}
           >
             <ListOrdered size={18} />
-            <span>节点库</span>
+            <span>{t('节点库')}</span>
             <kbd className="tool-key">{NODE_CATALOG.length}</kbd>
           </button>
 
           <div className="rail-divider" />
 
           <div className="tool-group">
-            <span className="rail-caption">最近</span>
+            <span className="rail-caption">{t('最近')}</span>
             {recentKinds.slice(0, 6).map((kind) => {
               const item = NODE_BY_KIND.get(kind);
               if (!item) return null;
@@ -4089,10 +4108,10 @@ export default function Workspace() {
                   key={kind}
                   className={`tool ${activeTool === kind ? 'active' : ''}`}
                   onClick={() => chooseTool(kind)}
-                  title={`${item.label}（${item.shortcut}）：选中后到画布上点击放置`}
+                  title={t('{label}（{key}）：选中后到画布上点击放置', { label: translate(item.label), key: item.shortcut })}
                 >
                   <Icon size={18} />
-                  <span>{item.shortLabel}</span>
+                  <span>{translate(item.shortLabel)}</span>
                   <kbd className="tool-key">{item.shortcut}</kbd>
                 </button>
               );
@@ -4104,17 +4123,17 @@ export default function Workspace() {
           <button
             className={`tool ${activeTool === 'canvas' ? 'active' : ''}`}
             onClick={() => chooseTool('canvas')}
-            title="画布节点（C）：在画布上放置一个子画布入口，双击打开"
+            title={t('画布节点（C）：在画布上放置一个子画布入口，双击打开')}
           >
             <PanelsTopLeft size={18} />
-            <span>画布</span>
+            <span>{t('画布')}</span>
             <kbd className="tool-key">C</kbd>
           </button>
 
           <span className="rail-hint">
-            打开节点库
+            {t('打开节点库')}
             <br />
-            找全部节点
+            {t('找全部节点')}
           </span>
         </aside>
 
@@ -4172,10 +4191,10 @@ export default function Workspace() {
             <button
               className="layout-lock-badge"
               onClick={toggleLayoutLock}
-              title="布局已锁定：节点位置固定，点击解锁"
+              title={t('布局已锁定：节点位置固定，点击解锁')}
             >
               <Lock size={12} />
-              布局已锁定
+              {t('布局已锁定')}
             </button>
           )}
           <CanvasNavContext.Provider value={openCanvasRef}>
@@ -4233,10 +4252,10 @@ export default function Workspace() {
             <div
               className="selection-bar edge-bar"
               role="toolbar"
-              aria-label="连线工具"
+              aria-label={t('连线工具')}
             >
               <span className="selection-count">
-                {selectedEdges.length} 条连线
+                {t('{count} 条连线', { count: selectedEdges.length })}
               </span>
               {EDGE_SHAPES.map((shape) => (
                 <button
@@ -4245,7 +4264,7 @@ export default function Workspace() {
                     activeEdgeVisual.shape === shape.id ? 'active' : ''
                   }`}
                   onClick={() => applyEdgeVisual({ shape: shape.id })}
-                  title={shape.label}
+                  title={t(shape.label)}
                 >
                   <svg viewBox="0 0 32 18" aria-hidden>
                     <path d={shape.path} />
@@ -4260,9 +4279,9 @@ export default function Workspace() {
                 onClick={() =>
                   applyEdgeVisual({ dashed: !activeEdgeVisual.dashed })
                 }
-                title="切换虚线"
+                title={t('切换虚线')}
               >
-                虚线
+                {t('虚线')}
               </button>
               <button
                 className="selection-button wide"
@@ -4276,9 +4295,9 @@ export default function Workspace() {
                           : 'end',
                   })
                 }
-                title="切换箭头"
+                title={t('切换箭头')}
               >
-                箭头
+                {t('箭头')}
               </button>
               <button
                 className={`selection-button wide ${
@@ -4287,17 +4306,17 @@ export default function Workspace() {
                 onClick={toggleBidirectional}
                 title={
                   selectedPair.hasReverse
-                    ? '当前是双向两条线，点击删除反向线'
-                    : '双向：再生成一条反向连线，两条线分开显示'
+                    ? t('当前是双向两条线，点击删除反向线')
+                    : t('双向：再生成一条反向连线，两条线分开显示')
                 }
               >
                 <ArrowLeftRight size={15} />
-                双向
+                {t('双向')}
               </button>
               <button
                 className="selection-button danger"
                 onClick={deleteSelectedEdges}
-                title="删除连线"
+                title={t('删除连线')}
               >
                 <Trash2 size={15} />
               </button>
@@ -4305,50 +4324,50 @@ export default function Workspace() {
           )}
 
           {selectedNodes.length > 0 && (
-            <div className="selection-bar" role="toolbar" aria-label="选中节点工具">
-              <span className="selection-count">{selectedNodes.length} 项</span>
+            <div className="selection-bar" role="toolbar" aria-label={t('选中节点工具')}>
+              <span className="selection-count">{t('{count} 项', { count: selectedNodes.length })}</span>
               {selectedNodes.length >= 2 && (
                 <>
                   <span className="selection-divider" />
                   <button
                     className="selection-button"
                     onClick={() => alignSelected('left')}
-                    title="左对齐"
+                    title={t('左对齐')}
                   >
                     <AlignStartVertical size={15} />
                   </button>
                   <button
                     className="selection-button"
                     onClick={() => alignSelected('hcenter')}
-                    title="水平居中对齐"
+                    title={t('水平居中对齐')}
                   >
                     <AlignCenterVertical size={15} />
                   </button>
                   <button
                     className="selection-button"
                     onClick={() => alignSelected('right')}
-                    title="右对齐"
+                    title={t('右对齐')}
                   >
                     <AlignEndVertical size={15} />
                   </button>
                   <button
                     className="selection-button"
                     onClick={() => alignSelected('top')}
-                    title="顶对齐"
+                    title={t('顶对齐')}
                   >
                     <AlignStartHorizontal size={15} />
                   </button>
                   <button
                     className="selection-button"
                     onClick={() => alignSelected('vcenter')}
-                    title="垂直居中对齐"
+                    title={t('垂直居中对齐')}
                   >
                     <AlignCenterHorizontal size={15} />
                   </button>
                   <button
                     className="selection-button"
                     onClick={() => alignSelected('bottom')}
-                    title="底对齐"
+                    title={t('底对齐')}
                   >
                     <AlignEndHorizontal size={15} />
                   </button>
@@ -4356,14 +4375,14 @@ export default function Workspace() {
                   <button
                     className="selection-button"
                     onClick={() => distributeSelected('x')}
-                    title="水平等距分布"
+                    title={t('水平等距分布')}
                   >
                     <AlignHorizontalSpaceBetween size={15} />
                   </button>
                   <button
                     className="selection-button"
                     onClick={() => distributeSelected('y')}
-                    title="垂直等距分布"
+                    title={t('垂直等距分布')}
                   >
                     <AlignVerticalSpaceBetween size={15} />
                   </button>
@@ -4377,47 +4396,47 @@ export default function Workspace() {
                   selectedNodes.filter((node) => node.type !== 'group').length <
                   2
                 }
-                title="打组（Ctrl/Cmd + G）"
+                title={t('打组（Ctrl/Cmd + G）')}
               >
                 <GroupIcon size={15} />
-                打组
+                {t('打组')}
               </button>
               {selectedNodes.some((node) => node.type === 'group') && (
                 <button
                   className="selection-button wide"
                   onClick={ungroupSelected}
-                  title="解组（Ctrl/Cmd + Shift + G）"
+                  title={t('解组（Ctrl/Cmd + Shift + G）')}
                 >
                   <Ungroup size={15} />
-                  解组
+                  {t('解组')}
                 </button>
               )}
               <span className="selection-divider" />
               <button
                 className="selection-button"
                 onClick={toggleLockSelected}
-                title={allLocked ? '解锁选中节点' : '锁定选中节点'}
+                title={allLocked ? t('解锁选中节点') : t('锁定选中节点')}
               >
                 {allLocked ? <Unlock size={15} /> : <Lock size={15} />}
               </button>
               <button
                 className="selection-button"
                 onClick={hideSelected}
-                title="隐藏选中节点，可从顶栏「隐藏节点」恢复"
+                title={t('隐藏选中节点，可从顶栏「隐藏节点」恢复')}
               >
                 <EyeOff size={15} />
               </button>
               <button
                 className="selection-button"
                 onClick={bringToFront}
-                title="置于顶层"
+                title={t('置于顶层')}
               >
                 <BringToFront size={15} />
               </button>
               <button
                 className="selection-button"
                 onClick={sendToBack}
-                title="置于底层"
+                title={t('置于底层')}
               >
                 <SendToBack size={15} />
               </button>
@@ -4425,28 +4444,28 @@ export default function Workspace() {
               <button
                 className="selection-button"
                 onClick={copySelected}
-                title="复制（Ctrl/Cmd + C）"
+                title={t('复制（Ctrl/Cmd + C）')}
               >
                 <Copy size={15} />
               </button>
               <button
                 className="selection-button"
                 onClick={pasteClipboard}
-                title="粘贴（Ctrl/Cmd + V）"
+                title={t('粘贴（Ctrl/Cmd + V）')}
               >
                 <ClipboardPaste size={15} />
               </button>
               <button
                 className="selection-button"
                 onClick={duplicateSelected}
-                title="就地复制一份（Ctrl/Cmd + D）"
+                title={t('就地复制一份（Ctrl/Cmd + D）')}
               >
                 <PanelsTopLeft size={15} />
               </button>
               <button
                 className="selection-button danger"
                 onClick={deleteSelected}
-                title="删除（Delete）"
+                title={t('删除（Delete）')}
               >
                 <Trash2 size={15} />
               </button>
@@ -4464,7 +4483,9 @@ export default function Workspace() {
             >
               <div className="placement-hint">
                 <ActiveToolIcon size={14} />
-                点击画布放置{activeToolInfo?.label} · 拖动可调整 · Esc 取消
+                {t('点击画布放置{label} · 拖动可调整 · Esc 取消', {
+                  label: translate(activeToolInfo?.label ?? ''),
+                })}
               </div>
               {pointer && (
                 <div
@@ -4477,8 +4498,8 @@ export default function Workspace() {
                   }}
                 >
                   <ActiveToolIcon size={22} />
-                  <span>{activeToolInfo?.label}</span>
-                  <small>松手放置</small>
+                  <span>{translate(activeToolInfo?.label ?? '')}</span>
+                  <small>{t('松手放置')}</small>
                 </div>
               )}
             </div>

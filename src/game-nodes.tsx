@@ -49,6 +49,7 @@ import type {
 } from './types';
 import { useBoardEditor } from './board-editor-nav';
 import { useDiagramEdit } from './diagram-edit-nav';
+import { translate as t } from './lib/i18n';
 
 const TONES = ['#cf755e', '#e2a94a', '#7d9d62', '#7fa9b8', '#a27f9b'];
 
@@ -113,9 +114,9 @@ function BoardFrame({
             event.stopPropagation();
             open();
           }}
-          title="编辑这个设计节点"
+          title={t('编辑这个设计节点')}
         >
-          设计
+          {t('设计')}
         </button>
       </div>
       <div className="game-node-body">{children}</div>
@@ -139,11 +140,11 @@ export const FlowNodeView = memo(function FlowNodeView({
       id={id}
       kind="flow"
       icon={Workflow}
-      title={data.title || '流程图'}
-      badge={`${data.steps.length} 步`}
+      title={data.title || t('流程图')}
+      badge={t('{count} 步', { count: data.steps.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击打开流程图编辑器"
+      hint={t('双击打开流程图编辑器')}
     >
       <div className="flow-preview">
         {data.steps.map((step, index) => (
@@ -151,26 +152,26 @@ export const FlowNodeView = memo(function FlowNodeView({
             {index > 0 && (
               <span className="flow-link">
                 <i />
-                <em>{step.kind === 'decision' ? '条件' : ''}</em>
+                <em>{step.kind === 'decision' ? t('条件') : ''}</em>
               </span>
             )}
             <div className={`flow-step kind-${step.kind}`}>
               <span className="flow-kind">
                 {step.kind === 'start'
-                  ? '开始'
+                  ? t('开始')
                   : step.kind === 'end'
-                    ? '结束'
+                    ? t('结束')
                     : step.kind === 'decision'
-                      ? '判断'
-                      : '步骤'}
+                      ? t('判断')
+                      : t('步骤')}
               </span>
-              <strong>{step.label || '未命名步骤'}</strong>
+              <strong>{step.label || t('未命名步骤')}</strong>
               {step.note && <small>{step.note}</small>}
             </div>
             {step.kind === 'decision' && (
               <div className="flow-branches">
-                <span>是</span>
-                <span>否</span>
+                <span>{t('是')}</span>
+                <span>{t('否')}</span>
               </div>
             )}
           </div>
@@ -195,11 +196,11 @@ export const DialogueNodeView = memo(function DialogueNodeView({
       id={id}
       kind="dialogue"
       icon={MessageSquare}
-      title={data.title || '对话剧情'}
-      badge={`${data.lines.length} 句`}
+      title={data.title || t('对话剧情')}
+      badge={t('{count} 句', { count: data.lines.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击打开对话编辑器"
+      hint={t('双击打开对话编辑器')}
     >
       <div className="dialogue-preview">
         {data.lines.map((line, index) => (
@@ -207,14 +208,14 @@ export const DialogueNodeView = memo(function DialogueNodeView({
             className={`dialogue-line ${index % 2 ? 'is-reply' : ''}`}
             key={line.id}
           >
-            <span className="dialogue-speaker">{line.speaker || '旁白'}</span>
+            <span className="dialogue-speaker">{line.speaker || t('旁白')}</span>
             <p>{line.text || '……'}</p>
           </div>
         ))}
         {data.choices.length > 0 && (
           <div className="dialogue-choices">
             {data.choices.map((choice, index) => (
-              <span key={`${choice}-${index}`}>{choice || '选项'}</span>
+              <span key={`${choice}-${index}`}>{choice || t('选项')}</span>
             ))}
           </div>
         )}
@@ -243,18 +244,18 @@ export const SkillTreeNodeView = memo(function SkillTreeNodeView({
       id={id}
       kind="skilltree"
       icon={Network}
-      title={data.title || '技能树'}
-      badge={`${data.skills.length} 技能`}
+      title={data.title || t('技能树')}
+      badge={t('{count} 技能', { count: data.skills.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击打开技能树编辑器"
+      hint={t('双击打开技能树编辑器')}
     >
       <div className="skill-preview" style={{ ['--tier-count' as string]: Math.max(tiers.length, 1) }}>
         {tiers.map((tier) => (
           <div className="skill-tier" key={tier}>
             <span className="skill-tier-label">
-              {tier === 0 ? '起点' : `第 ${tier + 1} 层`}
-              {tier === maxTier && tiers.length > 1 ? ' · 终极' : ''}
+              {tier === 0 ? t('起点') : t('第 {n} 层', { n: tier + 1 })}
+              {tier === maxTier && tiers.length > 1 ? ` · ${t('终极')}` : ''}
             </span>
             <div className="skill-tier-list">
               {data.skills
@@ -268,7 +269,7 @@ export const SkillTreeNodeView = memo(function SkillTreeNodeView({
                         TONES[(tier + index) % TONES.length],
                     }}
                   >
-                    <strong>{skill.name || '新技能'}</strong>
+                    <strong>{skill.name || t('新技能')}</strong>
                     <small>{skill.cost || '—'}</small>
                   </div>
                 ))}
@@ -302,11 +303,11 @@ export const WorldMapNodeView = memo(function WorldMapNodeView({
       id={id}
       kind="worldmap"
       icon={MapIcon}
-      title={data.title || '世界地图'}
-      badge={`${data.regions.length} 地点`}
+      title={data.title || t('世界地图')}
+      badge={t('{count} 地点', { count: data.regions.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击打开地图编辑器"
+      hint={t('双击打开地图编辑器')}
     >
       <div className="world-preview">
         <svg
@@ -330,8 +331,8 @@ export const WorldMapNodeView = memo(function WorldMapNodeView({
             }}
           >
             <i />
-            <strong>{region.name || '未命名'}</strong>
-            <small>{REGION_LABELS[region.kind] ?? '地点'}</small>
+            <strong>{region.name || t('未命名')}</strong>
+            <small>{t(REGION_LABELS[region.kind] ?? '地点')}</small>
           </div>
         ))}
       </div>
@@ -354,18 +355,18 @@ export const DataTableNodeView = memo(function DataTableNodeView({
       id={id}
       kind="datatable"
       icon={Table2}
-      title={data.title || '数据表'}
-      badge={`${data.rows.length} 行`}
+      title={data.title || t('数据表')}
+      badge={t('{count} 行', { count: data.rows.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击打开数据表编辑器"
+      hint={t('双击打开数据表编辑器')}
     >
       <div className="table-preview">
         <table>
           <thead>
             <tr>
               {data.columns.map((column, index) => (
-                <th key={`${column}-${index}`}>{column || `列 ${index + 1}`}</th>
+                <th key={`${column}-${index}`}>{column || t('第 {n} 列', { n: index + 1 })}</th>
               ))}
             </tr>
           </thead>
@@ -380,7 +381,7 @@ export const DataTableNodeView = memo(function DataTableNodeView({
           </tbody>
         </table>
         {data.rows.length > 8 && (
-          <span className="table-more">还有 {data.rows.length - 8} 行</span>
+          <span className="table-more">{t('还有 {count} 行', { count: data.rows.length - 8 })}</span>
         )}
       </div>
     </BoardFrame>
@@ -407,11 +408,11 @@ export const TimelineNodeView = memo(function TimelineNodeView({
       id={id}
       kind="timeline"
       icon={GanttChart}
-      title={data.title || '时间线'}
-      badge={`${data.phases.length} 阶段`}
+      title={data.title || t('时间线')}
+      badge={t('{count} 阶段', { count: data.phases.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击打开时间线编辑器"
+      hint={t('双击打开时间线编辑器')}
     >
       <div className="timeline-preview">
         <div className="timeline-axis">
@@ -432,7 +433,7 @@ export const TimelineNodeView = memo(function TimelineNodeView({
           const tone = phase.tone ?? TONES[index % TONES.length];
           return (
             <div className="timeline-row" key={phase.id}>
-              <span className="timeline-name">{phase.name || '阶段'}</span>
+              <span className="timeline-name">{phase.name || t('阶段')}</span>
               <div className="timeline-track">
                 <div
                   className="timeline-bar"
@@ -516,11 +517,11 @@ export const SheetNodeView = memo(function SheetNodeView({
       id={id}
       kind={`sheet sheet-${type}`}
       icon={meta.icon}
-      title={data.title || badge}
-      badge={badge}
+      title={data.title || t(badge)}
+      badge={t(badge)}
       selected={selected}
       draggable={draggable}
-      hint={meta.hint}
+      hint={t(meta.hint)}
     >
       <div
         className="sheet-preview"
@@ -698,11 +699,11 @@ export const DiagramNodeView = memo(function DiagramNodeView({
       id={id}
       kind={`diagram diagram-${type}`}
       icon={meta.icon}
-      title={data.title || meta.fallback}
-      badge={meta.badge}
+      title={data.title || t(meta.fallback)}
+      badge={t(meta.badge)}
       selected={selected}
       draggable={draggable}
-      hint={meta.hint}
+      hint={t(meta.hint)}
     >
       <div
         className={`diagram-preview diagram-style-${type}`}
@@ -757,9 +758,9 @@ export const DiagramNodeView = memo(function DiagramNodeView({
             key={item.id}
             style={{ left: `${item.x}%`, top: `${item.y}%` }}
             onPointerDown={(event) => beginDrag(event, item)}
-            title={edit ? '拖动调整位置' : undefined}
+            title={edit ? t('拖动调整位置') : undefined}
           >
-            <strong>{item.label || '未命名'}</strong>
+            <strong>{item.label || t('未命名')}</strong>
             {item.note && <small>{item.note}</small>}
           </div>
         ))}
@@ -796,15 +797,15 @@ export const FormulaNodeView = memo(function FormulaNodeView({
       id={id}
       kind="diagram formula"
       icon={Sigma}
-      title={data.title || '数值曲线'}
-      badge={`${values.length} 点`}
+      title={data.title || t('数值曲线')}
+      badge={t('{count} 点', { count: values.length })}
       selected={selected}
       draggable={draggable}
-      hint="双击编辑公式与曲线数值"
+      hint={t('双击编辑公式与曲线数值')}
     >
       <div className="formula-preview">
         <code className="formula-line">
-          {data.formula || 'damage = attack × 倍率'}
+          {data.formula || 'damage = attack × multiplier'}
         </code>
         <div className="formula-chart">
           <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden>
@@ -843,7 +844,7 @@ export const FormulaNodeView = memo(function FormulaNodeView({
         </div>
         <div className="formula-values">
           <span>0</span>
-          <span>峰值 {max}</span>
+          <span>{t('峰值 {max}', { max })}</span>
           <span>{data.xLabel} →</span>
         </div>
       </div>

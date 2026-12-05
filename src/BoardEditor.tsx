@@ -33,6 +33,7 @@ import {
   WorldMapNodeView,
 } from './game-nodes';
 import { DiagramEditContext } from './diagram-edit-nav';
+import { translate as t } from './lib/i18n';
 
 type BoardEditorProps = {
   node: GameBoardNode;
@@ -66,17 +67,17 @@ function RowTools({
 }) {
   return (
     <div className="board-row-tools">
-      <button type="button" onClick={onUp} title="上移">
+      <button type="button" onClick={onUp} title={t('上移')}>
         <ArrowUp size={12} />
       </button>
-      <button type="button" onClick={onDown} title="下移">
+      <button type="button" onClick={onDown} title={t('下移')}>
         <ArrowDown size={12} />
       </button>
       <button
         type="button"
         className="danger"
         onClick={onRemove}
-        title="删除这一行"
+        title={t('删除这一行')}
       >
         <Trash2 size={12} />
       </button>
@@ -217,17 +218,17 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
       <section
         className="text-editor board-editor"
         role="dialog"
-        aria-label="游戏设计节点编辑器"
+        aria-label={t('游戏设计节点编辑器')}
       >
         <header className="editor-head">
           <div className="editor-head-title">
-            <span className="editor-type type-game">设计</span>
+            <span className="editor-type type-game">{t('设计')}</span>
             <div>
               <strong>{titleFor(node)}</strong>
               <span className="editor-source">{subtitleFor(node)}</span>
             </div>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭编辑器">
+          <button className="icon-button" onClick={onClose} title={t('关闭编辑器')}>
             <X size={16} />
           </button>
         </header>
@@ -254,10 +255,10 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
         </div>
 
         <footer className="editor-foot">
-          <span>双击画布节点可再次打开 · Esc 关闭</span>
+          <span>{t('双击画布节点可再次打开 · Esc 关闭')}</span>
           <button className="primary-button" onClick={onClose}>
             <Check size={14} />
-            完成
+            {t('完成')}
           </button>
         </footer>
       </section>
@@ -268,96 +269,96 @@ export function BoardEditor({ node, onChange, onClose }: BoardEditorProps) {
 function titleFor(node: GameBoardNode): string {
   switch (node.type) {
     case 'flow':
-      return '流程图编辑器';
+      return t('流程图编辑器');
     case 'dialogue':
-      return '对话剧情编辑器';
+      return t('对话剧情编辑器');
     case 'skilltree':
-      return '技能树编辑器';
+      return t('技能树编辑器');
     case 'worldmap':
-      return '世界地图编辑器';
+      return t('世界地图编辑器');
     case 'datatable':
-      return '数据表编辑器';
+      return t('数据表编辑器');
     case 'timeline':
-      return '时间线编辑器';
+      return t('时间线编辑器');
     case 'character':
-      return '角色 / 敌人卡编辑器';
+      return t('角色 / 敌人卡编辑器');
     case 'quest':
-      return '任务 / 关卡卡编辑器';
+      return t('任务 / 关卡卡编辑器');
     case 'item':
-      return '物品 / 装备卡编辑器';
+      return t('物品 / 装备卡编辑器');
     case 'userstory':
-      return '用户故事编辑器';
+      return t('用户故事编辑器');
     case 'api':
-      return 'API 接口编辑器';
+      return t('API 接口编辑器');
     case 'testcase':
-      return '测试用例编辑器';
+      return t('测试用例编辑器');
     case 'loop':
-      return '玩法 / 经济循环编辑器';
+      return t('玩法 / 经济循环编辑器');
     case 'relationship':
-      return '阵营 / 角色关系编辑器';
+      return t('阵营 / 角色关系编辑器');
     case 'architecture':
-      return '架构图编辑器';
+      return t('架构图编辑器');
     case 'statemachine':
-      return '状态机编辑器';
+      return t('状态机编辑器');
     case 'erd':
-      return '数据模型编辑器';
+      return t('数据模型编辑器');
     case 'userflow':
-      return '用户流程编辑器';
+      return t('用户流程编辑器');
     case 'componenttree':
-      return '组件树编辑器';
+      return t('组件树编辑器');
     case 'formula':
-      return '数值曲线编辑器';
+      return t('数值曲线编辑器');
     case 'custom':
-      return '自定义模组编辑器';
+      return t('自定义模组编辑器');
     default:
-      return '设计节点编辑器';
+      return t('设计节点编辑器');
   }
 }
 
 function subtitleFor(node: GameBoardNode): string {
   switch (node.type) {
     case 'flow':
-      return '任务、事件与判断分支';
+      return t('任务、事件与判断分支');
     case 'dialogue':
-      return 'NPC 台词、玩家选项与剧情节奏';
+      return t('NPC 台词、玩家选项与剧情节奏');
     case 'skilltree':
-      return '解锁层级、前置关系与消耗';
+      return t('解锁层级、前置关系与消耗');
     case 'worldmap':
-      return '区域、城镇、副本与地点标记';
+      return t('区域、城镇、副本与地点标记');
     case 'datatable':
-      return '数值、物品与敌人属性';
+      return t('数值、物品与敌人属性');
     case 'timeline':
-      return '阶段、里程碑与完成进度';
+      return t('阶段、里程碑与完成进度');
     case 'character':
-      return '属性、技能、掉落与关系';
+      return t('属性、技能、掉落与关系');
     case 'quest':
-      return '目标、奖励、前置与状态';
+      return t('目标、奖励、前置与状态');
     case 'item':
-      return '稀有度、数值与合成材料';
+      return t('稀有度、数值与合成材料');
     case 'userstory':
-      return '角色、目标、价值与验收条件';
+      return t('角色、目标、价值与验收条件');
     case 'api':
-      return '方法、路径、参数、响应与鉴权';
+      return t('方法、路径、参数、响应与鉴权');
     case 'testcase':
-      return '步骤、预期结果、环境与优先级';
+      return t('步骤、预期结果、环境与优先级');
     case 'loop':
-      return '探索、战斗、获取、成长与再出发';
+      return t('探索、战斗、获取、成长与再出发');
     case 'relationship':
-      return '阵营、角色、盟友、敌对与雇佣';
+      return t('阵营、角色、盟友、敌对与雇佣');
     case 'architecture':
-      return '模块、服务与依赖方向';
+      return t('模块、服务与依赖方向');
     case 'statemachine':
-      return '状态、事件与转移条件';
+      return t('状态、事件与转移条件');
     case 'erd':
-      return '实体、字段与一对多 / 多对多关系';
+      return t('实体、字段与一对多 / 多对多关系');
     case 'userflow':
-      return '页面、操作与跳转路径';
+      return t('页面、操作与跳转路径');
     case 'componenttree':
-      return '界面层级、组件划分与嵌套';
+      return t('界面层级、组件划分与嵌套');
     case 'formula':
-      return '公式、成长曲线与关键数值';
+      return t('公式、成长曲线与关键数值');
     case 'custom':
-      return '自己定义节点类型、字段与分区';
+      return t('自己定义节点类型、字段与分区');
     default:
       return '';
   }
@@ -425,7 +426,7 @@ function TitleField({
   onChange: (id: string, patch: Record<string, unknown>) => void;
 }) {
   return (
-    <Field label="标题">
+    <Field label={t('标题')}>
       <input
         value={value}
         onChange={(event) => onChange(node.id, { title: event.target.value })}
@@ -463,13 +464,13 @@ function FlowForm({
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
       <div className="board-field">
-        <span>流程步骤 · {data.steps.length}</span>
+        <span>{t('流程步骤 · {count}', { count: data.steps.length })}</span>
         <div className="board-rows">
           {data.steps.map((step, index) => (
             <div className="board-row" key={step.id}>
               <input
                 value={step.label}
-                placeholder="步骤名称"
+                placeholder={t('步骤名称')}
                 onChange={(event) =>
                   update(
                     data.steps.map((item) =>
@@ -497,7 +498,7 @@ function FlowForm({
               >
                 {FLOW_KINDS.map((kind) => (
                   <option key={kind.id} value={kind.id}>
-                    {kind.label}
+                    {t(kind.label)}
                   </option>
                 ))}
               </select>
@@ -519,13 +520,13 @@ function FlowForm({
               ...data.steps,
               {
                 id: `flow-${crypto.randomUUID()}`,
-                label: '新步骤',
+                label: t('新步骤'),
                 kind: 'step',
               },
             ])
           }
         >
-          <Plus size={13} /> 添加步骤
+          <Plus size={13} /> {t('添加步骤')}
         </button>
       </div>
     </>
@@ -550,14 +551,14 @@ function DialogueForm({
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
       <div className="board-field">
-        <span>台词 · {data.lines.length}</span>
+        <span>{t('台词 · {count}', { count: data.lines.length })}</span>
         <div className="board-rows">
           {data.lines.map((line, index) => (
             <div className="board-dialogue-row" key={line.id}>
               <input
                 className="speaker"
                 value={line.speaker}
-                placeholder="说话人"
+                placeholder={t('说话人')}
                 onChange={(event) =>
                   updateLines(
                     data.lines.map((item) =>
@@ -570,7 +571,7 @@ function DialogueForm({
               />
               <textarea
                 value={line.text}
-                placeholder="台词内容"
+                placeholder={t('台词内容')}
                 rows={2}
                 onChange={(event) =>
                   updateLines(
@@ -611,25 +612,25 @@ function DialogueForm({
               {
                 id: `line-${crypto.randomUUID()}`,
                 speaker: data.lines[data.lines.length - 1]?.speaker
-                  ? '旅人'
-                  : '旁白',
-                text: '新的台词……',
+                  ? t('旅人')
+                  : t('旁白'),
+                text: t('新的台词……'),
               },
             ])
           }
         >
-          <Plus size={13} /> 添加台词
+          <Plus size={13} /> {t('添加台词')}
         </button>
       </div>
 
       <div className="board-field">
-        <span>玩家选项 · {data.choices.length}</span>
+        <span>{t('玩家选项 · {count}', { count: data.choices.length })}</span>
         <div className="board-rows">
           {data.choices.map((choice, index) => (
             <div className="board-row" key={`${choice}-${index}`}>
               <input
                 value={choice}
-                placeholder="选项文本"
+                placeholder={t('选项文本')}
                 onChange={(event) => {
                   const next = [...data.choices];
                   next[index] = event.target.value;
@@ -642,7 +643,7 @@ function DialogueForm({
                 onClick={() =>
                   updateChoices(data.choices.filter((_, i) => i !== index))
                 }
-                title="删除选项"
+                title={t('删除选项')}
               >
                 <Trash2 size={12} />
               </button>
@@ -652,9 +653,9 @@ function DialogueForm({
         <button
           type="button"
           className="board-add"
-          onClick={() => updateChoices([...data.choices, '新选项'])}
+          onClick={() => updateChoices([...data.choices, t('新选项')])}
         >
-          <Plus size={13} /> 添加选项
+          <Plus size={13} /> {t('添加选项')}
         </button>
       </div>
     </>
@@ -677,13 +678,13 @@ function SkillForm({
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
       <div className="board-field">
-        <span>技能 · {data.skills.length}</span>
+        <span>{t('技能 · {count}', { count: data.skills.length })}</span>
         <div className="board-rows">
           {data.skills.map((skill) => (
             <div className="board-row" key={skill.id}>
               <input
                 value={skill.name}
-                placeholder="技能名"
+                placeholder={t('技能名')}
                 onChange={(event) =>
                   update(
                     data.skills.map((item) =>
@@ -700,7 +701,7 @@ function SkillForm({
                 min={0}
                 max={12}
                 value={skill.tier}
-                title="层级，从 0 开始"
+                title={t('层级，从 0 开始')}
                 onChange={(event) =>
                   update(
                     data.skills.map((item) =>
@@ -717,7 +718,7 @@ function SkillForm({
               <input
                 className="cost"
                 value={skill.cost}
-                placeholder="消耗"
+                placeholder={t('消耗')}
                 onChange={(event) =>
                   update(
                     data.skills.map((item) =>
@@ -734,7 +735,7 @@ function SkillForm({
                 onClick={() =>
                   update(data.skills.filter((item) => item.id !== skill.id))
                 }
-                title="删除技能"
+                title={t('删除技能')}
               >
                 <Trash2 size={12} />
               </button>
@@ -749,17 +750,17 @@ function SkillForm({
               ...data.skills,
               {
                 id: `skill-${crypto.randomUUID()}`,
-                name: '新技能',
+                name: t('新技能'),
                 tier: 1,
-                cost: '1 点',
+                cost: t('1 点'),
               },
             ])
           }
         >
-          <Plus size={13} /> 添加技能
+          <Plus size={13} /> {t('添加技能')}
         </button>
         <p className="board-hint">
-          层级数字决定列位置，同一层的技能会并排显示。
+          {t('层级数字决定列位置，同一层的技能会并排显示。')}
         </p>
       </div>
     </>
@@ -789,13 +790,13 @@ function MapForm({
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
       <div className="board-field">
-        <span>地点 · {data.regions.length}</span>
+        <span>{t('地点 · {count}', { count: data.regions.length })}</span>
         <div className="board-rows">
           {data.regions.map((region) => (
             <div className="board-row board-map-row" key={region.id}>
               <input
                 value={region.name}
-                placeholder="地点名"
+                placeholder={t('地点名')}
                 onChange={(event) =>
                   update(
                     data.regions.map((item) =>
@@ -824,7 +825,7 @@ function MapForm({
               >
                 {REGION_KINDS.map((kind) => (
                   <option key={kind.id} value={kind.id}>
-                    {kind.label}
+                    {t(kind.label)}
                   </option>
                 ))}
               </select>
@@ -834,7 +835,7 @@ function MapForm({
                 min={0}
                 max={100}
                 value={region.x}
-                title="横向位置 %"
+                title={t('横向位置 %')}
                 onChange={(event) =>
                   update(
                     data.regions.map((item) =>
@@ -851,7 +852,7 @@ function MapForm({
                 min={0}
                 max={100}
                 value={region.y}
-                title="纵向位置 %"
+                title={t('纵向位置 %')}
                 onChange={(event) =>
                   update(
                     data.regions.map((item) =>
@@ -868,7 +869,7 @@ function MapForm({
                 onClick={() =>
                   update(data.regions.filter((item) => item.id !== region.id))
                 }
-                title="删除地点"
+                title={t('删除地点')}
               >
                 <Trash2 size={12} />
               </button>
@@ -883,7 +884,7 @@ function MapForm({
               ...data.regions,
               {
                 id: `region-${crypto.randomUUID()}`,
-                name: '新地点',
+                name: t('新地点'),
                 kind: 'poi',
                 x: 50,
                 y: 50,
@@ -891,10 +892,10 @@ function MapForm({
             ])
           }
         >
-          <Plus size={13} /> 添加地点
+          <Plus size={13} /> {t('添加地点')}
         </button>
         <p className="board-hint">
-          横向 / 纵向位置是 0–100 的百分比，决定地图上的落点。
+          {t('横向 / 纵向位置是 0–100 的百分比，决定地图上的落点。')}
         </p>
       </div>
     </>
@@ -929,13 +930,13 @@ function TableForm({
       <TitleField node={node} value={data.title} onChange={onChange} />
 
       <div className="board-field">
-        <span>列 · {data.columns.length}</span>
+        <span>{t('列 · {count}', { count: data.columns.length })}</span>
         <div className="board-rows">
           {data.columns.map((column, index) => (
             <div className="board-row" key={`column-${index}`}>
               <input
                 value={column}
-                placeholder={`列 ${index + 1}`}
+                placeholder={t('第 {n} 列', { n: index + 1 })}
                 onChange={(event) => {
                   const columns = [...data.columns];
                   columns[index] = event.target.value;
@@ -954,7 +955,7 @@ function TableForm({
                     ),
                   );
                 }}
-                title="删除这一列"
+                title={t('删除这一列')}
               >
                 <Trash2 size={12} />
               </button>
@@ -965,16 +966,16 @@ function TableForm({
           type="button"
           className="board-add"
           onClick={() => {
-            updateColumns([...data.columns, `列 ${data.columns.length + 1}`]);
+            updateColumns([...data.columns, t('第 {n} 列', { n: data.columns.length + 1 })]);
             updateRows(data.rows.map((row) => [...row, '']));
           }}
         >
-          <Plus size={13} /> 添加一列
+          <Plus size={13} /> {t('添加一列')}
         </button>
       </div>
 
       <div className="board-field">
-        <span>数据行 · {data.rows.length}</span>
+        <span>{t('数据行 · {count}', { count: data.rows.length })}</span>
         <div className="board-table-wrap">
           <table className="board-table">
             <thead>
@@ -1018,7 +1019,7 @@ function TableForm({
             ])
           }
         >
-          <Plus size={13} /> 添加一行
+          <Plus size={13} /> {t('添加一行')}
         </button>
       </div>
     </>
@@ -1040,20 +1041,20 @@ function TimelineForm({
   return (
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
-      <Field label="时间单位">
+      <Field label={t('时间单位')}>
         <input
           value={data.unit}
           onChange={(event) => onChange(node.id, { unit: event.target.value })}
         />
       </Field>
       <div className="board-field">
-        <span>阶段 · {data.phases.length}</span>
+        <span>{t('阶段 · {count}', { count: data.phases.length })}</span>
         <div className="board-rows">
           {data.phases.map((phase) => (
             <div className="board-row board-timeline-row" key={phase.id}>
               <input
                 value={phase.name}
-                placeholder="阶段名"
+                placeholder={t('阶段名')}
                 onChange={(event) =>
                   update(
                     data.phases.map((item) =>
@@ -1069,7 +1070,7 @@ function TimelineForm({
                 type="number"
                 min={0}
                 value={phase.start}
-                title="开始"
+                title={t('开始')}
                 onChange={(event) =>
                   update(
                     data.phases.map((item) =>
@@ -1085,7 +1086,7 @@ function TimelineForm({
                 type="number"
                 min={0}
                 value={phase.end}
-                title="结束"
+                title={t('结束')}
                 onChange={(event) =>
                   update(
                     data.phases.map((item) =>
@@ -1102,7 +1103,7 @@ function TimelineForm({
                 min={0}
                 max={100}
                 value={phase.progress}
-                title="进度 %"
+                title={t('进度 %')}
                 onChange={(event) =>
                   update(
                     data.phases.map((item) =>
@@ -1125,7 +1126,7 @@ function TimelineForm({
                 onClick={() =>
                   update(data.phases.filter((item) => item.id !== phase.id))
                 }
-                title="删除阶段"
+                title={t('删除阶段')}
               >
                 <Trash2 size={12} />
               </button>
@@ -1140,7 +1141,7 @@ function TimelineForm({
               ...data.phases,
               {
                 id: `phase-${crypto.randomUUID()}`,
-                name: '新阶段',
+                name: t('新阶段'),
                 start: 0,
                 end: 4,
                 progress: 0,
@@ -1148,10 +1149,10 @@ function TimelineForm({
             ])
           }
         >
-          <Plus size={13} /> 添加阶段
+          <Plus size={13} /> {t('添加阶段')}
         </button>
         <p className="board-hint">
-          数字依次是开始、结束、进度百分比。条形长度按最大值自动换算。
+          {t('数字依次是开始、结束、进度百分比。条形长度按最大值自动换算。')}
         </p>
       </div>
     </>
@@ -1181,25 +1182,25 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
       {node.type === 'custom' && (
-        <Field label="节点类型名称">
+        <Field label={t('节点类型名称')}>
           <input
-            value={data.badge ?? '模组'}
-            placeholder="例如：Boss 卡、系统说明、事件表"
+            value={data.badge ?? t('模组')}
+            placeholder={t('例如：Boss 卡、系统说明、事件表')}
             onChange={(event) => update({ badge: event.target.value })}
           />
         </Field>
       )}
-      <Field label="副标题">
+      <Field label={t('副标题')}>
         <input
           value={data.subtitle}
-          placeholder="例如：角色 · Lv.1 / GET /api/levels"
+          placeholder={t('例如：角色 · Lv.1 / GET /api/levels')}
           onChange={(event) => update({ subtitle: event.target.value })}
         />
       </Field>
-      <Field label="标签（用逗号分隔）">
+      <Field label={t('标签（用逗号分隔）')}>
         <input
           value={data.tags.join('、')}
-          placeholder="近战、可操作、P1"
+          placeholder={t('近战、可操作、P1')}
           onChange={(event) =>
             update({
               tags: event.target.value.split(/[,，、]/).map((tag) => tag.trim()),
@@ -1211,7 +1212,7 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
         />
       </Field>
       <div className="board-field">
-        <span>主色</span>
+        <span>{t('主色')}</span>
         <div className="swatches">
           {SHEET_ACCENTS.map((color) => (
             <button
@@ -1227,13 +1228,13 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
       </div>
 
       <div className="board-field">
-        <span>分区 · {data.sections.length}</span>
+        <span>{t('分区 · {count}', { count: data.sections.length })}</span>
         {data.sections.map((section) => (
           <div className="board-sheet-block" key={section.id}>
             <div className="board-sheet-head">
               <input
                 value={section.label}
-                placeholder="分区标题"
+                placeholder={t('分区标题')}
                 onChange={(event) =>
                   updateSection(section.id, { label: event.target.value })
                 }
@@ -1248,7 +1249,7 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
                     ),
                   })
                 }
-                title="删除分区"
+                title={t('删除分区')}
               >
                 <Trash2 size={12} />
               </button>
@@ -1258,7 +1259,7 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
                 <div className="board-row" key={row.id}>
                   <input
                     value={row.label}
-                    placeholder="字段"
+                    placeholder={t('字段')}
                     onChange={(event) =>
                       updateSection(section.id, {
                         rows: section.rows.map((item) =>
@@ -1271,7 +1272,7 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
                   />
                   <input
                     value={row.value}
-                    placeholder="值"
+                    placeholder={t('值')}
                     onChange={(event) =>
                       updateSection(section.id, {
                         rows: section.rows.map((item) =>
@@ -1292,7 +1293,7 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
                         ),
                       })
                     }
-                    title="删除字段"
+                    title={t('删除字段')}
                   >
                     <Trash2 size={12} />
                   </button>
@@ -1308,19 +1309,19 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
                     ...section.rows,
                     {
                       id: `row-${crypto.randomUUID()}`,
-                      label: '新字段',
+                      label: t('新字段'),
                       value: '',
                     },
                   ],
                 })
               }
             >
-              <Plus size={11} /> 字段
+              <Plus size={11} /> {t('字段')}
             </button>
             <textarea
               className="board-section-note"
               value={section.body ?? ''}
-              placeholder="这一区的补充说明（可选）"
+              placeholder={t('这一区的补充说明（可选）')}
               rows={2}
               onChange={(event) =>
                 updateSection(section.id, { body: event.target.value })
@@ -1337,14 +1338,14 @@ function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
                 ...data.sections,
                 {
                   id: `section-${crypto.randomUUID()}`,
-                  label: '新分区',
+                  label: t('新分区'),
                   rows: [],
                 },
               ],
             })
           }
         >
-          <Plus size={13} /> 添加分区
+          <Plus size={13} /> {t('添加分区')}
         </button>
       </div>
     </>
@@ -1369,20 +1370,20 @@ const DIAGRAM_KINDS: { id: DiagramItemKind; label: string }[] = [
 function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
   const update = (patch: Partial<DiagramData>) => onChange(node.id, patch);
   const itemName = (id: string) =>
-    data.items.find((item) => item.id === id)?.label || '未命名';
+    data.items.find((item) => item.id === id)?.label || t('未命名');
 
   return (
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
 
       <div className="board-field">
-        <span>节点 · {data.items.length}</span>
+        <span>{t('节点 · {count}', { count: data.items.length })}</span>
         <div className="board-rows">
           {data.items.map((item) => (
             <div className="board-row board-diagram-row" key={item.id}>
               <input
                 value={item.label}
-                placeholder="名称"
+                placeholder={t('名称')}
                 onChange={(event) =>
                   update({
                     items: data.items.map((entry) =>
@@ -1410,7 +1411,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
               >
                 {DIAGRAM_KINDS.map((kind) => (
                   <option key={kind.id} value={kind.id}>
-                    {kind.label}
+                    {t(kind.label)}
                   </option>
                 ))}
               </select>
@@ -1420,7 +1421,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
                 min={0}
                 max={100}
                 value={item.x}
-                title="横向位置 %"
+                title={t('横向位置 %')}
                 onChange={(event) =>
                   update({
                     items: data.items.map((entry) =>
@@ -1437,7 +1438,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
                 min={0}
                 max={100}
                 value={item.y}
-                title="纵向位置 %"
+                title={t('纵向位置 %')}
                 onChange={(event) =>
                   update({
                     items: data.items.map((entry) =>
@@ -1460,7 +1461,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
                     ),
                   })
                 }
-                title="删除节点"
+                title={t('删除节点')}
               >
                 <Trash2 size={12} />
               </button>
@@ -1476,7 +1477,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
                 ...data.items,
                 {
                   id: `diagram-${crypto.randomUUID()}`,
-                  label: '新节点',
+                  label: t('新节点'),
                   x: 50,
                   y: 50,
                   kind: 'default',
@@ -1485,12 +1486,12 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
             })
           }
         >
-          <Plus size={13} /> 添加节点
+          <Plus size={13} /> {t('添加节点')}
         </button>
       </div>
 
       <div className="board-field">
-        <span>关系 · {data.links.length}</span>
+        <span>{t('关系 · {count}', { count: data.links.length })}</span>
         <div className="board-rows">
           {data.links.map((link) => (
             <div className="board-link-row" key={link.id}>
@@ -1534,7 +1535,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
               <input
                 className="link-label"
                 value={link.label ?? ''}
-                placeholder="关系名"
+                placeholder={t('关系名')}
                 onChange={(event) =>
                   update({
                     links: data.links.map((entry) =>
@@ -1555,7 +1556,7 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
                     ),
                   })
                 }
-                title="删除关系"
+                title={t('删除关系')}
               >
                 <Trash2 size={12} />
               </button>
@@ -1577,16 +1578,16 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
                   id: `link-${crypto.randomUUID()}`,
                   from,
                   to,
-                  label: '关系',
+                  label: t('关系'),
                 },
               ],
             });
           }}
         >
-          <Plus size={13} /> 添加关系
+          <Plus size={13} /> {t('添加关系')}
         </button>
         <p className="board-hint">
-          可以直接在左侧预览里拖动节点调整位置；X / Y 是 0–100 的百分比。
+          {t('可以直接在左侧预览里拖动节点调整位置；X / Y 是 0–100 的百分比。')}
         </p>
       </div>
     </>
@@ -1603,7 +1604,7 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
   return (
     <>
       <TitleField node={node} value={data.title} onChange={onChange} />
-      <Field label="公式">
+      <Field label={t('公式')}>
         <textarea
           value={data.formula}
           rows={3}
@@ -1612,13 +1613,13 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
         />
       </Field>
       <div className="board-row">
-        <Field label="横轴">
+        <Field label={t('横轴')}>
           <input
             value={data.xLabel}
             onChange={(event) => update({ xLabel: event.target.value })}
           />
         </Field>
-        <Field label="纵轴">
+        <Field label={t('纵轴')}>
           <input
             value={data.yLabel}
             onChange={(event) => update({ yLabel: event.target.value })}
@@ -1626,7 +1627,7 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
         </Field>
       </div>
       <div className="board-field">
-        <span>曲线数值 · {data.values.length}</span>
+        <span>{t('曲线数值 · {count}', { count: data.values.length })}</span>
         <div className="formula-value-grid">
           {data.values.map((value, index) => (
             <input
@@ -1634,7 +1635,7 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
               className="number"
               type="number"
               value={value}
-              title={`第 ${index + 1} 个采样点`}
+              title={t('第 {n} 个采样点', { n: index + 1 })}
               onChange={(event) => {
                 const values = [...data.values];
                 values[index] = Number(event.target.value) || 0;
@@ -1652,7 +1653,7 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
               update({ values: [...data.values, last + 10] });
             }}
           >
-            <Plus size={13} /> 添加采样点
+            <Plus size={13} /> {t('添加采样点')}
           </button>
           <button
             type="button"
@@ -1660,11 +1661,11 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
             disabled={data.values.length <= 2}
             onClick={() => update({ values: data.values.slice(0, -1) })}
           >
-            删除末点
+            {t('删除末点')}
           </button>
         </div>
         <p className="board-hint">
-          采样点按顺序连成曲线。公式只作为设计说明，不会自动求值。
+          {t('采样点按顺序连成曲线。公式只作为设计说明，不会自动求值。')}
         </p>
       </div>
     </>

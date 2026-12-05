@@ -2,7 +2,7 @@
 
 本地优先的游戏 / 软件设计工作台。用一张无限画布把角色、任务、流程、数值、架构、界面和参考素材放在一起，所有资源都留在你自己的项目文件夹里。
 
-**GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one infinite canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds.
+**GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one infinite canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds. The interface switches between Chinese and English from Settings.
 
 界面是童话手账风：奶油纸张、暖色墨水、蜂蜜 / 珊瑚 / 叶子三种强调色、虚线接缝和不规则卡片。
 
@@ -11,6 +11,7 @@
 - **无限画布**：自由拖动、缩放、框选、打组、对齐吸附、图层前后顺序。
 - **多项目隔离**：每个接入的文件夹就是一个独立项目，各自拥有自己的画布，切换项目不会串图；项目之间在资源面板里有明确分界。
 - **多画布**：一个项目里可以有多张画布，支持子画布跳转和面包屑返回。
+- **中英双语**：在设置里切换中文 / English，立即生效并记住选择；节点库、检查器、编辑器与操作提示都会跟随。
 - **31 种节点**：文本、便签、Markdown、图片、3D、2D 关卡、音频、视频、画布，以及角色、任务、物品、流程、对话、技能树、地图、数据表、时间线、用户故事、架构、状态机、API、ERD、用户流程、组件树、测试用例、UI 布局和自定义模组。
 - **双向连线**：支持两条独立方向的线，各自写方向文字，中间再写共享关系名。
 - **检查器**：节点、分组、连线、线段的属性都可以单独编辑。

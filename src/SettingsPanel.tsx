@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import {
   FileJson,
   GitBranch,
+  Languages,
   ListOrdered,
   Lock,
   Settings2,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import type { MindLayout } from './types';
+import { useI18n } from './lib/i18n';
 
 type SettingsPanelProps = {
   onClose: () => void;
@@ -93,6 +95,8 @@ export function SettingsPanel({
   onChangeEdgeVisual,
   onApplyEdgeVisualToAll,
 }: SettingsPanelProps) {
+  const { lang, setLang, t } = useI18n();
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -108,16 +112,24 @@ export function SettingsPanel({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="settings-panel" role="dialog" aria-label="设置">
+      <section
+        className="settings-panel"
+        role="dialog"
+        aria-label={t('设置')}
+      >
         <header className="settings-head">
           <div>
             <strong>
               <Settings2 size={16} />
-              设置
+              {t('设置')}
             </strong>
-            <span>偏好保存在本机，不会写进项目。</span>
+            <span>{t('偏好保存在本机，不会写进项目。')}</span>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭设置">
+          <button
+            className="icon-button"
+            onClick={onClose}
+            title={t('关闭设置')}
+          >
             <X size={16} />
           </button>
         </header>
@@ -125,32 +137,61 @@ export function SettingsPanel({
         <div className="settings-body">
           <section className="setting-section">
             <header className="setting-section-head">
+              <Languages size={15} />
+              <div>
+                <strong>{t('界面语言')}</strong>
+                <small>{t('切换后立即生效，并保存在本机。')}</small>
+              </div>
+            </header>
+            <div className="setting-segment">
+              <button
+                className={lang === 'zh' ? 'active' : ''}
+                onClick={() => setLang('zh')}
+              >
+                中文
+              </button>
+              <button
+                className={lang === 'en' ? 'active' : ''}
+                onClick={() => setLang('en')}
+              >
+                English
+              </button>
+            </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
               <FileJson size={15} />
               <div>
-                <strong>内容存储</strong>
-                <small>决定节点内容写在画布文件里，还是独立成文件。</small>
+                <strong>{t('内容存储')}</strong>
+                <small>
+                  {t('决定节点内容写在画布文件里，还是独立成文件。')}
+                </small>
               </div>
             </header>
 
             <Toggle
               checked={contentFilesEnabled}
               onChange={onToggleContentFiles}
-              label="节点内容文件化"
-              hint="开启后保存时写入 nodes/*.md 和 nodes/*.json，画布只保留布局与引用。"
+              label={t('节点内容文件化')}
+              hint={t(
+                '开启后保存时写入 nodes/*.md 和 nodes/*.json，画布只保留布局与引用。',
+              )}
             />
 
             <div className="setting-stats">
               <span>
-                <em>{fileBackedCount}</em> 个节点写入文件
+                <em>{fileBackedCount}</em> {t('个节点写入文件')}
               </span>
               <span>
-                <em>{inlineCount}</em> 个节点内联在画布
+                <em>{inlineCount}</em> {t('个节点内联在画布')}
               </span>
             </div>
 
             <p className="setting-note">
-              大体量节点建议文件化，便于 AI 读写和版本管理；小节点可以在检查器里单独设为内联。
-              媒体节点始终只引用项目里的原文件。
+              {t(
+                '大体量节点建议文件化，便于 AI 读写和版本管理；小节点可以在检查器里单独设为内联。媒体节点始终只引用项目里的原文件。',
+              )}
             </p>
           </section>
 
@@ -158,28 +199,30 @@ export function SettingsPanel({
             <header className="setting-section-head">
               <Lock size={15} />
               <div>
-                <strong>画布</strong>
-                <small>布局、序号和思维导图的默认行为。</small>
+                <strong>{t('画布')}</strong>
+                <small>{t('布局、序号和思维导图的默认行为。')}</small>
               </div>
             </header>
 
             <Toggle
               checked={layoutLocked}
               onChange={onToggleLayoutLock}
-              label="锁定布局"
-              hint="固定所有节点的位置和尺寸，内容编辑与画布缩放仍然可用。"
+              label={t('锁定布局')}
+              hint={t(
+                '固定所有节点的位置和尺寸，内容编辑与画布缩放仍然可用。',
+              )}
             />
             <Toggle
               checked={showIndex}
               onChange={onToggleShowIndex}
-              label="显示思维导图序号"
-              hint="在思维导图节点前显示层级编号。"
+              label={t('显示思维导图序号')}
+              hint={t('在思维导图节点前显示层级编号。')}
             />
 
             <div className="setting-field">
               <span>
                 <GitBranch size={13} />
-                思维导图默认形式
+                {t('思维导图默认形式')}
               </span>
               <div className="setting-segment">
                 {MIND_LAYOUTS.map((item) => (
@@ -188,7 +231,7 @@ export function SettingsPanel({
                     className={mindLayout === item.id ? 'active' : ''}
                     onClick={() => onChangeMindLayout(item.id)}
                   >
-                    {item.label}
+                    {t(item.label)}
                   </button>
                 ))}
               </div>
@@ -199,13 +242,15 @@ export function SettingsPanel({
             <header className="setting-section-head">
               <Spline size={15} />
               <div>
-                <strong>连线</strong>
-                <small>新连线的默认样式，也可以应用到当前全部连线。</small>
+                <strong>{t('连线')}</strong>
+                <small>
+                  {t('新连线的默认样式，也可以应用到当前全部连线。')}
+                </small>
               </div>
             </header>
 
             <div className="setting-field">
-              <span>线型</span>
+              <span>{t('线型')}</span>
               <div className="setting-shape-row">
                 {EDGE_SHAPES.map((shape) => (
                   <button
@@ -214,7 +259,7 @@ export function SettingsPanel({
                       edgeVisual.shape === shape.id ? 'active' : ''
                     }`}
                     onClick={() => onChangeEdgeVisual({ shape: shape.id })}
-                    title={shape.label}
+                    title={t(shape.label)}
                   >
                     <svg viewBox="0 0 32 18" aria-hidden>
                       <path d={shape.path} />
@@ -225,7 +270,7 @@ export function SettingsPanel({
             </div>
 
             <div className="setting-field">
-              <span>箭头</span>
+              <span>{t('箭头')}</span>
               <div className="setting-segment">
                 {EDGE_ARROWS.map((arrow) => (
                   <button
@@ -233,7 +278,7 @@ export function SettingsPanel({
                     className={edgeVisual.arrow === arrow.id ? 'active' : ''}
                     onClick={() => onChangeEdgeVisual({ arrow: arrow.id })}
                   >
-                    {arrow.label}
+                    {t(arrow.label)}
                   </button>
                 ))}
               </div>
@@ -242,13 +287,13 @@ export function SettingsPanel({
             <Toggle
               checked={edgeVisual.dashed}
               onChange={(dashed) => onChangeEdgeVisual({ dashed })}
-              label="默认虚线"
+              label={t('默认虚线')}
             />
 
             <label className="setting-field setting-range">
               <span>
                 <ListOrdered size={13} />
-                默认粗细 · {edgeVisual.width}px
+                {t('默认粗细')} · {edgeVisual.width}px
               </span>
               <input
                 type="range"
@@ -266,7 +311,7 @@ export function SettingsPanel({
               className="ghost-button settings-apply"
               onClick={onApplyEdgeVisualToAll}
             >
-              应用到当前所有连线
+              {t('应用到当前所有连线')}
             </button>
           </section>
 
@@ -274,18 +319,21 @@ export function SettingsPanel({
             <header className="setting-section-head">
               <Sparkles size={15} />
               <div>
-                <strong>AI 助手</strong>
-                <small>本地 Ollama 或 OpenAI 兼容接口，后续接入。</small>
+                <strong>{t('AI 助手')}</strong>
+                <small>
+                  {t('本地 Ollama 或 OpenAI 兼容接口，后续接入。')}
+                </small>
               </div>
             </header>
             <div className="setting-providers">
               <span>Ollama</span>
-              <span>OpenAI 兼容</span>
-              <span>本地模型</span>
+              <span>{t('OpenAI 兼容')}</span>
+              <span>{t('本地模型')}</span>
             </div>
             <p className="setting-note">
-              接入后会读取当前节点的内容文件，生成修改提案、预览差异，确认后再写回。
-              API Key 只保存在本机设置里，不写进项目。
+              {t(
+                '接入后会读取当前节点的内容文件，生成修改提案、预览差异，确认后再写回。API Key 只保存在本机设置里，不写进项目。',
+              )}
             </p>
           </section>
         </div>

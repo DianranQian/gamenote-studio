@@ -7,6 +7,7 @@ import {
   type NodeCatalogItem,
 } from './node-catalog';
 import type { NodeKind } from './types';
+import { useI18n } from './lib/i18n';
 
 type Filter = (typeof NODE_CATEGORIES)[number]['id'];
 
@@ -25,6 +26,7 @@ export function NodeLibrary({
   onPick,
   onClose,
 }: Props) {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -43,27 +45,37 @@ export function NodeLibrary({
 
     if (!keyword) return source;
     return source.filter((item) =>
-      [item.label, item.shortLabel, item.description, item.kind]
+      [
+        item.label,
+        t(item.label),
+        item.shortLabel,
+        t(item.shortLabel),
+        item.description,
+        t(item.description),
+        item.kind,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(keyword),
     );
-  }, [filter, query, recentKinds]);
+  }, [filter, query, recentKinds, t]);
 
   if (!open) return null;
 
   return (
-    <aside className="node-library" aria-label="节点库">
+    <aside className="node-library" aria-label={t('节点库')}>
       <header className="node-library-head">
         <div>
-          <strong>节点库</strong>
-          <span>{NODE_CATALOG.length} 种节点</span>
+          <strong>{t('节点库')}</strong>
+          <span>
+            {NODE_CATALOG.length} {t('种节点')}
+          </span>
         </div>
         <button
           type="button"
           className="icon-button"
           onClick={onClose}
-          title="关闭节点库（Esc）"
+          title={t('关闭节点库（Esc）')}
         >
           <X size={15} />
         </button>
@@ -73,7 +85,7 @@ export function NodeLibrary({
         <Search size={14} />
         <input
           value={query}
-          placeholder="搜索节点，如 角色、接口、状态"
+          placeholder={t('搜索节点，如 角色、接口、状态')}
           onChange={(event) => setQuery(event.target.value)}
           autoFocus
         />
@@ -81,7 +93,7 @@ export function NodeLibrary({
           <button
             type="button"
             onClick={() => setQuery('')}
-            title="清空搜索"
+            title={t('清空搜索')}
           >
             <X size={12} />
           </button>
@@ -100,7 +112,7 @@ export function NodeLibrary({
             }`}
             onClick={() => setFilter(category.id)}
           >
-            {category.label}
+            {t(category.label)}
           </button>
         ))}
       </div>
@@ -108,7 +120,7 @@ export function NodeLibrary({
       <div className="node-library-list">
         {items.length === 0 && (
           <p className="node-library-empty">
-            没有匹配的节点，换个关键词试试。
+            {t('没有匹配的节点，换个关键词试试。')}
           </p>
         )}
         {items.map((item) => {
@@ -121,7 +133,7 @@ export function NodeLibrary({
                 activeKind === item.kind ? 'active' : ''
               }`}
               onClick={() => onPick(item.kind)}
-              title={`${item.description}（快捷键 ${item.shortcut}）`}
+              title={`${t(item.description)} (${item.shortcut})`}
             >
               <span
                 className="node-library-icon"
@@ -131,10 +143,10 @@ export function NodeLibrary({
               </span>
               <span className="node-library-text">
                 <strong>
-                  {item.label}
+                  {t(item.label)}
                   <kbd>{item.shortcut}</kbd>
                 </strong>
-                <small>{item.description}</small>
+                <small>{t(item.description)}</small>
               </span>
             </button>
           );
@@ -142,7 +154,7 @@ export function NodeLibrary({
       </div>
 
       <footer className="node-library-foot">
-        点选节点后，到画布上点击放置。
+        {t('点选节点后，到画布上点击放置。')}
       </footer>
     </aside>
   );

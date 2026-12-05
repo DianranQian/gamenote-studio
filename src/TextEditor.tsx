@@ -15,6 +15,7 @@ import {
   type TextData,
 } from './types';
 import { renderMarkdown } from './lib/markdown';
+import { translate as t } from './lib/i18n';
 
 type TextEditorProps = {
   node: AppNode;
@@ -50,7 +51,7 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
 
   if (!isText && !isNote && !isMarkdown) return null;
 
-  const label = isText ? '文本' : isNote ? '便签' : 'Markdown';
+  const label = isText ? t('文本') : isNote ? t('便签') : 'Markdown';
   const Icon = isText ? Type : isNote ? StickyNote : FileText;
   const count = isText
     ? (node.data as TextData).body.length
@@ -65,14 +66,14 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="text-editor" role="dialog" aria-label={`${label}编辑器`}>
+      <section className="text-editor" role="dialog" aria-label={t('{label}编辑器', { label })}>
         <header className="editor-head">
           <div className="editor-head-title">
             <span className={`editor-type type-${node.type}`}>
               <Icon size={15} />
             </span>
             <div>
-              <strong>{label}编辑器</strong>
+              <strong>{t('{label}编辑器', { label })}</strong>
               {ref?.path && (
                 <span className="editor-source" title={ref.path}>
                   <FolderOpen size={10} />
@@ -81,7 +82,7 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
               )}
             </div>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭编辑器">
+          <button className="icon-button" onClick={onClose} title={t('关闭编辑器')}>
             <X size={16} />
           </button>
         </header>
@@ -92,7 +93,7 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
               <input
                 className="editor-title"
                 value={(node.data as TextData).title}
-                placeholder="标题"
+                placeholder={t('标题')}
                 onChange={(event) =>
                   onChange(node.id, { title: event.target.value })
                 }
@@ -101,7 +102,7 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
                 ref={areaRef}
                 className="editor-area"
                 value={(node.data as TextData).body}
-                placeholder="写下正文……"
+                placeholder={t('写下正文……')}
                 onChange={(event) =>
                   onChange(node.id, { body: event.target.value })
                 }
@@ -115,13 +116,13 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
                 ref={areaRef}
                 className="editor-area note-area"
                 value={(node.data as NoteData).text}
-                placeholder="写下一个想法、待办或设计决定……"
+                placeholder={t('写下一个想法、待办或设计决定……')}
                 onChange={(event) =>
                   onChange(node.id, { text: event.target.value })
                 }
               />
               <div className="editor-note-colors">
-                <span>便签颜色</span>
+                <span>{t('便签颜色')}</span>
                 <div className="swatches">
                   {NOTE_COLORS.map((color) => (
                     <button
@@ -145,7 +146,7 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
                 ref={areaRef}
                 className="editor-area editor-mono"
                 value={(node.data as MarkdownData).source}
-                placeholder="# 标题……"
+                placeholder={t('# 标题……')}
                 onChange={(event) =>
                   onChange(node.id, { source: event.target.value })
                 }
@@ -161,11 +162,11 @@ export function TextEditor({ node, onChange, onClose }: TextEditorProps) {
         </div>
 
         <footer className="editor-foot">
-          <span>{count} 个字符</span>
-          <span className="editor-foot-hint">Esc 关闭 · Ctrl/Cmd + Enter 完成</span>
+          <span>{t('{count} 个字符', { count })}</span>
+          <span className="editor-foot-hint">{t('Esc 关闭 · Ctrl/Cmd + Enter 完成')}</span>
           <button className="primary-button" onClick={onClose}>
             <Check size={14} />
-            完成
+            {t('完成')}
           </button>
         </footer>
       </section>
