@@ -125,6 +125,20 @@ npm run desktop:build:win
 两个文件夹都可以直接用「接入文件夹」打开，也可以双击里面的 `canvas.gnote.json`。
 示例只读取、不复制，里面的文件就是普通文件，可以直接用编辑器改。
 
+## 支持 / Support
+
+如果游戏手记对你的设计工作有帮助，可以在爱发电支持这个项目：
+
+<https://ifdian.net/a/2594dianran>
+
+赞助会用于签名证书、素材授权、文档和示例的持续维护。项目会一直保持开源，MIT 许可不会改变。
+
+If GameNote Studio helps your work, you can support it on 爱发电 (Afdian):
+
+<https://ifdian.net/a/2594dianran>
+
+Sponsorship covers code-signing certificates, licensed assets, and ongoing docs and examples. The project stays open source under MIT.
+
 ## 技术栈
 
 React 19 · TypeScript 7 · Vite 8 · React Flow (`@xyflow/react`) · Three.js · lucide-react · Electron · electron-builder
