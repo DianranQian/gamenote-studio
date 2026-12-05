@@ -9,6 +9,10 @@ import {
   type AppNode,
   type AudioData,
   type GroupData,
+  type HeadingData,
+  type HeadingSize,
+  type HeadingTone,
+  type HeadingAlign,
   type ImageData,
   type MarkdownData,
   type Level3DData,
@@ -66,6 +70,23 @@ const EDGE_ARROWS: { id: EdgeArrow; label: string }[] = [
   { id: 'none', label: '无' },
   { id: 'end', label: '单向' },
   { id: 'both', label: '两端' },
+];
+
+const HEADING_SIZES: { value: HeadingSize; label: string }[] = [
+  { value: 's', label: '小' },
+  { value: 'm', label: '中' },
+  { value: 'l', label: '大' },
+  { value: 'xl', label: '特大' },
+];
+
+const HEADING_TONES: { value: HeadingTone; label: string }[] = [
+  { value: 'dark', label: '深色底' },
+  { value: 'light', label: '浅色底' },
+];
+
+const HEADING_ALIGNS: { value: HeadingAlign; label: string }[] = [
+  { value: 'left', label: '左对齐' },
+  { value: 'center', label: '居中' },
 ];
 
 type EdgeInspectorProps = {
@@ -417,6 +438,84 @@ export function Inspector({
                   onChange={(value) => onData(node.id, { body: value })}
                   multiline
                 />
+              </>
+            )}
+            {node.type === 'heading' && (
+              <>
+                <TextField
+                  label={t('标题内容')}
+                  value={(node.data as HeadingData).text ?? ''}
+                  onChange={(value) => onData(node.id, { text: value })}
+                  multiline
+                />
+                <div className="field">
+                  <span>{t('字号')}</span>
+                  <div className="segmented">
+                    {HEADING_SIZES.map((option) => (
+                      <button
+                        key={option.value}
+                        className={`segmented-item ${
+                          ((node.data as HeadingData).size ?? 'l') ===
+                          option.value
+                            ? 'active'
+                            : ''
+                        }`}
+                        onClick={() =>
+                          onData(node.id, { size: option.value })
+                        }
+                      >
+                        {t(option.label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <span>{t('底色')}</span>
+                  <div className="segmented">
+                    {HEADING_TONES.map((option) => (
+                      <button
+                        key={option.value}
+                        className={`segmented-item ${
+                          ((node.data as HeadingData).tone ?? 'dark') ===
+                          option.value
+                            ? 'active'
+                            : ''
+                        }`}
+                        onClick={() =>
+                          onData(node.id, { tone: option.value })
+                        }
+                      >
+                        {t(option.label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <span>{t('对齐')}</span>
+                  <div className="segmented">
+                    {HEADING_ALIGNS.map((option) => (
+                      <button
+                        key={option.value}
+                        className={`segmented-item ${
+                          ((node.data as HeadingData).align ?? 'left') ===
+                          option.value
+                            ? 'active'
+                            : ''
+                        }`}
+                        onClick={() =>
+                          onData(node.id, { align: option.value })
+                        }
+                      >
+                        {t(option.label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="inspector-hint">
+                  {t(
+                    '标题文字不占卡片边框，适合压在图片或一组节点上方做分区说明；画布上双击即可直接改字。',
+                  )}
+                </p>
               </>
             )}
             {node.type === 'note' && (

@@ -1038,14 +1038,9 @@ export default function Workspace() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const switchingProjectRef = useRef(false);
   const suppressDirtyRef = useRef(false);
-  const switchGuardRef = useRef(0);
   const sourceCheckRef = useRef<(id: string) => Promise<boolean>>(
     async () => true,
   );
-  // 启动后的头一秒会有媒体回填、缓存恢复等整块状态替换，先静默。
-  useEffect(() => {
-    switchGuardRef.current = Date.now() + 1200;
-  }, []);
   const canvasMetaCacheRef = useRef<Map<string, CanvasMeta>>(new Map());
   const canvasDirtyRef = useRef<Record<string, boolean>>({});
   const lastWriteHadContentRef = useRef(false);
@@ -1366,10 +1361,7 @@ export default function Workspace() {
 
   useEffect(() => {
     // 切换画布 / 项目时，状态是“整块换进来”的，不应该被当成用户改动。
-    if (
-      suppressDirtyRef.current ||
-      Date.now() < switchGuardRef.current
-    ) {
+    if (suppressDirtyRef.current) {
       suppressDirtyRef.current = false;
       setIsSaved(true);
       setSaveError(false);
@@ -1758,6 +1750,21 @@ export default function Workspace() {
             : path;
           await writeProjectFile(target.handle, name, text);
         }
+        // 记下刚写出的时间戳：之后磁盘再变就是外部改动，需要先提示。
+        try {
+          const parts = path.split('/').filter(Boolean);
+          const name = parts.pop() ?? CANVAS_FILE;
+          let directory = target.handle;
+          for (const part of parts) {
+            directory = await directory.getDirectoryHandle(part);
+          }
+          const written = await (
+            await directory.getFileHandle(name)
+          ).getFile();
+          canvasStampRef.current = `${written.lastModified}:${written.size}`;
+        } catch {
+          // 读不到时间戳不影响写入本身，下次保存再补。
+        }
         return true;
       } catch (error) {
         showToast(
@@ -1975,7 +1982,6 @@ export default function Workspace() {
         selected: false,
       }));
       suppressDirtyRef.current = true;
-      switchGuardRef.current = Date.now() + 900;
       resetCanvasHistory(nextNodes, nextEdges);
       setNodes(nextNodes);
       setEdges(nextEdges);
@@ -2256,7 +2262,6 @@ export default function Workspace() {
         if (crossProject) persistCurrentWorkspace();
 
         suppressDirtyRef.current = true;
-        switchGuardRef.current = Date.now() + 900;
         resetCanvasHistory(nextNodes, nextEdges);
         setNodes(nextNodes);
         setEdges(nextEdges);
@@ -2382,7 +2387,6 @@ export default function Workspace() {
         if (crossProject) persistCurrentWorkspace();
 
         suppressDirtyRef.current = true;
-        switchGuardRef.current = Date.now() + 900;
         resetCanvasHistory(nextNodes, nextEdges);
         setNodes(nextNodes);
         setEdges(nextEdges);
@@ -2481,7 +2485,6 @@ export default function Workspace() {
         updatedAt = '',
       ) => {
         suppressDirtyRef.current = true;
-        switchGuardRef.current = Date.now() + 900;
         resetCanvasHistory(nextNodes, nextEdges);
         setNodes(nextNodes);
         setEdges(nextEdges);
@@ -3025,6 +3028,8 @@ export default function Workspace() {
         } else {
           setActiveProjectId(null);
           localStorage.removeItem(ACTIVE_PROJECT_KEY);
+          suppressDirtyRef.current = true;
+          resetCanvasHistory(INITIAL_NODES, INITIAL_EDGES);
           setNodes(INITIAL_NODES);
           setEdges(INITIAL_EDGES);
           setRouteStack([]);
@@ -3037,6 +3042,7 @@ export default function Workspace() {
       projects,
       activeProjectId,
       openProject,
+      resetCanvasHistory,
       setNodes,
       setEdges,
       showToast,
@@ -3635,8 +3641,22 @@ export default function Workspace() {
    */
   const updateDataFromSource = useCallback(
     (id: string, patch: Record<string, unknown>) => {
-      switchGuardRef.current = Date.now() + 900;
       updateData(id, patch);
+      // 从项目文件补回媒体属于“载入”，同步更新已保存基线，
+      // 否则一打开画布就显示未保存。
+      const baseline = lastSavedSnapshotRef.current;
+      if (!baseline) return;
+      lastSavedSnapshotRef.current = {
+        nodes: baseline.nodes.map((node) =>
+          node.id === id
+            ? ({
+                ...node,
+                data: { ...node.data, ...patch },
+              } as AppNode)
+            : node,
+        ),
+        edges: baseline.edges,
+      };
     },
     [updateData],
   );
@@ -4729,7 +4749,8 @@ export default function Workspace() {
       return;
     }
     if (activeProject?.handle) {
-      await saveCanvasToProject(activeProject);
+      // 手动保存同样先看磁盘：外部改过就先提示，不静默覆盖。
+      await saveCanvasToProject(activeProject, { checkDisk: true });
     } else {
       showToast(t('已保存到浏览器缓存'));
     }
@@ -4791,6 +4812,8 @@ export default function Workspace() {
         if (crossProject) persistCurrentWorkspace();
 
         switchingProjectRef.current = true;
+        suppressDirtyRef.current = true;
+        resetCanvasHistory(canvas.nodes, nextEdges);
         setNodes(canvas.nodes);
         setEdges(nextEdges);
         setRouteStack(nextRoutes);
@@ -4802,6 +4825,7 @@ export default function Workspace() {
         } catch {
           setSaveError(true);
         }
+        setSaveTarget('canvas');
         setIsSaved(true);
         switchingProjectRef.current = false;
         showToast(t('已从「{name}」生成画布', { name: displayProjectName(target) }));
@@ -4811,15 +4835,42 @@ export default function Workspace() {
 
         // 画布本身也要落成项目文件，而不是只留在内存里。
         void (async () => {
+          // 先把源文件时间戳记进内存节点，之后外部改动才能被检测到。
+          const stampedNodes = await stampNodesFromProject(
+            target,
+            canvas.nodes,
+            contentFilesEnabled,
+            true,
+          );
           const saved = await writeCanvasForProject(
             target,
             t('项目总览'),
-            canvas.nodes,
+            stampedNodes,
             canvas.edges,
             CANVAS_FILE,
           );
           if (saved) {
             showToast(t('已写入项目：{path}', { path: CANVAS_FILE }));
+            // 记下刚写出的时间戳，之后外部改动才能被当成冲突而不是旧值。
+            const writtenEntry = findProjectFile(
+              target.entries,
+              CANVAS_FILE,
+            );
+            if (writtenEntry) {
+              const stamp = await readDiskStamp(writtenEntry);
+              if (stamp) canvasStampRef.current = formatStamp(stamp);
+            }
+            // 时间戳也同步回内存，本机缓存重启后才能继续检测外部改动。
+            setNodes((current) =>
+              current.map((node) => {
+                const stamped = stampedNodes.find(
+                  (entry) => entry.id === node.id,
+                );
+                return stamped?.sourceStamp
+                  ? { ...node, sourceStamp: stamped.sourceStamp }
+                  : node;
+              }),
+            );
             if (target.handle) {
               try {
                 const refreshed = withSampleAlias(
@@ -4853,6 +4904,8 @@ export default function Workspace() {
       setEdges,
       showToast,
       fitView,
+      contentFilesEnabled,
+      resetCanvasHistory,
       writeCanvasForProject,
       edgeVisual,
     ],
@@ -5065,6 +5118,11 @@ export default function Workspace() {
 
       if (!event.ctrlKey && !event.metaKey && !event.altKey) {
         const key = event.key.toLowerCase();
+        if (event.shiftKey && key === 'h') {
+          event.preventDefault();
+          chooseTool('heading');
+          return;
+        }
         if (key === 'v') {
           event.preventDefault();
           chooseMode('select');

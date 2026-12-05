@@ -561,6 +561,9 @@ function applyTitle(node: CanvasNode, data: JsonObject, title: string): void {
         data.text = title;
       }
       break;
+    case 'heading':
+      data.text = title;
+      break;
     case 'image':
       data.alt = title;
       break;

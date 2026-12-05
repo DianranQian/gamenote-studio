@@ -13,7 +13,10 @@
     "desktop:dir": "npm run build && electron-builder --linux dir",
     "desktop:build": "npm run build && electron-builder --linux AppImage deb",
     "desktop:build:win": "npm run build && electron-builder --win nsis zip --x64",
-    "mcp": "node mcp/server.ts"
+    "mcp": "node mcp/server.ts",
+    "test:e2e": "playwright test",
+    "test:mcp": "node --test tests/mcp.test.ts",
+    "test": "npm run test:mcp"
   },
   "dependencies": {
     "@fontsource/zcool-kuaile": "^5.3.0",
@@ -26,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -35,6 +39,8 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "oxlint": "^1.94.0",
+    "playwright": "1.65.2",
+    "playwright-core": "1.65.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   },

@@ -707,6 +707,109 @@ button {
   line-height: 1.8;
 }
 
+/* 标题文字：没有卡片，只有一块半透明底色，压在节点或图片上 */
+
+.react-flow__node-heading {
+  z-index: 6 !important;
+}
+
+.heading-node {
+  justify-content: center;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(28, 24, 20, 0.58);
+  box-shadow: 0 6px 18px rgba(35, 26, 18, 0.16);
+  color: #fdf8ef;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 2px rgba(20, 14, 8, 0.35);
+  overflow: visible;
+  backdrop-filter: blur(2px);
+}
+
+.heading-node::after {
+  display: none;
+}
+
+.heading-node.is-light {
+  /* 浅色底要配深色字，否则在深色主题里会变成白底白字。 */
+  background: rgba(255, 251, 243, 0.86);
+  color: #2f251b;
+  text-shadow: none;
+  box-shadow: 0 6px 18px rgba(35, 26, 18, 0.16);
+}
+
+.heading-node.is-light.is-editing {
+  background: rgba(255, 251, 243, 0.94);
+}
+
+/* 深色主题里深色底和纸面太接近，加一点亮度差把分区块区分出来。 */
+html[data-theme='dark'] .heading-node.is-dark {
+  background: rgba(56, 58, 66, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+html[data-theme='dark'] .heading-node.is-dark.is-editing {
+  background: rgba(64, 66, 76, 0.86);
+}
+
+.heading-node.is-selected {
+  border: 0;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 5px var(--accent-soft),
+    0 6px 18px rgba(35, 26, 18, 0.16);
+}
+
+.heading-node.is-editing {
+  background: rgba(28, 24, 20, 0.72);
+}
+
+.heading-text {
+  width: 100%;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: none;
+  cursor: grab;
+}
+
+.heading-text:active {
+  cursor: grabbing;
+}
+
+.heading-node.align-center .heading-text {
+  text-align: center;
+}
+
+.heading-node.align-left .heading-text {
+  text-align: left;
+}
+
+.heading-input {
+  width: 100%;
+  height: 100%;
+  min-height: 1.3em;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  resize: none;
+  overflow: auto;
+}
+
+.heading-input::placeholder {
+  color: currentColor;
+  opacity: 0.55;
+}
+
 /* 图片 */
 
 .image-body {
@@ -1467,6 +1570,41 @@ button {
 .swatch.active {
   border-color: var(--ink);
   box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 3.5px var(--ink-soft);
+}
+
+/* 分段选择：字号、底色、对齐这类少量互斥选项 */
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.segmented-item {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 11px;
+  white-space: nowrap;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.segmented-item:hover {
+  color: var(--ink);
+}
+
+.segmented-item.active {
+  background: var(--surface-1);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(101, 74, 46, 0.16);
 }
 
 .inspector-hint {

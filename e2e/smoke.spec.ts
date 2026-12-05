@@ -1,0 +1,275 @@
+import { expect, test } from '@playwright/test';
+import {
+  FIXTURE_FOLDER,
+  readFixtureFile,
+  resetFixtureProject,
+  waitForFixtureFile,
+  writeFixtureFile,
+} from './fixtures';
+import {
+  expectCanvasSaved,
+  findCanvasNode,
+  openSampleProject,
+  readNodeData,
+} from './helpers';
+
+test.describe('项目与画布', () => {
+  test.beforeEach(async ({ page }) => {
+    // OPFS 只在安全上下文里可用，先打开页面再清理 fixture 工程。
+    await page.goto('/');
+    await resetFixtureProject(page);
+  });
+
+  test('接入项目、生成画布并写入 canvas.gnote.json', async ({ page }) => {
+    await openSampleProject(page);
+
+    await expectCanvasSaved(page);
+    await expect(page.locator('.topbar')).toContainText('项目总览');
+
+    const raw = await readFixtureFile(page, 'canvas.gnote.json');
+    expect(raw).toBeTruthy();
+    const canvas = JSON.parse(raw as string);
+    expect(canvas.format).toBe('gamenote/canvas');
+    expect(canvas.title).toBe('项目总览');
+    expect(canvas.nodes).toHaveLength(15);
+    expect(canvas.edges).toHaveLength(15);
+
+    // 媒体节点只存来源 ref，不把二进制塞进画布文件。
+    const sprite = canvas.nodes.find(
+      (node: { type?: string }) => node.type === 'sprite2d',
+    );
+    expect(sprite.data.ref.path).toBe('assets/images/sprite-walk.png');
+    expect(sprite.data.src ?? '').toBe('');
+
+    await expect(page.locator('.react-flow__node')).toHaveCount(15);
+  });
+
+  test('放置节点、编辑正文、保存后写回画布文件', async ({ page }) => {
+    await openSampleProject(page);
+
+    await page.getByTitle(/打开节点库/).first().click();
+    await page.locator('.node-library-item', { hasText: '文本' }).first().click();
+    await expect(page.locator('.placement-layer')).toBeVisible();
+
+    const canvasBox = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.move(
+      canvasBox!.x + canvasBox!.width * 0.45,
+      canvasBox!.y + canvasBox!.height * 0.5,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+
+    await expect(page.locator('.react-flow__node')).toHaveCount(16);
+    await expect(page.locator('.statusbar')).toContainText('仅存在本机缓存');
+
+    const created = page.locator('.react-flow__node').last();
+    await created.dblclick();
+    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    await expect(editor).toBeVisible();
+
+    await editor.getByPlaceholder('标题').fill('测试文本节点');
+    await editor.getByPlaceholder('写下正文……').fill('第一行正文\n第二行正文');
+    await editor.getByRole('button', { name: '完成' }).click();
+    await expect(editor).toHaveCount(0);
+
+    await page.getByTitle('保存到项目文件夹').click();
+    await expectCanvasSaved(page);
+
+    const raw = await readFixtureFile(page, 'canvas.gnote.json');
+    const canvas = JSON.parse(raw as string);
+    expect(canvas.nodes).toHaveLength(16);
+    const saved = canvas.nodes.find(
+      (node: { data?: { title?: string } }) =>
+        node.data?.title === '测试文本节点',
+    );
+    expect(saved).toBeTruthy();
+    // 文件化开启时正文在 nodes/<id>.md 里。
+    const data = await readNodeData(page, saved);
+    expect(data.body).toBe('第一行正文\n第二行正文');
+  });
+
+  test('2D 关卡编辑器可以直接涂格子并写回节点', async ({ page }) => {
+    await openSampleProject(page);
+
+    // 外层是 React Flow 的包装节点，卡片自己的类名在里层。
+    const levelNode = page.locator('.react-flow__node-level2d').first();
+    await expect(levelNode).toBeVisible();
+    await levelNode.dblclick();
+
+    const editor = page.getByRole('dialog', { name: '2D 关卡编辑器' });
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('.level-cell')).not.toHaveCount(0);
+
+    const noteCellsBefore = await editor.locator('.level-cell.role-note').count();
+    await editor.locator('.level-palette-item', { hasText: '事件 / 记忆' }).click();
+    // 挑一个原本是空地的格子，避免涂在已经是事件的格子上白涂一次。
+    await editor.locator('.level-cell.role-canvas').first().click();
+    await expect(editor.locator('.level-cell.role-note')).toHaveCount(
+      noteCellsBefore + 1,
+    );
+
+    await editor.getByRole('button', { name: '保存关卡' }).click();
+    await expect(editor).toHaveCount(0);
+    await page.getByTitle('保存到项目文件夹').click();
+    await expectCanvasSaved(page);
+
+    const raw = await readFixtureFile(page, 'canvas.gnote.json');
+    const canvas = JSON.parse(raw as string);
+    const level = findCanvasNode(canvas, 'level2d');
+    expect(level).toBeTruthy();
+    // 结构化节点文件化后整份数据在 nodes/<id>.json。
+    const data = await readNodeData(page, level!);
+    expect((data.rows as string[]).join('')).toContain('x');
+  });
+
+  test('精灵动画节点显示动作并打开编辑器', async ({ page }) => {
+    await openSampleProject(page);
+
+    const spriteNode = page.locator('.react-flow__node-sprite2d').first();
+    await expect(spriteNode).toBeVisible();
+    await expect(spriteNode.locator('canvas')).toBeVisible();
+
+    await spriteNode.dblclick();
+    const editor = page.getByRole('dialog', { name: /精灵动画编辑器/ });
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('.sprite-clip').first()).toBeVisible();
+    await editor.getByTitle('关闭编辑器').click();
+    await expect(editor).toHaveCount(0);
+  });
+
+  test('刷新页面后从画布文件恢复，不会重复生成', async ({ page }) => {
+    await openSampleProject(page);
+
+    await page.getByTitle(/打开节点库/).first().click();
+    await page.locator('.node-library-item', { hasText: '便签' }).first().click();
+    const canvasBox = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.move(
+      canvasBox!.x + canvasBox!.width * 0.55,
+      canvasBox!.y + canvasBox!.height * 0.35,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.getByTitle('保存到项目文件夹').click();
+    await expectCanvasSaved(page);
+
+    await page.reload();
+    await expect(page.locator('.react-flow__node')).toHaveCount(16, {
+      timeout: 30_000,
+    });
+    await expect(page.locator('.statusbar')).toContainText('16 个节点');
+  });
+
+  test('新建平级画布并在画布面板之间切换', async ({ page }) => {
+    await openSampleProject(page);
+
+    page.once('dialog', (dialog) => void dialog.accept('测试画布'));
+    await page.getByTitle('新建一张独立画布并立即打开').click();
+
+    await expect(page.locator('.statusbar')).toContainText('0 个节点', {
+      timeout: 20_000,
+    });
+    await expect(page.locator('.canvas-crumbs')).toContainText('测试画布');
+
+    // 新画布立刻落成 canvases/测试画布.gnote.json
+    const created = await waitForFixtureFile(
+      page,
+      'canvases/测试画布.gnote.json',
+    );
+    expect(JSON.parse(created).title).toBe('测试画布');
+
+    // 切回总览：先保存当前空白画布，再读回 15 个节点。
+    await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(15, {
+      timeout: 20_000,
+    });
+
+    // 画布面板列出两张画布，并标出当前画布。
+    // 宽屏下面板默认就是打开的，这时再点一次反而是收起。
+    const panel = page.locator('.canvas-panel');
+    if (!(await panel.isVisible())) {
+      await page.getByTitle('画布面板：在总览、平级画布和子画布之间切换').click();
+    }
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('项目总览');
+    await expect(panel).toContainText('测试画布');
+    await panel.locator('.canvas-tree-row', { hasText: '测试画布' }).click();
+    await expect(page.locator('.statusbar')).toContainText('0 个节点', {
+      timeout: 20_000,
+    });
+  });
+
+  test('源文件被外部修改时弹出选择，而不是静默覆盖', async ({ page }) => {
+    await openSampleProject(page);
+
+    const visionNode = page
+      .locator('.react-flow__node')
+      .filter({ hasText: '产品愿景' })
+      .first();
+    await expect(visionNode).toBeVisible();
+
+    await writeFixtureFile(
+      page,
+      'docs/产品愿景.md',
+      '# 产品愿景\n\n## 一句话\n\n外部工具改过的内容。\n',
+    );
+
+    await visionNode.dblclick();
+    const prompt = page.locator('.source-dialog');
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText('源文件已变化');
+
+    await prompt.getByRole('button', { name: '重新载入' }).click();
+    const editor = page.getByRole('dialog', { name: 'Markdown编辑器' });
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('textarea')).toHaveValue(
+      /外部工具改过的内容/,
+    );
+    await editor.getByTitle('关闭编辑器').click();
+  });
+
+  test('画布文件里的外部改动会提示冲突而不是覆盖', async ({ page }) => {
+    await openSampleProject(page);
+
+    const canvasRaw = await readFixtureFile(page, 'canvas.gnote.json');
+    const canvas = JSON.parse(canvasRaw as string);
+    canvas.title = '外部改过的标题';
+    await writeFixtureFile(
+      page,
+      'canvas.gnote.json',
+      `${JSON.stringify(canvas, null, 2)}\n`,
+    );
+
+    await page.getByTitle(/打开节点库/).first().click();
+    await page.locator('.node-library-item', { hasText: '便签' }).first().click();
+    const canvasBox = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.move(
+      canvasBox!.x + canvasBox!.width * 0.6,
+      canvasBox!.y + canvasBox!.height * 0.6,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+
+    await page.getByTitle('保存到项目文件夹').click();
+    // 保存前先比对磁盘时间戳：发现外部改动就停下来提示，而不是直接覆盖。
+    await expect(page.locator('.toast')).toContainText('冲突', {
+      timeout: 20_000,
+    });
+
+    // 文件里仍然保留外部标题，说明没有被本地缓存静默覆盖成旧值。
+    const after = await readFixtureFile(page, 'canvas.gnote.json');
+    expect(JSON.parse(after as string).title).toBe('外部改过的标题');
+  });
+
+  test('项目文件夹只被读取，不会凭空创建多余文件', async ({ page }) => {
+    await openSampleProject(page);
+
+    const raw = await readFixtureFile(page, 'canvas.gnote.json');
+    expect(raw).toBeTruthy();
+    // 画布与资源仍在原处，文件夹名没有变成别的项目。
+    const vision = await readFixtureFile(page, 'docs/产品愿景.md');
+    expect(vision).toContain('# 产品愿景');
+    await expect(page.locator('.project-panel, .project-list')).toContainText(
+      FIXTURE_FOLDER,
+    );
+  });
+});

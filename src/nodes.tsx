@@ -39,6 +39,7 @@ import type {
   AudioNode,
   CanvasNode,
   GroupNode,
+  HeadingNode,
   ImageNode,
   Level2DNode,
   Level3DNode,
@@ -221,6 +222,115 @@ export const NoteNodeView = memo(function NoteNodeView({
       >
         <div className="note-read-text">{data.text || t('双击写点什么…')}</div>
       </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 标题文字                                                             */
+/*                                                                     */
+/* 压在节点和图片上的分区标题：没有卡片边框，只有一块半透明底色。        */
+/* 双击就地输入，Esc / 点空白结束；不弹编辑器。                         */
+/* ------------------------------------------------------------------ */
+
+const HEADING_FONT_SIZE: Record<'s' | 'm' | 'l' | 'xl', number> = {
+  s: 15,
+  m: 20,
+  l: 28,
+  xl: 40,
+};
+
+export const HeadingNodeView = memo(function HeadingNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<HeadingNode>) {
+  const { updateNodeData } = useReactFlow();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(data.text ?? '');
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  // 外部改了内容（重新读取源文件、撤销、AI 草稿）时同步草稿。
+  useEffect(() => {
+    if (!editing) setDraft(data.text ?? '');
+  }, [data.text, editing]);
+
+  const size = data.size ?? 'l';
+  const align = data.align ?? 'left';
+  const tone = data.tone ?? 'dark';
+  const fontSize = HEADING_FONT_SIZE[size] ?? HEADING_FONT_SIZE.l;
+
+  const startEditing = () => {
+    setDraft(data.text ?? '');
+    setEditing(true);
+  };
+
+  const commit = () => {
+    setEditing(false);
+    if (draft !== (data.text ?? '')) {
+      updateNodeData(id, { ...data, text: draft });
+    }
+  };
+
+  useEffect(() => {
+    if (!editing) return;
+    const area = areaRef.current;
+    if (!area) return;
+    area.focus();
+    // 光标落在末尾，直接继续打字。
+    area.setSelectionRange(area.value.length, area.value.length);
+  }, [editing]);
+
+  return (
+    <div
+      className={`node-card heading-node is-${tone} align-${align} ${
+        selected ? 'is-selected' : ''
+      } ${editing ? 'is-editing' : ''}`}
+      style={{ fontSize }}
+      onDoubleClick={(event) => {
+        // 标题文字整块都可以双击进入输入，也不会触发画布的缩放或新建便签。
+        event.stopPropagation();
+        if (!editing) startEditing();
+      }}
+    >
+      <NodeResizer
+        minWidth={140}
+        minHeight={52}
+        isVisible={selected}
+        color="#8b8378"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      {editing ? (
+        <textarea
+          ref={areaRef}
+          className="heading-input nodrag nowheel"
+          value={draft}
+          style={{ fontSize, textAlign: align }}
+          placeholder={t('输入标题')}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setDraft(data.text ?? '');
+              setEditing(false);
+            }
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              commit();
+            }
+          }}
+        />
+      ) : (
+        <div
+          className="heading-text"
+          title={t('拖动移动 · 双击输入标题')}
+        >
+          {data.text || t('双击输入标题')}
+        </div>
+      )}
       <Handle type="source" position={Position.Right} className="port" />
     </div>
   );
@@ -1994,6 +2104,7 @@ function wrapNode<T>(component: ComponentType<T>) {
 export const nodeTypes = {
   text: wrapNode(TextNodeView),
   note: wrapNode(NoteNodeView),
+  heading: wrapNode(HeadingNodeView),
   image: wrapNode(ImageNodeView),
   markdown: wrapNode(MarkdownNodeView),
   model3d: wrapNode(Model3DNodeView),

@@ -40,7 +40,8 @@
 4. **放置节点**：在画布空白处点右键，会就地弹出新建节点面板，点选后直接放在右键位置；也可以从左侧「节点库」选节点再到画布上点击。快捷键：`2` 2D 关卡、`3` 3D 模型、`O` 3D 关卡、`S` 精灵动画。
 5. **编辑节点**：双击节点正文，或点节点头部的「编辑」，进入全屏编辑器；顶部窗口条可以切回画布，再点编辑器标签继续编辑，草稿会保留。选中后也可以在右侧检查器里改属性。拖节点边缘可以改尺寸。
 6. **保存**：`Ctrl/Cmd + S` 保存到项目文件夹；画布写在 `canvas.gnote.json`，文件化节点写在 `nodes/`。右下角会显示「已保存到画布」「已写入内容文件」或「仅存在本机缓存」。如果来源文件被外部改过，重新打开节点时会先让你决定怎么处理。
-7. **AI 是可选加速器**：设置 → AI 助手，可以接本地 Ollama 或 OpenAI 兼容接口。AI 只把提案放进编辑器草稿，点保存才写回节点；不配置 AI 也能完整手动编辑。
+7. **标题文字**：`Shift + H` 或节点库里的「标题文字」，放一块压在节点和图片上的分区标题。它没有卡片边框，只有一层半透明底色，默认深色底配浅色大字。双击直接在画布上改字（`Enter` 换行，`Esc` 取消，点空白提交），不弹编辑器；字号、底色和对齐在右侧检查器里调。双击它不会顺手新建便签。
+8. **AI 是可选加速器**：设置 → AI 助手，可以接本地 Ollama 或 OpenAI 兼容接口。AI 只把提案放进编辑器草稿，点保存才写回节点；不配置 AI 也能完整手动编辑。
 
 语言、主题、密度、AI Key 都是本机偏好；项目文件里只保存画布和节点内容。
 
@@ -50,11 +51,21 @@
 npm install
 npm run dev            # http://127.0.0.1:5173
 npm run build          # 类型检查 + 生产构建
+npm run test:mcp       # MCP 服务读写测试（12 条）
+npm run test:e2e       # Playwright 冒烟 + 标题文字
 npm run desktop        # 构建后直接用 Electron 打开
 npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 ```
 
 要求 Node 20+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
+
+### 端到端测试怎么跑起来的
+
+无头浏览器没有系统文件夹选择器，`e2e/fixtures.ts` 会把 `examples/gamenote-design` 里的真实文件写进 OPFS，再把 `window.showDirectoryPicker` 换成直接返回这个目录。应用代码零改动，测试走的还是真实的文件句柄。
+
+- 第一次跑需要 `npx playwright install chromium`；本机已有缓存时会自动回退到缓存里的 Chromium（可用 `PLAYWRIGHT_CHROMIUM_PATH` 覆盖）。
+- 默认端口 5199，避免和正在跑的 dev server 抢 5173。
+- MCP 测试不依赖 SDK，直接 `node mcp/server.ts <临时项目>` 用 JSON-RPC 走 stdio，和真实客户端一致。
 
 ## 打包桌面版
 

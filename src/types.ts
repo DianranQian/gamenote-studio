@@ -5,6 +5,7 @@ import type { Edge, Node } from '@xyflow/react';
 export type NodeKind =
   | 'text'
   | 'note'
+  | 'heading'
   | 'image'
   | 'markdown'
   | 'model3d'
@@ -49,6 +50,17 @@ export type NoteData = {
   text: string;
   color: string;
   editing?: boolean;
+  ref?: SourceRef;
+};
+/** 画布上的分区标题：半透明底、一行到多行大字，和节点内容叠在一起读。 */
+export type HeadingSize = 's' | 'm' | 'l' | 'xl';
+export type HeadingAlign = 'left' | 'center';
+export type HeadingTone = 'dark' | 'light';
+export type HeadingData = {
+  text: string;
+  size?: HeadingSize;
+  align?: HeadingAlign;
+  tone?: HeadingTone;
   ref?: SourceRef;
 };
 export type ImageData = { src: string; alt: string; ref?: SourceRef };
@@ -296,6 +308,7 @@ export type FormulaData = {
 
 export type TextNode = Node<TextData, 'text'>;
 export type NoteNode = Node<NoteData, 'note'>;
+export type HeadingNode = Node<HeadingData, 'heading'>;
 export type ImageNode = Node<ImageData, 'image'>;
 export type MarkdownNode = Node<MarkdownData, 'markdown'>;
 export type Model3DNode = Node<Model3DData, 'model3d'>;
@@ -361,6 +374,7 @@ export type GameBoardNode =
 export type AppNode = (
   | TextNode
   | NoteNode
+  | HeadingNode
   | ImageNode
   | MarkdownNode
   | Model3DNode

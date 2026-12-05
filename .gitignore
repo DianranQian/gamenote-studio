@@ -25,3 +25,8 @@ dist-ssr
 
 # Desktop build output
 release
+
+# Playwright
+test-results
+playwright-report
+blob-report

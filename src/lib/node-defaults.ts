@@ -20,6 +20,7 @@ export const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
   text: 'body',
   note: 'text',
   markdown: 'source',
+  heading: 'text',
 };
 
 /** 整体数据放进 .json 的结构化节点。媒体和画布节点继续内联。 */
@@ -53,6 +54,7 @@ export const JSON_CONTENT_KINDS = new Set<NodeKind>([
 export const NODE_LABELS: Record<NodeKind | 'group', string> = {
   text: '文本',
   note: '便签',
+  heading: '标题文字',
   image: '图片',
   markdown: 'Markdown',
   model3d: '3D 模型',
@@ -92,6 +94,7 @@ export const NOTE_COLORS = ['#f6cf7a', '#a8cfe0', '#c9b6e4', '#b9d9a8', '#efa8a0
 export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   text: { width: 340, height: 220 },
   note: { width: 260, height: 200 },
+  heading: { width: 460, height: 104 },
   image: { width: 300, height: 240 },
   markdown: { width: 360, height: 260 },
   model3d: { width: 400, height: 320 },
@@ -201,6 +204,14 @@ export function createNodeWith(
         position,
         style,
         data: { text: t('写下一个想法、待办或设计决定。'), color: NOTE_COLORS[0] },
+      };
+    case 'heading':
+      return {
+        id,
+        type: 'heading',
+        position,
+        style,
+        data: { text: t('分区标题'), size: 'l', align: 'left', tone: 'dark' },
       };
     case 'image':
       return {
