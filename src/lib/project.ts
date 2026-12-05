@@ -1,0 +1,566 @@
+/* ------------------------------------------------------------------ */
+/* 游戏工程目录 → 画布资源。                                              */
+/* 只读取工程目录本身，不复制、不改动文件；                                 */
+/* 扫描时跳过各引擎/语言常见的编译产物和缓存目录。                           */
+/* ------------------------------------------------------------------ */
+
+import { imageFileToDataUrl } from './image';
+import { readBinaryFile } from './media';
+
+export const ASSET_MIME = 'application/x-gamenote-asset';
+
+export type AssetKind =
+  | 'image'
+  | 'model'
+  | 'markdown'
+  | 'code'
+  | 'audio'
+  | 'video'
+  | 'level'
+  | 'canvas'
+  | 'other';
+
+export type ProjectFile = {
+  kind: 'file';
+  name: string;
+  path: string;
+  handle: FileSystemFileHandle;
+  assetKind: AssetKind;
+};
+
+export type ProjectFolder = {
+  kind: 'folder';
+  name: string;
+  path: string;
+  handle: FileSystemDirectoryHandle;
+  children: ProjectEntry[];
+};
+
+export type ProjectEntry = ProjectFile | ProjectFolder;
+
+export type GameProject = {
+  /** 本地稳定 id，用于 IndexedDB 记住文件夹句柄。 */
+  id: string;
+  name: string;
+  /** 展示用名称；官方示例会把 GameStudioDesign 显示成中文名。 */
+  alias?: string;
+  entries: ProjectEntry[];
+  fileCount: number;
+  ignoredCount: number;
+  truncated: boolean;
+  /** 浏览器是否仍持有该文件夹的读取权限。 */
+  authorized: boolean;
+  /** 本次会话里的目录句柄；保存画布文件时用。 */
+  handle?: FileSystemDirectoryHandle;
+};
+
+export type AssetPayload =
+  | { kind: 'image'; src: string; alt: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'model'; name: string; src: string }
+  | { kind: 'audio'; name: string; src: string }
+  | { kind: 'video'; name: string; src: string }
+  | {
+      kind: 'level';
+      name: string;
+      rows: string[];
+      legend: Record<string, string>;
+    }
+  | { kind: 'reference'; path: string };
+
+/** 拖拽资源时携带的引用，指向「哪个外置文件夹里的哪个文件」。 */
+export type AssetRef = { projectId: string; path: string };
+
+export function encodeAssetRef(ref: AssetRef): string {
+  return JSON.stringify(ref);
+}
+
+export function decodeAssetRef(raw: string): AssetRef | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AssetRef>;
+    if (typeof parsed.projectId !== 'string' || typeof parsed.path !== 'string') {
+      return null;
+    }
+    return { projectId: parsed.projectId, path: parsed.path };
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 忽略规则                                                             */
+/* ------------------------------------------------------------------ */
+
+const IGNORED_DIRS = new Set([
+  // 通用构建 / 依赖 / 缓存
+  'node_modules',
+  'bower_components',
+  'jspm_packages',
+  'vendor',
+  'dist',
+  'build',
+  'builds',
+  'out',
+  'output',
+  'bin',
+  'obj',
+  'target',
+  'coverage',
+  '.nyc_output',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+  '.parcel-cache',
+  '.vite',
+  '.rollup.cache',
+  '.gradle',
+  '.mvn',
+  '.pytest_cache',
+  '.mypy_cache',
+  '__pycache__',
+  '.venv',
+  'venv',
+  'cmake-build-debug',
+  'cmake-build-release',
+
+  // 版本控制 / IDE
+  '.git',
+  '.svn',
+  '.hg',
+  '.github',
+  '.idea',
+  '.vs',
+  '.vscode',
+  '.fleet',
+
+  // Unity
+  'library',
+  'temp',
+  'logs',
+  'usersettings',
+  'memorycaptures',
+
+  // Unreal
+  'binaries',
+  'intermediate',
+  'saved',
+  'deriveddatacache',
+
+  // Godot
+  '.godot',
+  '.mono',
+
+  // Xcode / Apple
+  'deriveddata',
+  'carthage',
+  'pods',
+
+  // Java / Android
+  '.gradle',
+  'captures',
+]);
+
+const IGNORED_FILE_RE = [
+  /\.(pyc|pyo|class|jar|war|ear)$/i,
+  /\.(o|a|so|dylib|dll|lib|exp|ilk|pdb)$/i,
+  /\.(tlog|idb|ipch|pch|ncb|suo|sdf|opensdf)$/i,
+  /\.(tmp|temp|log|bak|orig|rej)$/i,
+  /\.(map|import|wasm|spv)$/i,
+  /(^|\/)(thumbs\.db|desktop\.ini)$/i,
+];
+
+function isIgnoredDir(name: string): boolean {
+  const nameLower = name.toLowerCase();
+  if (nameLower.startsWith('.')) return true;
+  if (IGNORED_DIRS.has(nameLower)) return true;
+  if (/^cmake-build-/.test(nameLower)) return true;
+  return false;
+}
+
+function isIgnoredFile(name: string): boolean {
+  if (name.startsWith('.')) return true;
+  return IGNORED_FILE_RE.some((pattern) => pattern.test(name));
+}
+
+/* ------------------------------------------------------------------ */
+/* 文件类型                                                             */
+/* ------------------------------------------------------------------ */
+
+const EXTENSION_KIND: Record<string, AssetKind> = {};
+
+function register(kind: AssetKind, extensions: string[]) {
+  for (const extension of extensions) EXTENSION_KIND[extension] = kind;
+}
+
+register('image', [
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+  'svg',
+  'avif',
+  'bmp',
+  'ico',
+]);
+register('model', ['glb', 'gltf', 'obj', 'fbx', 'ply', 'stl']);
+register('markdown', ['md', 'markdown', 'mdx']);
+register('audio', ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac']);
+register('video', ['mp4', 'webm', 'mov', 'm4v']);
+register('level', ['tmx', 'tmj', 'tsx', 'ldtk']);
+register('code', [
+  'txt',
+  'json',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'cfg',
+  'csv',
+  'cs',
+  'cpp',
+  'cc',
+  'c',
+  'h',
+  'hpp',
+  'rs',
+  'gd',
+  'lua',
+  'js',
+  'mjs',
+  'ts',
+  'tsx',
+  'jsx',
+  'py',
+  'sh',
+  'hlsl',
+  'glsl',
+  'wgsl',
+  'css',
+  'html',
+  'xml',
+  'sql',
+  'bat',
+  'ps1',
+]);
+
+export function assetKindOf(name: string): AssetKind {
+  const lower = name.toLowerCase();
+  // 游戏手记自己的画布文档。
+  if (lower.endsWith('.gnote.json')) return 'canvas';
+  // 本项目约定的可读关卡格式，例如「林间空地.glevel.json」。
+  if (lower.endsWith('.glevel.json')) return 'level';
+  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+  return EXTENSION_KIND[extension] ?? 'other';
+}
+
+/* ------------------------------------------------------------------ */
+/* 扫描                                                                 */
+/* ------------------------------------------------------------------ */
+
+const MAX_DEPTH = 12;
+const MAX_FILES = 8000;
+
+type DirectoryHandleLike = FileSystemDirectoryHandle & {
+  values(): AsyncIterableIterator<FileSystemHandle>;
+};
+
+type ScanState = {
+  fileCount: number;
+  ignoredCount: number;
+  truncated: boolean;
+};
+
+async function scanDirectory(
+  directory: FileSystemDirectoryHandle,
+  parentPath: string,
+  depth: number,
+  state: ScanState,
+): Promise<ProjectEntry[]> {
+  if (depth > MAX_DEPTH) return [];
+
+  const entries: ProjectEntry[] = [];
+  const iterator = (directory as DirectoryHandleLike).values();
+
+  for await (const handle of iterator) {
+    if (state.fileCount >= MAX_FILES) {
+      state.truncated = true;
+      break;
+    }
+
+    const path = parentPath ? `${parentPath}/${handle.name}` : handle.name;
+
+    if (handle.kind === 'directory') {
+      if (isIgnoredDir(handle.name)) {
+        state.ignoredCount += 1;
+        continue;
+      }
+      const children = await scanDirectory(
+        handle as FileSystemDirectoryHandle,
+        path,
+        depth + 1,
+        state,
+      );
+      if (children.length) {
+        entries.push({
+          kind: 'folder',
+          name: handle.name,
+          path,
+          handle: handle as FileSystemDirectoryHandle,
+          children,
+        });
+      }
+      continue;
+    }
+
+    state.fileCount += 1;
+    if (isIgnoredFile(handle.name)) {
+      state.ignoredCount += 1;
+      continue;
+    }
+
+    entries.push({
+      kind: 'file',
+      name: handle.name,
+      path,
+      handle: handle as FileSystemFileHandle,
+      assetKind: assetKindOf(handle.name),
+    });
+  }
+
+  return sortEntries(entries);
+}
+
+function sortEntries(entries: ProjectEntry[]): ProjectEntry[] {
+  return [...entries].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1;
+    return a.name.localeCompare(b.name, 'zh-CN', { numeric: true });
+  });
+}
+
+export async function scanProject(
+  root: FileSystemDirectoryHandle,
+  id: string = crypto.randomUUID(),
+): Promise<GameProject> {
+  const state: ScanState = { fileCount: 0, ignoredCount: 0, truncated: false };
+  const entries = await scanDirectory(root, '', 0, state);
+  return {
+    id,
+    name: root.name,
+    entries,
+    fileCount: state.fileCount,
+    ignoredCount: state.ignoredCount,
+    truncated: state.truncated,
+    authorized: true,
+    handle: root,
+  };
+}
+
+type DirectoryPicker = (options?: {
+  mode?: 'read' | 'readwrite';
+}) => Promise<FileSystemDirectoryHandle>;
+
+/** 打开系统文件夹选择器；用户取消时返回 null。 */
+export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null> {
+  const picker = (
+    window as typeof window & { showDirectoryPicker?: DirectoryPicker }
+  ).showDirectoryPicker;
+
+  if (!picker) {
+    throw new Error('当前环境不支持读取文件夹，请用 Chrome / Electron 打开');
+  }
+
+  try {
+    return await picker({ mode: 'read' });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/** 兼容旧调用：选文件夹并扫描成一个项目。 */
+export async function pickGameProject(): Promise<GameProject | null> {
+  const root = await pickDirectory();
+  if (!root) return null;
+  return scanProject(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 权限                                                                 */
+/* ------------------------------------------------------------------ */
+
+type PermissionableHandle = FileSystemDirectoryHandle & {
+  queryPermission?: (
+    descriptor?: { mode: 'read' | 'readwrite' },
+  ) => Promise<PermissionState>;
+  requestPermission?: (
+    descriptor?: { mode: 'read' | 'readwrite' },
+  ) => Promise<PermissionState>;
+};
+
+/** 查询是否还能读取该文件夹；不支持权限 API 时视为已授权。 */
+export async function folderPermission(
+  handle: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite' = 'read',
+): Promise<PermissionState> {
+  const permissionable = handle as PermissionableHandle;
+  if (!permissionable.queryPermission) return 'granted';
+  try {
+    return await permissionable.queryPermission({ mode });
+  } catch {
+    return 'prompt';
+  }
+}
+
+/** 重新申请权限（必须由用户操作触发）。 */
+export async function requestFolderPermission(
+  handle: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite' = 'read',
+): Promise<PermissionState> {
+  const permissionable = handle as PermissionableHandle;
+  if (!permissionable.requestPermission) return 'granted';
+  try {
+    return await permissionable.requestPermission({ mode });
+  } catch {
+    return 'denied';
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 写入                                                                 */
+/* ------------------------------------------------------------------ */
+
+/** 在项目根目录写一个文本文件；需要 readwrite 权限。 */
+export async function writeProjectFile(
+  root: FileSystemDirectoryHandle,
+  name: string,
+  content: string,
+): Promise<void> {
+  const fileHandle = await root.getFileHandle(name, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(content);
+  await writable.close();
+}
+
+export async function readProjectText(entry: ProjectFile): Promise<string> {
+  const file = await entry.handle.getFile();
+  return file.text();
+}
+
+export function findProjectFile(
+  entries: ProjectEntry[],
+  path: string,
+): ProjectFile | null {
+  for (const entry of entries) {
+    if (entry.path === path && entry.kind === 'file') return entry;
+    if (entry.kind === 'folder') {
+      const found = findProjectFile(entry.children, path);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* 读取                                                                 */
+/* ------------------------------------------------------------------ */
+
+const MAX_TEXT_LENGTH = 24000;
+
+export type ParsedLevel = {
+  label: string;
+  rows: string[];
+  legend: Record<string, string>;
+};
+
+// 2D 地图节点和项目资源读取共用同一套解析，避免两处格式不一致。
+export function parseLevelText(
+  text: string,
+  fallbackName: string,
+): ParsedLevel | null {
+  try {
+    const parsed = JSON.parse(text) as {
+      name?: unknown;
+      rows?: unknown;
+      legend?: unknown;
+    };
+    if (
+      Array.isArray(parsed.rows) &&
+      parsed.rows.length > 0 &&
+      parsed.rows.every((row) => typeof row === 'string')
+    ) {
+      const legend: Record<string, string> = {};
+      if (parsed.legend && typeof parsed.legend === 'object') {
+        for (const [key, value] of Object.entries(parsed.legend)) {
+          if (typeof value === 'string') legend[key] = value;
+        }
+      }
+      return {
+        label:
+          typeof parsed.name === 'string' && parsed.name.trim()
+            ? parsed.name
+            : fallbackName,
+        rows: parsed.rows as string[],
+        legend,
+      };
+    }
+  } catch {
+    // 解析失败时返回 null，由调用方决定退回引用还是提示。
+  }
+  return null;
+}
+
+export async function readAsset(entry: ProjectFile): Promise<AssetPayload> {
+  const file = await entry.handle.getFile();
+
+  if (entry.assetKind === 'image') {
+    return {
+      kind: 'image',
+      src: await imageFileToDataUrl(file),
+      alt: entry.name,
+    };
+  }
+
+  if (entry.assetKind === 'model') {
+    const binary = await readBinaryFile(file);
+    return { kind: 'model', name: entry.name, src: binary.src };
+  }
+
+  if (entry.assetKind === 'audio') {
+    const binary = await readBinaryFile(file);
+    return { kind: 'audio', name: entry.name, src: binary.src };
+  }
+
+  if (entry.assetKind === 'video') {
+    const binary = await readBinaryFile(file);
+    return { kind: 'video', name: entry.name, src: binary.src };
+  }
+
+  if (entry.assetKind === 'level') {
+    const parsed = parseLevelText(await file.text(), entry.name);
+    if (parsed) {
+      return {
+        kind: 'level',
+        name: parsed.label,
+        rows: parsed.rows,
+        legend: parsed.legend,
+      };
+    }
+    return { kind: 'reference', path: entry.path };
+  }
+
+  if (entry.assetKind === 'markdown' || entry.assetKind === 'code') {
+    const text = await file.text();
+    const clipped =
+      text.length > MAX_TEXT_LENGTH
+        ? `${text.slice(0, MAX_TEXT_LENGTH)}\n\n…（文件较大，已截断）`
+        : text;
+    return { kind: 'text', text: clipped };
+  }
+
+  return { kind: 'reference', path: entry.path };
+}

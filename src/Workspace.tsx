@@ -1,0 +1,4096 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  addEdge,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+  useViewport,
+  type Connection,
+  type Edge,
+} from '@xyflow/react';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceBetween,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceBetween,
+  ArrowLeftRight,
+  BringToFront,
+  Cable,
+  ChevronDown,
+  Copy,
+  ClipboardPaste,
+  EyeOff,
+  FolderOpen,
+  GitBranch,
+  Group as GroupIcon,
+  Hand,
+  ListOrdered,
+  Lock,
+  MousePointer2,
+  Spline,
+  PanelRight,
+  PanelsTopLeft,
+  Redo2,
+  Save,
+  SendToBack,
+  Settings2,
+  Sparkles,
+  Trash2,
+  Undo2,
+  Ungroup,
+  Unlock,
+} from 'lucide-react';
+import '@xyflow/react/dist/style.css';
+import { BoardEditor } from './BoardEditor';
+import { Inspector } from './Inspector';
+import { nodeTypes } from './nodes';
+import {
+  MINIMAP_COLORS,
+  NODE_BY_KIND,
+  NODE_CATALOG,
+  TOOL_SHORTCUTS,
+} from './node-catalog';
+import { NodeLibrary } from './NodeLibrary';
+import { ProjectManager } from './ProjectManager';
+import { ProjectPanel } from './ProjectPanel';
+import { TextEditor } from './TextEditor';
+import { UiEditor } from './UiEditor';
+import { VideoPlayer } from './VideoPlayer';
+import {
+  ASSET_MIME,
+  decodeAssetRef,
+  findProjectFile,
+  folderPermission,
+  pickDirectory,
+  requestFolderPermission,
+  scanProject,
+  readAsset,
+  writeProjectFile,
+  type AssetPayload,
+  type GameProject,
+  type ProjectFile,
+} from './lib/project';
+import {
+  deleteFolderHandle,
+  listFolderHandles,
+  saveFolderHandle,
+} from './lib/folders';
+import {
+  buildSampleCanvas,
+  displayProjectName,
+  withSampleAlias,
+} from './lib/sample';
+import {
+  CANVAS_FILE,
+  findCanvasFile,
+  readCanvasFile,
+  serializeCanvas,
+  stripReferencedMedia,
+  stripTransient,
+} from './lib/canvas-file';
+import { CanvasNavContext } from './canvas-nav';
+import { BoardEditorContext } from './board-editor-nav';
+import { CanvasMetaContext } from './canvas-meta';
+import { FloatingEdge } from './floating-edge';
+import {
+  DEFAULT_EDGE_VISUAL,
+  DEFAULT_PAIR_OFFSET,
+  readEdgePair,
+  readEdgeVisual,
+  withEdgeVisual,
+  writeEdgePair,
+  type EdgeArrow,
+  type EdgeShape,
+  type EdgeVisual,
+} from './edge-style';
+import { EditorContext } from './editor-nav';
+import { MediaViewerContext } from './media-viewer-nav';
+import { UiEditorContext } from './ui-editor-nav';
+import { readImageFile } from './lib/image';
+import { mediaKindOfFile, readBinaryFile } from './lib/media';
+import {
+  INITIAL_EDGES,
+  INITIAL_NODES,
+  NODE_LABELS,
+  NODE_SIZE,
+  createNode,
+  type AppNode,
+  type GameBoardNode,
+  type NodeKind,
+  type VideoData,
+} from './types';
+import './styles.css';
+
+const STORAGE_KEY = 'gamenote-studio.workspace.v2';
+
+type Snapshot = { nodes: AppNode[]; edges: Edge[] };
+
+type EditMode = 'select' | 'hand' | 'connect';
+
+type MindLayout = 'lr' | 'rl' | 'tb' | 'radial';
+
+const EDGE_TYPES = { floating: FloatingEdge };
+
+/** 去掉一条连线上的双向成对信息。 */
+function clearPair(edge: Edge): Edge {
+  const data = { ...edge.data } as Record<string, unknown>;
+  delete data.pairOffset;
+  delete data.pairId;
+  delete data.pairPrimary;
+  delete data.pairLabel;
+  return { ...edge, data };
+}
+
+/**
+ * 让 A→B 与 B→A 两条连线自动结伴：
+ * 共享 pairId、向两侧弯开、只保留一个中间关系名。
+ */
+function ensurePairs(edges: Edge[]): Edge[] {
+  const handled = new Set<string>();
+  let result = edges;
+  for (const edge of edges) {
+    if (!edge.source || !edge.target) continue;
+    const reverse = edges.find(
+      (candidate) =>
+        candidate.id !== edge.id &&
+        candidate.source === edge.target &&
+        candidate.target === edge.source,
+    );
+    if (!reverse) continue;
+    const key = [edge.id, reverse.id].sort().join('::');
+    if (handled.has(key)) continue;
+    handled.add(key);
+
+    const pairId =
+      readEdgePair(edge).pairId ??
+      readEdgePair(reverse).pairId ??
+      `pair-${crypto.randomUUID()}`;
+    const primaryId = readEdgePair(edge).primary
+      ? edge.id
+      : readEdgePair(reverse).primary
+        ? reverse.id
+        : edge.id < reverse.id
+          ? edge.id
+          : reverse.id;
+    const label = readEdgePair(edge).label || readEdgePair(reverse).label;
+
+    result = result.map((item) =>
+      item.id === edge.id || item.id === reverse.id
+        ? writeEdgePair(item, {
+            offset: DEFAULT_PAIR_OFFSET,
+            pairId,
+            primary: item.id === primaryId,
+            label,
+          })
+        : item,
+    );
+  }
+  return result;
+}
+
+const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
+  { id: 'curve', label: '曲线', path: 'M2 14 C 10 2, 22 2, 30 14' },
+  { id: 'step', label: '折线', path: 'M2 14 L12 14 L12 4 L30 4' },
+  { id: 'straight', label: '直线', path: 'M2 14 L30 4' },
+];
+
+const EDGE_ARROWS: { id: EdgeArrow; label: string }[] = [
+  { id: 'none', label: '无' },
+  { id: 'end', label: '单向' },
+  { id: 'both', label: '两端箭头' },
+];
+
+const MIND_LAYOUTS: { id: MindLayout; label: string; hint: string }[] = [
+  { id: 'lr', label: '右向树', hint: '根在左，向右展开' },
+  { id: 'rl', label: '左向树', hint: '根在右，向左展开' },
+  { id: 'tb', label: '纵向树', hint: '根在上，向下展开' },
+  { id: 'radial', label: '放射状', hint: '根在中心，向四周扩散' },
+];
+
+type CanvasRoute = {
+  projectId: string;
+  path: string;
+  title: string;
+};
+
+function serializeWorkspace(nodes: AppNode[], edges: Edge[]): string {
+  return JSON.stringify({
+    nodes: stripTransient(stripReferencedMedia(nodes)),
+    edges: edges.map((edge) => ({ ...edge, selected: false })),
+  });
+}
+
+function hydratePatch(payload: AssetPayload): Record<string, unknown> | null {
+  switch (payload.kind) {
+    case 'image':
+      return { src: payload.src, alt: payload.alt };
+    case 'model':
+      return { src: payload.src, name: payload.name, label: payload.name };
+    case 'audio':
+    case 'video':
+      return { src: payload.src, name: payload.name };
+    case 'level':
+      return { rows: payload.rows, legend: payload.legend };
+    default:
+      return null;
+  }
+}
+
+function loadWorkspace(): Snapshot | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Snapshot>;
+    if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) return null;
+    return {
+      nodes: (parsed.nodes as AppNode[]).map((node) => ({
+        ...node,
+        selected: false,
+      })),
+      edges: (parsed.edges as Edge[]).map((edge) => ({
+        ...edge,
+        selected: false,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+type AlignMode =
+  | 'left'
+  | 'hcenter'
+  | 'right'
+  | 'top'
+  | 'vcenter'
+  | 'bottom';
+
+const NODE_FALLBACK = { width: 240, height: 150 };
+
+function nodeWidth(node: AppNode): number {
+  return (
+    Number(node.style?.width) ||
+    node.measured?.width ||
+    NODE_FALLBACK.width
+  );
+}
+
+function nodeHeight(node: AppNode): number {
+  return (
+    Number(node.style?.height) ||
+    node.measured?.height ||
+    NODE_FALLBACK.height
+  );
+}
+
+function absolutePosition(
+  node: AppNode,
+  byId: Map<string, AppNode>,
+): { x: number; y: number } {
+  let x = node.position.x;
+  let y = node.position.y;
+  let parent = node.parentId ? byId.get(node.parentId) : undefined;
+  let guard = 0;
+  while (parent && guard < 12) {
+    x += parent.position.x;
+    y += parent.position.y;
+    parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    guard += 1;
+  }
+  return { x, y };
+}
+
+function parentOffset(
+  node: AppNode,
+  byId: Map<string, AppNode>,
+): { x: number; y: number } {
+  const abs = absolutePosition(node, byId);
+  return { x: abs.x - node.position.x, y: abs.y - node.position.y };
+}
+
+function sameNodeContent(a: AppNode, b: AppNode): boolean {
+  return (
+    a.id === b.id &&
+    a.type === b.type &&
+    a.position.x === b.position.x &&
+    a.position.y === b.position.y &&
+    a.parentId === b.parentId &&
+    a.zIndex === b.zIndex &&
+    Boolean(a.hidden) === Boolean(b.hidden) &&
+    a.data === b.data &&
+    Number(a.style?.width) === Number(b.style?.width) &&
+    Number(a.style?.height) === Number(b.style?.height)
+  );
+}
+
+// 只改变“选中/拖拽/测量”状态时，不应该占用一次撤销记录。
+function sameCanvasContent(previous: Snapshot, next: Snapshot): boolean {
+  if (previous.nodes.length !== next.nodes.length) return false;
+  if (previous.edges.length !== next.edges.length) return false;
+  for (let index = 0; index < previous.nodes.length; index += 1) {
+    if (!sameNodeContent(previous.nodes[index], next.nodes[index])) {
+      return false;
+    }
+  }
+  for (let index = 0; index < previous.edges.length; index += 1) {
+    const a = previous.edges[index];
+    const b = next.edges[index];
+    if (
+      a.id !== b.id ||
+      a.source !== b.source ||
+      a.target !== b.target ||
+      a.type !== b.type ||
+      a.data !== b.data
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function displayNodeName(node: AppNode): string {
+  const data = node.data as Record<string, unknown>;
+  const candidate = data.title ?? data.label ?? data.name ?? data.alt;
+  if (typeof candidate === 'string' && candidate.trim()) {
+    return candidate.trim();
+  }
+  if (typeof data.text === 'string' && data.text.trim()) {
+    return data.text.trim().slice(0, 20);
+  }
+  const type = (node.type ?? 'text') as keyof typeof NODE_LABELS;
+  return NODE_LABELS[type] ?? '节点';
+}
+
+// 沿连线向下收集所有后代，用于折叠分支、隐藏分组和批量操作。
+function collectDescendants(
+  ids: Iterable<string>,
+  edges: Edge[],
+): Set<string> {
+  const children = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (!edge.source || !edge.target) continue;
+    const list = children.get(edge.source) ?? [];
+    list.push(edge.target);
+    children.set(edge.source, list);
+  }
+  const found = new Set<string>();
+  const queue = [...ids];
+  while (queue.length) {
+    const current = queue.pop();
+    if (!current) continue;
+    for (const child of children.get(current) ?? []) {
+      if (found.has(child)) continue;
+      found.add(child);
+      queue.push(child);
+    }
+  }
+  return found;
+}
+
+// 思维导图式的层级编号：1、1.1、1.2、2……
+function computeNodeNumbers(
+  visibleNodes: AppNode[],
+  visibleEdges: Edge[],
+): Map<string, string> {
+  const byId = new Map(visibleNodes.map((node) => [node.id, node]));
+  const idSet = new Set(byId.keys());
+  const children = new Map<string, string[]>();
+  const claimed = new Set<string>();
+  for (const edge of visibleEdges) {
+    if (!idSet.has(edge.source) || !idSet.has(edge.target)) continue;
+    if (edge.source === edge.target || claimed.has(edge.target)) continue;
+    claimed.add(edge.target);
+    const list = children.get(edge.source) ?? [];
+    list.push(edge.target);
+    children.set(edge.source, list);
+  }
+
+  const sortByPosition = (a: AppNode, b: AppNode) => {
+    const ax = absolutePosition(a, byId);
+    const bx = absolutePosition(b, byId);
+    return ax.y - bx.y || ax.x - bx.x;
+  };
+  for (const list of children.values()) {
+    list.sort((a, b) => {
+      const nodeA = byId.get(a);
+      const nodeB = byId.get(b);
+      return nodeA && nodeB ? sortByPosition(nodeA, nodeB) : 0;
+    });
+  }
+
+  const roots = visibleNodes
+    .filter((node) => !claimed.has(node.id))
+    .sort(sortByPosition);
+  const numbers = new Map<string, string>();
+  const visit = (id: string, prefix: string) => {
+    if (!idSet.has(id)) return;
+    numbers.set(id, prefix);
+    const list = (children.get(id) ?? []).filter(
+      (child) => !numbers.has(child),
+    );
+    list.forEach((child, index) =>
+      visit(child, `${prefix}.${index + 1}`),
+    );
+  };
+  roots.forEach((root, index) => visit(root.id, String(index + 1)));
+
+  let extra = roots.length;
+  for (const node of visibleNodes) {
+    if (numbers.has(node.id)) continue;
+    extra += 1;
+    visit(node.id, String(extra));
+  }
+  return numbers;
+}
+
+function sortNodesByPosition(
+  list: AppNode[],
+  byId: Map<string, AppNode>,
+): AppNode[] {
+  return [...list].sort((a, b) => {
+    const ax = absolutePosition(a, byId);
+    const bx = absolutePosition(b, byId);
+    return ax.y - bx.y || ax.x - bx.x;
+  });
+}
+
+function StatusBar({
+  nodeCount,
+  edgeCount,
+  saved,
+  saveError,
+}: {
+  nodeCount: number;
+  edgeCount: number;
+  saved: boolean;
+  saveError: boolean;
+}) {
+  const { zoom } = useViewport();
+
+  return (
+    <footer className="statusbar">
+      <span>{Math.round(zoom * 100)}%</span>
+      <span>{nodeCount} 个节点</span>
+      <span>{edgeCount} 条连线</span>
+      <span
+        className={saveError ? 'status-error' : saved ? 'status-saved' : 'status-dirty'}
+      >
+        {saveError
+          ? '本地缓存已满，大图可能未保存'
+          : saved
+            ? '已保存到本地'
+            : '正在保存…'}
+      </span>
+      <span className="statusbar-spacer" />
+      <span>V 选择 · H 平移 · Ctrl/Cmd+G 打组 · 双击空白新建便签 · 拖资源上画布</span>
+    </footer>
+  );
+}
+
+export default function Workspace() {
+  const saved = useMemo(loadWorkspace, []);
+  const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(
+    saved?.nodes ?? INITIAL_NODES,
+  );
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(
+    saved?.edges ?? INITIAL_EDGES,
+  );
+  const [inspectorOpen, setInspectorOpen] = useState(
+    () => window.innerWidth >= 1100,
+  );
+  const [isSaved, setIsSaved] = useState(true);
+  const [saveError, setSaveError] = useState(false);
+  const [toast, setToast] = useState('');
+  const [mode, setMode] = useState<EditMode>('select');
+  const [activeTool, setActiveTool] = useState<NodeKind | null>(null);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const [projects, setProjects] = useState<GameProject[]>([]);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [projectOpen, setProjectOpen] = useState(
+    () => window.innerWidth >= 1180,
+  );
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [routeStack, setRouteStack] = useState<CanvasRoute[]>([]);
+  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [editingUiId, setEditingUiId] = useState<string | null>(null);
+  const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
+  const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
+  const [mindMenuOpen, setMindMenuOpen] = useState(false);
+  const [mindLayout, setMindLayout] = useState<MindLayout>(() => {
+    const stored = localStorage.getItem('gamenote-studio.mind-layout');
+    return stored === 'rl' || stored === 'tb' || stored === 'radial'
+      ? stored
+      : 'lr';
+  });
+  const [edgeMenuOpen, setEdgeMenuOpen] = useState(false);
+  const [edgeVisual, setEdgeVisual] = useState<EdgeVisual>(() => {
+    try {
+      const raw = localStorage.getItem('gamenote-studio.edge-visual');
+      if (!raw) return DEFAULT_EDGE_VISUAL;
+      const parsed = JSON.parse(raw) as Partial<EdgeVisual>;
+      return {
+        shape:
+          parsed.shape === 'step' || parsed.shape === 'straight'
+            ? parsed.shape
+            : 'curve',
+        arrow:
+          parsed.arrow === 'none' || parsed.arrow === 'both'
+            ? parsed.arrow
+            : 'end',
+        dashed: Boolean(parsed.dashed),
+        width:
+          typeof parsed.width === 'number'
+            ? Math.min(6, Math.max(1, parsed.width))
+            : 2,
+      };
+    } catch {
+      return DEFAULT_EDGE_VISUAL;
+    }
+  });
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [showIndex, setShowIndex] = useState(
+    () => localStorage.getItem('gamenote-studio.show-index') !== '0',
+  );
+  const [hiddenPanelOpen, setHiddenPanelOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [layoutLocked, setLayoutLocked] = useState(
+    () => localStorage.getItem('gamenote-studio.layout-locked') === '1',
+  );
+  const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
+  const [recentKinds, setRecentKinds] = useState<NodeKind[]>(() => {
+    try {
+      const raw = localStorage.getItem('gamenote-studio.recent-nodes');
+      if (raw) {
+        const parsed = JSON.parse(raw) as string[];
+        const valid = parsed.filter((kind): kind is NodeKind =>
+          NODE_BY_KIND.has(kind as NodeKind),
+        );
+        if (valid.length) return valid.slice(0, 6);
+      }
+    } catch {
+      // 忽略损坏的本地记录。
+    }
+    return ['text', 'note', 'image', 'markdown', 'canvas'];
+  });
+  const pressingRef = useRef(false);
+  const hydratingRef = useRef(new Set<string>());
+  const clipboardRef = useRef<AppNode[]>([]);
+  const historyRef = useRef<{ past: Snapshot[]; future: Snapshot[] }>({
+    past: [],
+    future: [],
+  });
+  const lastSnapshotRef = useRef<Snapshot | null>(null);
+  const restoringRef = useRef(false);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const connectLineRef = useRef<SVGLineElement>(null);
+  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { zoom } = useViewport();
+
+  const activeProject =
+    projects.find((entry) => entry.id === activeProjectId) ?? null;
+  const currentRoute = routeStack[routeStack.length - 1] ?? null;
+  const canvasPath = currentRoute?.path ?? CANVAS_FILE;
+  const editingNode =
+    nodes.find((node) => node.id === editingNodeId) ?? null;
+  const editingUiNode = nodes.find((node) => node.id === editingUiId) ?? null;
+  const editingBoardNode =
+    nodes.find((node) => node.id === editingBoardId) ?? null;
+  const viewerNode = nodes.find((node) => node.id === viewerNodeId) ?? null;
+
+  const hiddenByCollapse = useMemo(
+    () => collectDescendants(collapsedIds, edges),
+    [collapsedIds, edges],
+  );
+  const hiddenIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const node of nodes) {
+      if (node.hidden) ids.add(node.id);
+    }
+    for (const id of hiddenByCollapse) ids.add(id);
+    return ids;
+  }, [nodes, hiddenByCollapse]);
+  const visibleNodes = useMemo(
+    () => nodes.filter((node) => !hiddenIds.has(node.id)),
+    [nodes, hiddenIds],
+  );
+  const visibleEdges = useMemo(
+    () =>
+      edges.filter(
+        (edge) =>
+          !hiddenIds.has(edge.source) && !hiddenIds.has(edge.target),
+      ),
+    [edges, hiddenIds],
+  );
+  // 布局锁定时，节点级 draggable 会被显式关掉，
+  // 这样即使之前手动解锁过单个节点，也不会被拖动。
+  const displayNodes = useMemo(
+    () =>
+      visibleNodes.map((node) => {
+        const className = [
+          node.className,
+          connectSourceId === node.id ? 'is-connect-source' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        if (!layoutLocked && className !== node.className) {
+          return { ...node, className: className || undefined };
+        }
+        return {
+          ...node,
+          draggable: layoutLocked ? false : node.draggable,
+          connectable: layoutLocked ? false : node.connectable,
+          className: className || undefined,
+        };
+      }),
+    [visibleNodes, layoutLocked, connectSourceId],
+  );
+  const nodeById = useMemo(
+    () => new Map(nodes.map((node) => [node.id, node])),
+    [nodes],
+  );
+  const numberMap = useMemo(
+    () => computeNodeNumbers(visibleNodes, visibleEdges),
+    [visibleNodes, visibleEdges],
+  );
+  // 用全量连线统计子节点，折叠后仍然保留“展开”按钮。
+  const childCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const edge of edges) {
+      counts.set(edge.source, (counts.get(edge.source) ?? 0) + 1);
+    }
+    return counts;
+  }, [edges]);
+  const hiddenNodes = useMemo(
+    () => nodes.filter((node) => node.hidden),
+    [nodes],
+  );
+
+  const selectedNode = visibleNodes.find((node) => node.selected) ?? null;
+  const selectedNodes = useMemo(
+    () => visibleNodes.filter((node) => node.selected),
+    [visibleNodes],
+  );
+  const selectedEdges = useMemo(
+    () => visibleEdges.filter((edge) => edge.selected),
+    [visibleEdges],
+  );
+  const activeEdgeVisual =
+    selectedEdges.length > 0
+      ? readEdgeVisual(selectedEdges[selectedEdges.length - 1])
+      : edgeVisual;
+  const selectedPair = useMemo(() => {
+    const first = selectedEdges[0];
+    if (!first || !first.source || !first.target) {
+      return { hasReverse: false, label: '' };
+    }
+    const reverse = edges.find(
+      (edge) =>
+        edge.id !== first.id &&
+        edge.source === first.target &&
+        edge.target === first.source,
+    );
+    return {
+      hasReverse: Boolean(reverse),
+      label: readEdgePair(reverse ?? first).label,
+    };
+  }, [selectedEdges, edges]);
+  const selectedEdgeEndpoints = useMemo(() => {
+    const first = selectedEdges[0];
+    if (!first) return undefined;
+    const source = nodes.find((node) => node.id === first.source);
+    const target = nodes.find((node) => node.id === first.target);
+    return {
+      source: source ? displayNodeName(source) : '起点',
+      target: target ? displayNodeName(target) : '终点',
+    };
+  }, [selectedEdges, nodes]);
+  const allLocked =
+    selectedNodes.length > 0 &&
+    selectedNodes.every((node) => node.draggable === false);
+  const activeToolInfo = activeTool
+    ? (NODE_BY_KIND.get(activeTool) ?? null)
+    : null;
+  const ActiveToolIcon = activeToolInfo?.icon;
+  const activeToolSize = activeTool ? NODE_SIZE[activeTool] : null;
+
+  useEffect(() => {
+    // 首帧时检查器还没把画布挤窄，fitView 会算错；等布局稳定后再适配一次。
+    const timer = window.setTimeout(() => {
+      void fitView({ padding: '6%', duration: 180, maxZoom: 0.9 });
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [fitView]);
+
+  useEffect(() => {
+    setIsSaved(false);
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, serializeWorkspace(nodes, edges));
+        setIsSaved(true);
+        setSaveError(false);
+      } catch {
+        setIsSaved(false);
+        setSaveError(true);
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [nodes, edges]);
+
+  // 历史记录：改动停下来之后记一个快照，拖拽过程不会塞满撤销栈。
+  useEffect(() => {
+    const snapshot: Snapshot = { nodes, edges };
+    if (!lastSnapshotRef.current) {
+      lastSnapshotRef.current = snapshot;
+      return;
+    }
+    if (restoringRef.current) {
+      restoringRef.current = false;
+      lastSnapshotRef.current = snapshot;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const previous = lastSnapshotRef.current;
+      if (!previous) return;
+      if (sameCanvasContent(previous, snapshot)) {
+        // 只是选中状态变了：更新基线，但不制造撤销步骤。
+        lastSnapshotRef.current = snapshot;
+        return;
+      }
+      const history = historyRef.current;
+      history.past.push(previous);
+      if (history.past.length > 80) history.past.shift();
+      history.future = [];
+      lastSnapshotRef.current = snapshot;
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [nodes, edges]);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(''), 1600);
+  }, []);
+
+  // 布局锁定时，所有会改变节点位置、尺寸或数量的操作都走这里。
+  const guardLayout = useCallback(() => {
+    if (!layoutLocked) return false;
+    showToast('布局已锁定，先解锁再调整');
+    return true;
+  }, [layoutLocked, showToast]);
+
+  useEffect(() => {
+    localStorage.setItem('gamenote-studio.show-index', showIndex ? '1' : '0');
+  }, [showIndex]);
+
+  useEffect(() => {
+    localStorage.setItem('gamenote-studio.mind-layout', mindLayout);
+  }, [mindLayout]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      'gamenote-studio.edge-visual',
+      JSON.stringify(edgeVisual),
+    );
+  }, [edgeVisual]);
+
+  // 旧画布里的连线也统一换成可调节的浮动连线。
+  useEffect(() => {
+    setEdges((current) =>
+      current.map((edge) =>
+        edge.type === 'floating'
+          ? edge
+          : withEdgeVisual(edge, edgeVisual),
+      ),
+    );
+  }, []);
+
+  const applyEdgeVisual = useCallback(
+    (patch: Partial<EdgeVisual>, all = false) => {
+      const base =
+        !all && selectedEdges.length
+          ? readEdgeVisual(selectedEdges[selectedEdges.length - 1])
+          : edgeVisual;
+      const next = { ...base, ...patch };
+      setEdgeVisual(next);
+      const targets =
+        all || selectedEdges.length === 0 ? edges : selectedEdges;
+      const ids = new Set(targets.map((edge) => edge.id));
+      setEdges((current) =>
+        current.map((edge) =>
+          ids.has(edge.id) ? withEdgeVisual(edge, next) : edge,
+        ),
+      );
+    },
+    [edgeVisual, edges, selectedEdges, setEdges],
+  );
+
+  const updateSelectedEdgeLabel = useCallback(
+    (label: string) => {
+      setEdges((current) =>
+        current.map((edge) =>
+          edge.selected ? { ...edge, label } : edge,
+        ),
+      );
+    },
+    [setEdges],
+  );
+
+  const deleteSelectedEdges = useCallback(() => {
+    if (guardLayout()) return;
+    setEdges((current) => {
+      const remaining = current.filter((edge) => !edge.selected);
+      const counts = new Map<string, number>();
+      for (const edge of remaining) {
+        const pairId = readEdgePair(edge).pairId;
+        if (pairId) counts.set(pairId, (counts.get(pairId) ?? 0) + 1);
+      }
+      return remaining.map((edge) => {
+        const pairId = readEdgePair(edge).pairId;
+        return pairId && (counts.get(pairId) ?? 0) < 2
+          ? clearPair(edge)
+          : edge;
+      });
+    });
+  }, [setEdges, guardLayout]);
+
+  const toggleBidirectional = useCallback(() => {
+    if (guardLayout()) return;
+    const edge = selectedEdges[0];
+    if (!edge) return;
+    setEdges((current) => {
+      const picked = current.find((item) => item.id === edge.id) ?? edge;
+      const reverse = current.find(
+        (item) =>
+          item.id !== picked.id &&
+          item.source === picked.target &&
+          item.target === picked.source,
+      );
+      if (reverse) {
+        return current
+          .filter((item) => item.id !== reverse.id)
+          .map((item) =>
+            item.id === picked.id ? clearPair(item) : item,
+          );
+      }
+      const pairId = `pair-${crypto.randomUUID()}`;
+      const label = readEdgePair(picked).label;
+      const forward = current.map((item) =>
+        item.id === picked.id
+          ? writeEdgePair(item, {
+              offset: DEFAULT_PAIR_OFFSET,
+              pairId,
+              primary: true,
+              label,
+            })
+          : item,
+      );
+      return [
+        ...forward,
+        writeEdgePair(
+          {
+            ...picked,
+            id: `edge-${crypto.randomUUID()}`,
+            source: picked.target,
+            target: picked.source,
+            selected: false,
+            label: '',
+          },
+          {
+            offset: DEFAULT_PAIR_OFFSET,
+            pairId,
+            primary: false,
+            label,
+          },
+        ),
+      ];
+    });
+  }, [guardLayout, selectedEdges, setEdges]);
+
+  const updatePairLabel = useCallback(
+    (label: string) => {
+      setEdges((current) => {
+        const first = current.find((edge) => edge.selected);
+        if (!first) return current;
+        const pairId = readEdgePair(first).pairId;
+        const ids = new Set<string>([first.id]);
+        for (const edge of current) {
+          if (edge.id === first.id) continue;
+          if (
+            (pairId && readEdgePair(edge).pairId === pairId) ||
+            (edge.source === first.target && edge.target === first.source)
+          ) {
+            ids.add(edge.id);
+          }
+        }
+        return current.map((edge) =>
+          ids.has(edge.id) ? writeEdgePair(edge, { label }) : edge,
+        );
+      });
+    },
+    [setEdges],
+  );
+
+  const openTextEditor = useCallback(
+    (id: string) => {
+      const node = nodes.find((entry) => entry.id === id);
+      if (node?.draggable === false) {
+        showToast('节点已锁定，先解锁再编辑');
+        return;
+      }
+      setEditingNodeId(id);
+    },
+    [nodes, showToast],
+  );
+
+  const openUiEditor = useCallback(
+    (id: string) => {
+      const node = nodes.find((entry) => entry.id === id);
+      if (node?.draggable === false) {
+        showToast('节点已锁定，先解锁再编辑');
+        return;
+      }
+      setEditingUiId(id);
+    },
+    [nodes, showToast],
+  );
+
+  const openBoardEditor = useCallback(
+    (id: string) => {
+      const node = nodes.find((entry) => entry.id === id);
+      if (node?.draggable === false) {
+        showToast('节点已锁定，先解锁再编辑');
+        return;
+      }
+      setEditingBoardId(id);
+    },
+    [nodes, showToast],
+  );
+
+  const openMediaViewer = useCallback(
+    (id: string) => {
+      const node = nodes.find((entry) => entry.id === id);
+      if (node?.draggable === false) {
+        showToast('节点已锁定，先解锁再播放');
+        return;
+      }
+      setViewerNodeId(id);
+    },
+    [nodes, showToast],
+  );
+
+  // 某些浏览器把“双击画布里的 <video>”当成全屏手势，这里统一拦掉。
+  useEffect(() => {
+    const preventVideoFullscreen = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.('.react-flow__node video')) {
+        event.preventDefault();
+      }
+    };
+    const exitNodeFullscreen = () => {
+      const element = document.fullscreenElement as HTMLElement | null;
+      if (element?.closest?.('.react-flow__node')) {
+        void document.exitFullscreen();
+      }
+    };
+    document.addEventListener('dblclick', preventVideoFullscreen, true);
+    document.addEventListener('fullscreenchange', exitNodeFullscreen);
+    return () => {
+      document.removeEventListener('dblclick', preventVideoFullscreen, true);
+      document.removeEventListener('fullscreenchange', exitNodeFullscreen);
+    };
+  }, []);
+
+  /* -------------------------- 画布文件 -------------------------- */
+
+  const writeCanvasForProject = useCallback(
+    async (
+      target: GameProject,
+      title: string,
+      nextNodes: AppNode[],
+      nextEdges: Edge[],
+      path = CANVAS_FILE,
+    ): Promise<boolean> => {
+      if (!target.handle) {
+        showToast('这个项目没有可写入的文件夹句柄');
+        return false;
+      }
+      try {
+        const state = await folderPermission(target.handle, 'readwrite');
+        const granted =
+          state === 'granted'
+            ? state
+            : await requestFolderPermission(target.handle, 'readwrite');
+        if (granted !== 'granted') {
+          showToast('没有写入权限，画布只保存在本地缓存');
+          return false;
+        }
+
+        const text = serializeCanvas(title, nextNodes, nextEdges);
+        const entry = findProjectFile(target.entries, path);
+        if (entry) {
+          const writable = await entry.handle.createWritable();
+          await writable.write(text);
+          await writable.close();
+        } else {
+          const name = path.includes('/')
+            ? path.split('/').pop() ?? CANVAS_FILE
+            : path;
+          await writeProjectFile(target.handle, name, text);
+        }
+        return true;
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : '写入项目失败',
+        );
+        return false;
+      }
+    },
+    [showToast],
+  );
+
+  const saveCanvasToProject = useCallback(
+    async (target?: GameProject) => {
+      const project = target ?? activeProject;
+      if (!project) {
+        showToast('先接入一个项目文件夹');
+        return false;
+      }
+      setProjectBusy(true);
+      try {
+        const saved = await writeCanvasForProject(
+          project,
+          currentRoute?.title ?? '主画布',
+          nodes,
+          edges,
+          canvasPath,
+        );
+        if (!saved) return false;
+        showToast(`已写入项目：${canvasPath}`);
+        if (project.handle) {
+          try {
+            const refreshed = withSampleAlias(
+              await scanProject(project.handle, project.id),
+            );
+            setProjects((current) =>
+              current.map((entry) =>
+                entry.id === project.id ? refreshed : entry,
+              ),
+            );
+          } catch {
+            // 刷新目录失败不影响已经写入的文件。
+          }
+        }
+        return true;
+      } finally {
+        setProjectBusy(false);
+      }
+    },
+    [
+      activeProject,
+      currentRoute,
+      nodes,
+      edges,
+      canvasPath,
+      writeCanvasForProject,
+      showToast,
+    ],
+  );
+
+  const loadCanvasEntry = useCallback(
+    async (
+      project: GameProject,
+      entry: ProjectFile,
+      mode: 'replace' | 'push',
+    ) => {
+      try {
+        const document = await readCanvasFile(entry, project.id);
+        if (!document) {
+          showToast('画布文件格式无法识别');
+          return;
+        }
+        setNodes(document.nodes);
+        setEdges(
+          document.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        );
+        setActiveProjectId(project.id);
+        const route: CanvasRoute = {
+          projectId: project.id,
+          path: entry.path,
+          title: document.title,
+        };
+        setRouteStack((current) =>
+          mode === 'push' ? [...current, route] : [route],
+        );
+        showToast(`已打开「${document.title}」`);
+        window.setTimeout(() => {
+          void fitView({ padding: '6%', duration: 300, maxZoom: 0.85 });
+        }, 100);
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : '打开画布失败',
+        );
+      }
+    },
+    [setNodes, setEdges, showToast, fitView, edgeVisual],
+  );
+
+  const openCanvasRef = useCallback(
+    (ref: { projectId: string; path: string }) => {
+      const project = projects.find((entry) => entry.id === ref.projectId);
+      if (!project) {
+        showToast('找不到画布的来源项目');
+        return;
+      }
+      const entry = findProjectFile(project.entries, ref.path);
+      if (!entry) {
+        showToast('画布文件不存在，可能已被移动');
+        return;
+      }
+      void loadCanvasEntry(project, entry, 'push');
+    },
+    [projects, loadCanvasEntry, showToast],
+  );
+
+  const goToRoute = useCallback(
+    async (index: number) => {
+      const route = routeStack[index];
+      if (!route) return;
+      const project = projects.find((entry) => entry.id === route.projectId);
+      const entry = project
+        ? findProjectFile(project.entries, route.path)
+        : null;
+      if (!project || !entry) {
+        showToast('这张画布暂时不可用');
+        return;
+      }
+      setRouteStack(routeStack.slice(0, index + 1));
+      try {
+        const document = await readCanvasFile(entry, project.id);
+        if (!document) return;
+        setNodes(document.nodes);
+        setEdges(
+          document.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        );
+        setActiveProjectId(project.id);
+        showToast(`已回到「${document.title}」`);
+        window.setTimeout(() => {
+          void fitView({ padding: '6%', duration: 280, maxZoom: 0.85 });
+        }, 100);
+      } catch {
+        showToast('读取画布失败');
+      }
+    },
+    [
+      routeStack,
+      projects,
+      setNodes,
+      setEdges,
+      showToast,
+      fitView,
+      edgeVisual,
+    ],
+  );
+
+  const createSubCanvasAt = useCallback(
+    async (
+      center: { x: number; y: number },
+      options?: { open?: boolean },
+    ) => {
+      const label = window.prompt('新建画布', '新画布')?.trim();
+      if (!label) return;
+
+      const project = activeProject;
+      let path = `canvases/${Date.now()}.gnote.json`;
+      let saved = false;
+      let refreshedProject: GameProject | null = null;
+      let canvasEntry: ProjectFile | null = null;
+
+      if (project?.handle) {
+        const safe = label.replace(/[\\/:*?"<>|]/g, '-').slice(0, 40) || '新画布';
+        const fileName = `${safe}.gnote.json`;
+        path = `canvases/${fileName}`;
+        try {
+          const state = await folderPermission(project.handle, 'readwrite');
+          const granted =
+            state === 'granted'
+              ? state
+              : await requestFolderPermission(project.handle, 'readwrite');
+          if (granted !== 'granted') {
+            showToast('没有写入权限，无法创建画布文件');
+            return;
+          }
+          const directory = await project.handle.getDirectoryHandle('canvases', {
+            create: true,
+          });
+          try {
+            await directory.getFileHandle(fileName);
+            if (
+              !window.confirm(
+                `画布「${label}」已经存在，要覆盖它吗？`,
+              )
+            ) {
+              return;
+            }
+          } catch {
+            // 文件不存在，继续创建。
+          }
+          const file = await directory.getFileHandle(fileName, {
+            create: true,
+          });
+          const writable = await file.createWritable();
+          await writable.write(serializeCanvas(label, [], []));
+          await writable.close();
+          saved = true;
+
+          const refreshed = withSampleAlias(
+            await scanProject(project.handle, project.id),
+          );
+          refreshedProject = refreshed;
+          canvasEntry = findProjectFile(refreshed.entries, path);
+          setProjects((current) =>
+            current.map((entry) =>
+              entry.id === project.id ? refreshed : entry,
+            ),
+          );
+        } catch (error) {
+          showToast(
+            error instanceof Error ? error.message : '创建画布失败',
+          );
+          return;
+        }
+      }
+
+      if (options?.open) {
+        if (!refreshedProject || !canvasEntry) {
+          showToast('先接入项目文件夹，才能新建独立画布');
+          return;
+        }
+        await loadCanvasEntry(refreshedProject, canvasEntry, 'push');
+        showToast(`已新建并打开「${label}」`);
+        return;
+      }
+
+      const size = NODE_SIZE.canvas;
+      const node = createNode('canvas', {
+        x: center.x - size.width / 2,
+        y: center.y - size.height / 2,
+      }) as AppNode;
+      const filled = {
+        ...node,
+        data: {
+          ...node.data,
+          label,
+          nodeCount: 0,
+          edgeCount: 0,
+          ref: project
+            ? { projectId: project.id, path }
+            : undefined,
+        },
+      } as AppNode;
+      setNodes((current) => [
+        ...current.map((item) => ({ ...item, selected: false })),
+        { ...filled, selected: true },
+      ]);
+      showToast(
+        saved
+          ? `已创建画布「${label}」并放到画布上`
+          : `已放置「${label}」，接入项目后才会落成文件`,
+      );
+    },
+    [
+      activeProject,
+      loadCanvasEntry,
+      setNodes,
+      setProjects,
+      showToast,
+    ],
+  );
+
+  const createCanvasAndOpen = useCallback(() => {
+    if (guardLayout()) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const center = rect
+      ? screenToFlowPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        })
+      : { x: 0, y: 0 };
+    void createSubCanvasAt(center, { open: true });
+  }, [createSubCanvasAt, screenToFlowPosition, guardLayout]);
+
+  const addNodeAt = useCallback(
+    (kind: NodeKind, center: { x: number; y: number }) => {
+      if (guardLayout()) return;
+      if (kind === 'canvas') {
+        void createSubCanvasAt(center);
+        return;
+      }
+      const size = NODE_SIZE[kind];
+      const node = createNode(kind, {
+        x: center.x - size.width / 2,
+        y: center.y - size.height / 2,
+      });
+      setNodes((current) => [
+        ...current.map((item) => ({ ...item, selected: false })),
+        { ...node, selected: true },
+      ]);
+    },
+    [setNodes, createSubCanvasAt, guardLayout],
+  );
+
+  const chooseTool = useCallback((kind: NodeKind) => {
+    setMode('select');
+    setActiveTool((current) => (current === kind ? null : kind));
+    setConnectSourceId(null);
+    setPointer(null);
+    pressingRef.current = false;
+    setLibraryOpen(false);
+    setRecentKinds((current) =>
+      [kind, ...current.filter((item) => item !== kind)].slice(0, 6),
+    );
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(
+      'gamenote-studio.recent-nodes',
+      JSON.stringify(recentKinds),
+    );
+  }, [recentKinds]);
+
+  const chooseMode = useCallback(
+    (next: EditMode) => {
+      if (next === 'connect' && guardLayout()) return;
+      setMode(next);
+      setActiveTool(null);
+      setConnectSourceId(null);
+      setPointer(null);
+      pressingRef.current = false;
+      if (next === 'connect') {
+        showToast('连线模式：点击起点，再点击终点');
+      }
+    },
+    [guardLayout, showToast],
+  );
+
+  const toggleLayoutLock = useCallback(() => {
+    const next = !layoutLocked;
+    setLayoutLocked(next);
+    if (next) {
+      setMode('select');
+      setConnectSourceId(null);
+    }
+    localStorage.setItem('gamenote-studio.layout-locked', next ? '1' : '0');
+    showToast(
+      next
+        ? '布局已锁定：节点不能拖动、缩放或增删'
+        : '布局已解锁，可以自由整理',
+    );
+  }, [layoutLocked, showToast]);
+
+  // 启动时从 IndexedDB 取回上次接入的文件夹。
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const stored = await listFolderHandles();
+        for (const item of stored) {
+          if (cancelled) return;
+          const state = await folderPermission(item.handle);
+          if (state === 'granted') {
+            const project = withSampleAlias(
+              await scanProject(item.handle, item.id),
+            );
+            if (cancelled) return;
+            setProjects((current) =>
+              current.some((entry) => entry.id === project.id)
+                ? current
+                : [...current, project],
+            );
+            setActiveProjectId((current) => current ?? project.id);
+          } else {
+            const placeholder: GameProject = withSampleAlias({
+              id: item.id,
+              name: item.handle.name,
+              entries: [],
+              fileCount: 0,
+              ignoredCount: 0,
+              truncated: false,
+              authorized: false,
+              handle: item.handle,
+            });
+            setProjects((current) =>
+              current.some((entry) => entry.id === item.id)
+                ? current
+                : [...current, placeholder],
+            );
+            setActiveProjectId((current) => current ?? item.id);
+          }
+        }
+      } catch {
+        // IndexedDB 不可用（隐私模式等）时保持空资源库即可。
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const addProject = useCallback(async () => {
+    setProjectBusy(true);
+    try {
+      const root = await pickDirectory();
+      if (!root) return;
+      const next = withSampleAlias(await scanProject(root));
+      try {
+        await saveFolderHandle(next.id, root);
+      } catch {
+        // 记不住句柄不影响本次使用。
+      }
+      setProjects((current) => [...current, next]);
+      setActiveProjectId(next.id);
+      setProjectOpen(true);
+      if (window.innerWidth < 1280) setInspectorOpen(false);
+      showToast(
+        next.name === 'GameStudioDesign'
+          ? '已接入示例项目「游戏手记 · 自举设计」'
+          : `已接入「${next.name}」`,
+      );
+
+      const canvasEntry = findCanvasFile(next.entries);
+      if (canvasEntry) {
+        const shouldOpen = window.confirm(
+          `「${displayProjectName(next)}」里有画布文件 ${canvasEntry.path}，现在打开？`,
+        );
+        if (shouldOpen) {
+          await loadCanvasEntry(next, canvasEntry, 'replace');
+        } else {
+          setRouteStack([]);
+        }
+      } else {
+        setRouteStack([]);
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '无法读取文件夹');
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [showToast, loadCanvasEntry]);
+
+  const removeProject = useCallback(
+    (id: string) => {
+      const target = projects.find((entry) => entry.id === id);
+      if (!target) return;
+      if (!window.confirm(`断开「${target.name}」？画布上的节点不会被删除。`)) {
+        return;
+      }
+      const remaining = projects.filter((entry) => entry.id !== id);
+      setProjects(remaining);
+      setActiveProjectId((current) =>
+        current === id ? (remaining[0]?.id ?? null) : current,
+      );
+      void deleteFolderHandle(id).catch(() => undefined);
+      showToast(`已断开「${target.name}」`);
+    },
+    [projects, showToast],
+  );
+
+  const reauthorizeProject = useCallback(async (id: string) => {
+    setProjectBusy(true);
+    try {
+      const stored = await listFolderHandles();
+      const item = stored.find((entry) => entry.id === id);
+      if (!item) {
+        showToast('文件夹记录已失效，请重新添加');
+        return;
+      }
+      const granted = await requestFolderPermission(item.handle);
+      if (granted !== 'granted') {
+        showToast('没有获得读取权限');
+        return;
+      }
+      const next = withSampleAlias(await scanProject(item.handle, id));
+      setProjects((current) =>
+        current.map((entry) => (entry.id === id ? next : entry)),
+      );
+      setActiveProjectId(id);
+      showToast(`已重新读取「${next.name}」`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '重新授权失败');
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [showToast]);
+
+  const addAssetAt = useCallback(
+    async (
+      projectId: string,
+      entry: ProjectFile,
+      center: { x: number; y: number },
+    ) => {
+      if (guardLayout()) return;
+      try {
+        const payload = await readAsset(entry);
+        let kind: NodeKind = 'text';
+        let patch: Record<string, unknown> = {};
+
+        switch (payload.kind) {
+          case 'image':
+            kind = 'image';
+            patch = { src: payload.src, alt: payload.alt };
+            break;
+          case 'model':
+            kind = 'model3d';
+            patch = { label: payload.name, name: payload.name, src: payload.src };
+            break;
+          case 'audio':
+            kind = 'audio';
+            patch = { name: payload.name, src: payload.src };
+            break;
+          case 'video':
+            kind = 'video';
+            patch = { name: payload.name, src: payload.src };
+            break;
+          case 'level':
+            kind = 'level2d';
+            patch = {
+              label: payload.name,
+              rows: payload.rows,
+              legend: payload.legend,
+            };
+            break;
+          case 'text':
+            if (entry.assetKind === 'markdown') {
+              kind = 'markdown';
+              patch = { source: payload.text, editing: false };
+            } else {
+              kind = 'text';
+              patch = { title: entry.name, body: payload.text };
+            }
+            break;
+          case 'reference':
+            kind = 'text';
+            patch = {
+              title: entry.name,
+              body: `资源路径：${payload.path}\n\n该类型暂未内嵌预览，先作为设计参考放在画布上。`,
+            };
+            break;
+        }
+
+        const size = NODE_SIZE[kind];
+        const node = createNode(kind, {
+          x: center.x - size.width / 2,
+          y: center.y - size.height / 2,
+        }) as AppNode;
+        const filled = {
+          ...node,
+          data: {
+            ...node.data,
+            ...patch,
+            ref: { projectId, path: entry.path },
+          },
+        } as AppNode;
+
+        setNodes((current) => [
+          ...current.map((item) => ({ ...item, selected: false })),
+          { ...filled, selected: true },
+        ]);
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : '读取文件失败',
+        );
+      }
+    },
+    [setNodes, showToast, guardLayout],
+  );
+
+  useEffect(() => {
+    if (!activeTool) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setActiveTool(null);
+        setPointer(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeTool]);
+
+  useEffect(() => {
+    if (mode !== 'connect') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setConnectSourceId(null);
+        setMode('select');
+        showToast('已退出连线模式');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, showToast]);
+
+  useEffect(() => {
+    if (!libraryOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLibraryOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [libraryOpen]);
+
+  const handlePlaceDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    if (layoutLocked) {
+      showToast('布局已锁定，先解锁再添加节点');
+      return;
+    }
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // 合成事件（测试/自动化）没有活跃指针，忽略即可。
+    }
+    pressingRef.current = true;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setPointer({
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    });
+  };
+
+  const handlePlaceMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setPointer({
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    });
+  };
+
+  const handlePlaceUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!activeTool || !pressingRef.current) return;
+    pressingRef.current = false;
+    addNodeAt(
+      activeTool,
+      screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+    );
+    // 放完一个就回到「选择」状态，除非按住 Shift 连续放置。
+    if (!event.shiftKey) {
+      setActiveTool(null);
+      setPointer(null);
+    }
+  };
+
+  const handlePlaceLeave = () => {
+    if (pressingRef.current) return;
+    setPointer(null);
+  };
+
+  const handleCanvasDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (activeTool) return;
+    if (guardLayout()) return;
+    const target = event.target as HTMLElement;
+    // 节点里的双击有自己的含义（编辑、播放、打开子画布），不要再生成便签。
+    if (target.closest('.react-flow__node')) return;
+    if (!target.closest('.react-flow__pane')) return;
+    addNodeAt(
+      'note',
+      screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+    );
+  };
+
+  const updateData = useCallback(
+    (id: string, patch: Record<string, unknown>) => {
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id && node.draggable !== false
+            ? ({
+                ...node,
+                data: { ...node.data, ...patch },
+              } as AppNode)
+            : node,
+        ),
+      );
+    },
+    [setNodes],
+  );
+
+  // 启动保存恢复后，来自项目的媒体节点重新按 ref 读取文件，避免把大文件塞进缓存。
+  useEffect(() => {
+    const authorized = projects.filter((project) => project.authorized);
+    if (!authorized.length) return;
+
+    for (const node of nodes) {
+      if (
+        node.type !== 'image' &&
+        node.type !== 'model3d' &&
+        node.type !== 'audio' &&
+        node.type !== 'video' &&
+        node.type !== 'level2d'
+      ) {
+        continue;
+      }
+      const data = node.data as {
+        ref?: { projectId: string; path: string };
+        src?: string;
+        rows?: unknown;
+      };
+      if (!data.ref || hydratingRef.current.has(node.id)) continue;
+      if (node.type === 'level2d' ? data.rows : data.src) continue;
+
+      const project = authorized.find(
+        (entry) => entry.id === data.ref?.projectId,
+      );
+      if (!project) continue;
+      const entry = findProjectFile(project.entries, data.ref.path);
+      if (!entry) continue;
+
+      hydratingRef.current.add(node.id);
+      void readAsset(entry)
+        .then((payload) => {
+          const patch = hydratePatch(payload);
+          if (patch) updateData(node.id, patch);
+        })
+        .catch(() => undefined)
+        .finally(() => hydratingRef.current.delete(node.id));
+    }
+  }, [nodes, projects, updateData]);
+
+  const addImagesAt = useCallback(
+    async (files: File[], center: { x: number; y: number }) => {
+      if (guardLayout()) return;
+      for (const [index, file] of files.entries()) {
+        const { src, alt } = await readImageFile(file);
+        const size = NODE_SIZE.image;
+        const node = createNode('image', {
+          x: center.x - size.width / 2 + index * 28,
+          y: center.y - size.height / 2 + index * 28,
+        }) as AppNode;
+        const filled = {
+          ...node,
+          data: { ...node.data, src, alt },
+        } as AppNode;
+        setNodes((current) => [
+          ...current.map((item) => ({ ...item, selected: false })),
+          { ...filled, selected: true },
+        ]);
+      }
+    },
+    [setNodes, guardLayout],
+  );
+
+  const addMediaFilesAt = useCallback(
+    async (files: File[], center: { x: number; y: number }) => {
+      if (guardLayout()) return;
+      for (const [index, file] of files.entries()) {
+        const mediaKind = mediaKindOfFile(file);
+        if (!mediaKind || mediaKind === 'image') continue;
+        try {
+          const binary = await readBinaryFile(file);
+          const kind: NodeKind =
+            mediaKind === 'model' ? 'model3d' : mediaKind;
+          const size = NODE_SIZE[kind];
+          const node = createNode(kind, {
+            x: center.x - size.width / 2 + index * 28,
+            y: center.y - size.height / 2 + index * 28,
+          }) as AppNode;
+          const patch =
+            kind === 'model3d'
+              ? { label: file.name, name: file.name, src: binary.src }
+              : { name: file.name, src: binary.src };
+          const filled = {
+            ...node,
+            data: { ...node.data, ...patch },
+          } as AppNode;
+          setNodes((current) => [
+            ...current.map((item) => ({ ...item, selected: false })),
+            { ...filled, selected: true },
+          ]);
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : '读取文件失败');
+        }
+      }
+    },
+    [setNodes, showToast, guardLayout],
+  );
+
+  const handleCanvasDragOver = (event: ReactDragEvent<HTMLElement>) => {
+    if (
+      event.dataTransfer.types.includes(ASSET_MIME) ||
+      event.dataTransfer.types.includes('Files')
+    ) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    }
+  };
+
+  const handleCanvasDrop = useCallback(
+    async (event: ReactDragEvent<HTMLElement>) => {
+      const assetRef = decodeAssetRef(event.dataTransfer.getData(ASSET_MIME));
+      const refProject = assetRef
+        ? projects.find((entry) => entry.id === assetRef.projectId) ?? null
+        : null;
+      const entry =
+        assetRef && refProject
+          ? findProjectFile(refProject.entries, assetRef.path)
+          : null;
+      const files = [...event.dataTransfer.files];
+      if (!entry && !files.length) return;
+      event.preventDefault();
+
+      const dropElement = (event.target as HTMLElement).closest(
+        '.react-flow__node',
+      );
+      const dropNodeId = dropElement?.getAttribute('data-id');
+      const dropNode = dropNodeId
+        ? nodes.find((node) => node.id === dropNodeId)
+        : null;
+      if (layoutLocked && !dropNode) {
+        showToast('布局已锁定，先解锁再拖入新资源');
+        return;
+      }
+      const position = screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      // 拖到已有节点上：直接把资源塞进这个节点，而不是铺一张新节点。
+      if (dropNode?.type === 'image' && entry?.assetKind === 'image') {
+        const payload = await readAsset(entry);
+        if (payload.kind === 'image') {
+          updateData(dropNode.id, { src: payload.src, alt: payload.alt });
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'model3d' && entry?.assetKind === 'model') {
+        const payload = await readAsset(entry);
+        if (payload.kind === 'model') {
+          updateData(dropNode.id, {
+            label: payload.name,
+            name: payload.name,
+            src: payload.src,
+          });
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'audio' && entry?.assetKind === 'audio') {
+        const payload = await readAsset(entry);
+        if (payload.kind === 'audio') {
+          updateData(dropNode.id, { name: payload.name, src: payload.src });
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'video' && entry?.assetKind === 'video') {
+        const payload = await readAsset(entry);
+        if (payload.kind === 'video') {
+          updateData(dropNode.id, { name: payload.name, src: payload.src });
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'image') {
+        const imageFile = files.find((file) =>
+          file.type.startsWith('image/'),
+        );
+        if (imageFile) {
+          const { src, alt } = await readImageFile(imageFile);
+          updateData(dropNode.id, { src, alt });
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'model3d') {
+        const modelFile = files.find(
+          (file) =>
+            mediaKindOfFile(file) === 'model',
+        );
+        if (modelFile) {
+          try {
+            const binary = await readBinaryFile(modelFile);
+            updateData(dropNode.id, {
+              label: binary.name,
+              name: binary.name,
+              src: binary.src,
+            });
+          } catch (error) {
+            showToast(error instanceof Error ? error.message : '读取模型失败');
+          }
+          return;
+        }
+      }
+
+      if (dropNode?.type === 'audio' || dropNode?.type === 'video') {
+        const wantsVideo = dropNode.type === 'video';
+        const mediaFile = files.find(
+          (file) => mediaKindOfFile(file) === (wantsVideo ? 'video' : 'audio'),
+        );
+        if (mediaFile) {
+          try {
+            const binary = await readBinaryFile(mediaFile);
+            updateData(dropNode.id, {
+              name: binary.name,
+              src: binary.src,
+            });
+          } catch (error) {
+            showToast(error instanceof Error ? error.message : '读取媒体失败');
+          }
+          return;
+        }
+      }
+
+      if (entry) {
+        await addAssetAt(refProject?.id ?? projects[0]?.id ?? '', entry, position);
+        return;
+      }
+
+      const imageFiles = files.filter((file) =>
+        file.type.startsWith('image/'),
+      );
+      if (imageFiles.length) await addImagesAt(imageFiles, position);
+
+      const mediaFiles = files.filter((file) => {
+        const kind = mediaKindOfFile(file);
+        return kind && kind !== 'image';
+      });
+      if (mediaFiles.length) await addMediaFilesAt(mediaFiles, position);
+    },
+    [
+      nodes,
+      projects,
+      screenToFlowPosition,
+      updateData,
+      addAssetAt,
+      addImagesAt,
+      addMediaFilesAt,
+      showToast,
+      layoutLocked,
+    ],
+  );
+
+  const updatePosition = useCallback(
+    (id: string, position: { x: number; y: number }) => {
+      if (guardLayout()) return;
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id && node.draggable !== false
+            ? { ...node, position }
+            : node,
+        ),
+      );
+    },
+    [setNodes, guardLayout],
+  );
+
+  const updateSize = useCallback(
+    (id: string, size: { width: number; height: number }) => {
+      if (guardLayout()) return;
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id && node.draggable !== false
+            ? { ...node, style: { ...node.style, ...size } }
+            : node,
+        ),
+      );
+    },
+    [setNodes, guardLayout],
+  );
+
+  const duplicateSelected = useCallback(() => {
+    if (guardLayout()) return;
+    setNodes((current) => {
+      const selected = current.filter((node) => node.selected);
+      if (!selected.length) return current;
+      const idMap = new Map<string, string>();
+      selected.forEach((node) =>
+        idMap.set(node.id, `${node.type}-${crypto.randomUUID()}`),
+      );
+      const copies = selected.map((node) => {
+        const nestedCopy = Boolean(node.parentId && idMap.has(node.parentId));
+        return {
+          ...node,
+          id: idMap.get(node.id)!,
+          parentId: nestedCopy ? idMap.get(node.parentId!) : node.parentId,
+          position: {
+            x: node.position.x + (nestedCopy ? 0 : 44),
+            y: node.position.y + (nestedCopy ? 0 : 44),
+          },
+          selected: true,
+          // 复制出来的节点默认是解锁的，方便继续编辑。
+          draggable: true,
+          connectable: true,
+          className: undefined,
+          style: node.style ? { ...node.style } : undefined,
+          data: { ...node.data },
+        } as AppNode;
+      });
+      return [
+        ...current.map((node) => ({ ...node, selected: false })),
+        ...copies,
+      ];
+    });
+  }, [setNodes, guardLayout]);
+
+  const deleteSelected = useCallback(() => {
+    if (guardLayout()) return;
+    const targets = nodes.filter(
+      (node) => node.selected && node.draggable !== false,
+    );
+    const ids = new Set(targets.map((node) => node.id));
+    if (!ids.size) {
+      if (nodes.some((node) => node.selected)) {
+        showToast('选中的节点已锁定，先解锁再删除');
+      }
+      return;
+    }
+    // 删除分组时连同组内节点一起删除，避免留下失去归属的孤儿节点。
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const node of nodes) {
+        if (node.parentId && ids.has(node.parentId) && !ids.has(node.id)) {
+          ids.add(node.id);
+          grew = true;
+        }
+      }
+    }
+    setNodes((current) => current.filter((node) => !ids.has(node.id)));
+    setEdges((current) =>
+      current.filter(
+        (edge) => !ids.has(edge.source) && !ids.has(edge.target),
+      ),
+    );
+  }, [nodes, setNodes, setEdges, showToast, guardLayout]);
+
+  const selectAll = useCallback(() => {
+    setNodes((current) =>
+      current.map((node) =>
+        hiddenIds.has(node.id)
+          ? { ...node, selected: false }
+          : { ...node, selected: true },
+      ),
+    );
+  }, [hiddenIds, setNodes]);
+
+  const toggleLockSelected = useCallback(() => {
+    const targets = nodes.filter((node) => node.selected);
+    if (!targets.length) return;
+    const lock = targets.some((node) => node.draggable !== false);
+    const ids = new Set(targets.map((node) => node.id));
+    setNodes((current) =>
+      current.map((node) =>
+        ids.has(node.id)
+          ? {
+              ...node,
+              draggable: !lock,
+              connectable: !lock,
+              className: lock ? 'is-locked' : undefined,
+            }
+          : node,
+      ),
+    );
+    showToast(lock ? '已锁定，节点不再响应拖动和编辑' : '已解锁');
+  }, [nodes, setNodes, showToast]);
+
+  const hideSelected = useCallback(() => {
+    const targets = nodes.filter((node) => node.selected);
+    if (!targets.length) return;
+    // 只隐藏当前选中的节点；要收起整条分支请用节点上的折叠按钮。
+    const ids = new Set(targets.map((node) => node.id));
+    setNodes((current) =>
+      current.map((node) =>
+        ids.has(node.id)
+          ? { ...node, hidden: true, selected: false }
+          : node,
+      ),
+    );
+    setHiddenPanelOpen(false);
+    showToast(`已隐藏 ${ids.size} 个节点`);
+  }, [nodes, setNodes, showToast]);
+
+  const unhideNode = useCallback(
+    (id: string) => {
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id ? { ...node, hidden: false } : node,
+        ),
+      );
+    },
+    [setNodes],
+  );
+
+  const unhideAll = useCallback(() => {
+    setNodes((current) =>
+      current.map((node) => (node.hidden ? { ...node, hidden: false } : node)),
+    );
+    setHiddenPanelOpen(false);
+    showToast('已显示全部隐藏节点');
+  }, [setNodes, showToast]);
+
+  const bringToFront = useCallback(() => {
+    const targets = nodes.filter(
+      (node) => node.selected && node.type !== 'group',
+    );
+    if (!targets.length) return;
+    const max = Math.max(1001, ...nodes.map((node) => node.zIndex ?? 1001));
+    const order = new Map(
+      targets.map((node, index) => [node.id, max + 1 + index]),
+    );
+    setNodes((current) =>
+      current.map((node) =>
+        order.has(node.id) ? { ...node, zIndex: order.get(node.id) } : node,
+      ),
+    );
+    showToast('已置于顶层');
+  }, [nodes, setNodes, showToast]);
+
+  const sendToBack = useCallback(() => {
+    const targets = nodes.filter(
+      (node) => node.selected && node.type !== 'group',
+    );
+    if (!targets.length) return;
+    const min = Math.min(...nodes.map((node) => node.zIndex ?? 1001), 1001);
+    const base = Math.max(1, min - targets.length - 1);
+    const order = new Map(
+      targets.map((node, index) => [node.id, base + index]),
+    );
+    setNodes((current) =>
+      current.map((node) =>
+        order.has(node.id) ? { ...node, zIndex: order.get(node.id) } : node,
+      ),
+    );
+    showToast('已置于底层');
+  }, [nodes, setNodes, showToast]);
+
+  const toggleCollapse = useCallback(
+    (id: string) => {
+      const willCollapse = !collapsedIds.has(id);
+      setCollapsedIds((current) => {
+        const next = new Set(current);
+        if (willCollapse) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+      if (willCollapse) {
+        const descendants = collectDescendants([id], edges);
+        setNodes((current) =>
+          current.map((node) =>
+            descendants.has(node.id)
+              ? { ...node, selected: false }
+              : node,
+          ),
+        );
+      }
+    },
+    [collapsedIds, edges, setNodes],
+  );
+
+  const canvasMeta = useMemo(
+    () => ({
+      numberMap,
+      showIndex,
+      childCounts,
+      collapsedIds,
+      toggleCollapse,
+    }),
+    [numberMap, showIndex, childCounts, collapsedIds, toggleCollapse],
+  );
+
+  const layoutMindMap = useCallback(
+    (layout: MindLayout = mindLayout) => {
+      if (guardLayout()) return;
+      if (visibleNodes.some((node) => node.type === 'group')) {
+        showToast('先解组，再整理成思维导图');
+        return;
+      }
+      const layoutNodes = visibleNodes.filter((node) => !node.parentId);
+      if (!layoutNodes.length) return;
+      const idSet = new Set(layoutNodes.map((node) => node.id));
+      const byId = new Map(layoutNodes.map((node) => [node.id, node]));
+      const children = new Map<string, string[]>();
+      const claimed = new Set<string>();
+
+      for (const edge of visibleEdges) {
+        if (!idSet.has(edge.source) || !idSet.has(edge.target)) continue;
+        if (edge.source === edge.target || claimed.has(edge.target)) continue;
+        claimed.add(edge.target);
+        const list = children.get(edge.source) ?? [];
+        list.push(edge.target);
+        children.set(edge.source, list);
+      }
+
+      const sortByPosition = (a: AppNode, b: AppNode) => {
+        const ax = absolutePosition(a, nodeById);
+        const bx = absolutePosition(b, nodeById);
+        return ax.y - bx.y || ax.x - bx.x;
+      };
+      const roots = sortNodesByPosition(
+        layoutNodes.filter((node) => !claimed.has(node.id)),
+        nodeById,
+      );
+      for (const list of children.values()) {
+        list.sort((a, b) => {
+          const nodeA = byId.get(a);
+          const nodeB = byId.get(b);
+          return nodeA && nodeB ? sortByPosition(nodeA, nodeB) : 0;
+        });
+      }
+
+      const depth = new Map<string, number>();
+      const queue = roots.map((root) => root.id);
+      roots.forEach((root) => depth.set(root.id, 0));
+      while (queue.length) {
+        const id = queue.shift();
+        if (!id) continue;
+        for (const child of children.get(id) ?? []) {
+          if (depth.has(child)) continue;
+          depth.set(child, (depth.get(id) ?? 0) + 1);
+          queue.push(child);
+        }
+      }
+      layoutNodes.forEach((node) => {
+        if (!depth.has(node.id)) depth.set(node.id, 0);
+      });
+      const maxDepth = Math.max(...depth.values(), 0);
+
+      const positions = new Map<string, { x: number; y: number }>();
+
+      if (layout === 'radial') {
+        // 每个根节点长成一朵放射状的树；多个根就并排放几朵。
+        const leafCount = new Map<string, number>();
+        const counting = new Set<string>();
+        const countLeaves = (id: string): number => {
+          const cached = leafCount.get(id);
+          if (cached !== undefined) return cached;
+          if (counting.has(id)) return 1;
+          counting.add(id);
+          const kids = (children.get(id) ?? []).filter((child) =>
+            idSet.has(child),
+          );
+          const total = kids.length
+            ? kids.reduce((sum, child) => sum + countLeaves(child), 0)
+            : 1;
+          counting.delete(id);
+          leafCount.set(id, Math.max(1, total));
+          return leafCount.get(id)!;
+        };
+
+        // 节点本身可能有 400–500px 宽，半径太小时同一层会叠在一起。
+        const radiusStep = 520;
+        const clusterSpan = maxDepth * 2 * radiusStep + 720;
+        const placeRadial = (
+          id: string,
+          center: { x: number; y: number },
+          currentDepth: number,
+          startAngle: number,
+          endAngle: number,
+        ) => {
+          const node = byId.get(id);
+          if (!node) return;
+          const angle =
+            currentDepth === 0 ? 0 : (startAngle + endAngle) / 2;
+          const radius = currentDepth * radiusStep;
+          positions.set(id, {
+            x: center.x + Math.cos(angle) * radius - nodeWidth(node) / 2,
+            y: center.y + Math.sin(angle) * radius - nodeHeight(node) / 2,
+          });
+          const kids = (children.get(id) ?? []).filter((child) =>
+            idSet.has(child),
+          );
+          if (!kids.length) return;
+          const total = kids.reduce(
+            (sum, child) => sum + countLeaves(child),
+            0,
+          );
+          let cursorAngle = startAngle;
+          for (const child of kids) {
+            const span = (endAngle - startAngle) * (countLeaves(child) / total);
+            placeRadial(
+              child,
+              center,
+              currentDepth + 1,
+              cursorAngle,
+              cursorAngle + span,
+            );
+            cursorAngle += span;
+          }
+        };
+
+        roots.forEach((root, index) => {
+          const center = {
+            x: index * (clusterSpan + 240),
+            y: 0,
+          };
+          placeRadial(
+            root.id,
+            center,
+            0,
+            -Math.PI / 2,
+            (Math.PI * 3) / 2,
+          );
+        });
+      } else {
+        const vertical = layout === 'tb';
+        const primarySize = (node: AppNode) =>
+          vertical ? nodeHeight(node) : nodeWidth(node);
+        const secondarySize = (node: AppNode) =>
+          vertical ? nodeWidth(node) : nodeHeight(node);
+
+        const levelSize = new Map<number, number>();
+        layoutNodes.forEach((node) => {
+          const level = depth.get(node.id) ?? 0;
+          levelSize.set(
+            level,
+            Math.max(levelSize.get(level) ?? 0, primarySize(node)),
+          );
+        });
+        const levelOffset = new Map<number, number>();
+        let primary = 0;
+        for (let level = 0; level <= maxDepth; level += 1) {
+          levelOffset.set(level, primary);
+          primary += (levelSize.get(level) ?? 220) + 120;
+        }
+
+        let cursor = 0;
+        const gap = 28;
+        const place = (
+          id: string,
+        ): { start: number; end: number } => {
+          const existing = positions.get(id);
+          const node = byId.get(id);
+          if (!node) return { start: cursor, end: cursor };
+          if (existing) {
+            const start = vertical ? existing.x : existing.y;
+            return {
+              start,
+              end: start + secondarySize(node),
+            };
+          }
+          const childIds = (children.get(id) ?? []).filter((child) =>
+            idSet.has(child),
+          );
+          let secondary = cursor;
+          if (childIds.length) {
+            const bounds = childIds.map(place);
+            const start = Math.min(...bounds.map((bound) => bound.start));
+            const end = Math.max(...bounds.map((bound) => bound.end));
+            secondary = (start + end) / 2 - secondarySize(node) / 2;
+          } else {
+            cursor += secondarySize(node) + gap;
+          }
+          const main = levelOffset.get(depth.get(id) ?? 0) ?? 0;
+          positions.set(
+            id,
+            vertical
+              ? { x: secondary, y: main }
+              : { x: main, y: secondary },
+          );
+          return {
+            start: secondary,
+            end: secondary + secondarySize(node),
+          };
+        };
+
+        roots.forEach((root) => {
+          place(root.id);
+          cursor += 52;
+        });
+        layoutNodes.forEach((node) => {
+          if (!positions.has(node.id)) place(node.id);
+        });
+
+        if (layout === 'rl') {
+          let maxRight = 0;
+          layoutNodes.forEach((node) => {
+            const position = positions.get(node.id);
+            if (!position) return;
+            maxRight = Math.max(maxRight, position.x + nodeWidth(node));
+          });
+          layoutNodes.forEach((node) => {
+            const position = positions.get(node.id);
+            if (!position) return;
+            positions.set(node.id, {
+              x: maxRight - position.x - nodeWidth(node),
+              y: position.y,
+            });
+          });
+        }
+      }
+
+      setNodes((current) =>
+        current.map((node) =>
+          positions.has(node.id)
+            ? { ...node, position: positions.get(node.id)! }
+            : node,
+        ),
+      );
+      setEdges((current) =>
+        current.map((edge) => withEdgeVisual(edge, edgeVisual)),
+      );
+      const label =
+        MIND_LAYOUTS.find((item) => item.id === layout)?.label ?? '思维导图';
+      showToast(`已整理为${label}`);
+      window.setTimeout(() => {
+        void fitView({ padding: '8%', duration: 380, maxZoom: 0.9 });
+      }, 80);
+    },
+    [
+      visibleNodes,
+      visibleEdges,
+      nodeById,
+      setNodes,
+      setEdges,
+      showToast,
+      fitView,
+      mindLayout,
+      edgeVisual,
+      guardLayout,
+    ],
+  );
+
+  const copySelected = useCallback(() => {
+    const selected = nodes.filter((node) => node.selected);
+    if (!selected.length) {
+      showToast('先选中要复制的节点');
+      return;
+    }
+    clipboardRef.current = selected.map((node) => ({
+      ...node,
+      style: node.style ? { ...node.style } : undefined,
+      data: { ...node.data },
+    })) as AppNode[];
+    showToast(`已复制 ${selected.length} 个节点`);
+  }, [nodes, showToast]);
+
+  const pasteClipboard = useCallback(() => {
+    if (guardLayout()) return;
+    const source = clipboardRef.current;
+    if (!source.length) {
+      showToast('剪贴板里还没有节点');
+      return;
+    }
+    setNodes((current) => {
+      const idMap = new Map<string, string>();
+      source.forEach((node) =>
+        idMap.set(node.id, `${node.type}-${crypto.randomUUID()}`),
+      );
+      const copies = source.map((node) => {
+        const nestedCopy = Boolean(node.parentId && idMap.has(node.parentId));
+        return {
+          ...node,
+          id: idMap.get(node.id)!,
+          parentId: nestedCopy ? idMap.get(node.parentId!) : undefined,
+          position: {
+            x: node.position.x + (nestedCopy ? 0 : 60),
+            y: node.position.y + (nestedCopy ? 0 : 60),
+          },
+          selected: true,
+          style: node.style ? { ...node.style } : undefined,
+          data: { ...node.data },
+        } as AppNode;
+      });
+      return [
+        ...current.map((node) => ({ ...node, selected: false })),
+        ...copies,
+      ];
+    });
+    clipboardRef.current = source.map((node) => ({
+      ...node,
+      position: node.parentId
+        ? node.position
+        : { x: node.position.x + 60, y: node.position.y + 60 },
+    })) as AppNode[];
+    showToast(`已粘贴 ${source.length} 个节点`);
+  }, [setNodes, showToast, guardLayout]);
+
+  const groupSelected = useCallback(() => {
+    if (guardLayout()) return;
+    const targets = nodes.filter(
+      (node) => node.selected && node.type !== 'group',
+    );
+    if (targets.length < 2) {
+      showToast('至少选中两个节点才能打组');
+      return;
+    }
+    if (targets.some((node) => node.parentId)) {
+      showToast('先把嵌套的分组解开，再重新打组');
+      return;
+    }
+
+    const left = Math.min(...targets.map((node) => node.position.x));
+    const top = Math.min(...targets.map((node) => node.position.y));
+    const right = Math.max(
+      ...targets.map((node) => node.position.x + nodeWidth(node)),
+    );
+    const bottom = Math.max(
+      ...targets.map((node) => node.position.y + nodeHeight(node)),
+    );
+    const pad = 34;
+    const header = 34;
+    const origin = { x: left - pad, y: top - pad - header };
+    const groupId = `group-${crypto.randomUUID()}`;
+
+    setNodes((current) => {
+      const ids = new Set(targets.map((node) => node.id));
+      const rest = current
+        .filter((node) => !ids.has(node.id))
+        .map((node) => ({ ...node, selected: false }));
+      const children = current
+        .filter((node) => ids.has(node.id))
+        .map(
+          (node) =>
+            ({
+              ...node,
+              parentId: groupId,
+              extent: 'parent',
+              selected: false,
+              position: {
+                x: node.position.x - origin.x,
+                y: node.position.y - origin.y,
+              },
+            }) as AppNode,
+        );
+      const group = {
+        id: groupId,
+        type: 'group',
+        position: origin,
+        style: {
+          width: right - left + pad * 2,
+          height: bottom - top + pad * 2 + header,
+        },
+        data: { label: `分组 · ${targets.length}` },
+        selected: true,
+        zIndex: 0,
+      } as AppNode;
+      return [...rest, group, ...children];
+    });
+    showToast('已打组 · 拖动组内空白处可整体移动');
+  }, [nodes, setNodes, showToast, guardLayout]);
+
+  const ungroupSelected = useCallback(() => {
+    if (guardLayout()) return;
+    const groups = nodes.filter(
+      (node) => node.selected && node.type === 'group',
+    );
+    if (!groups.length) {
+      showToast('先选中一个分组');
+      return;
+    }
+    const groupIds = new Set(groups.map((group) => group.id));
+    setNodes((current) => {
+      const byId = new Map(current.map((node) => [node.id, node]));
+      const next: AppNode[] = [];
+      for (const node of current) {
+        if (groupIds.has(node.id)) continue;
+        if (node.parentId && groupIds.has(node.parentId)) {
+          const parent = byId.get(node.parentId);
+          next.push({
+            ...node,
+            parentId: undefined,
+            extent: undefined,
+            selected: true,
+            position: {
+              x: node.position.x + (parent?.position.x ?? 0),
+              y: node.position.y + (parent?.position.y ?? 0),
+            },
+          } as AppNode);
+          continue;
+        }
+        next.push(node);
+      }
+      return next;
+    });
+    showToast('已解组，节点保留在原位');
+  }, [nodes, setNodes, showToast, guardLayout]);
+
+  const alignSelected = useCallback(
+    (mode: AlignMode) => {
+      if (guardLayout()) return;
+      setNodes((current) => {
+        const targets = current.filter(
+          (node) => node.selected && node.draggable !== false,
+        );
+        if (targets.length < 2) return current;
+        const byId = new Map(current.map((node) => [node.id, node]));
+        const boxes = targets.map((node) => ({
+          node,
+          abs: absolutePosition(node, byId),
+          width: nodeWidth(node),
+          height: nodeHeight(node),
+        }));
+        const left = Math.min(...boxes.map((box) => box.abs.x));
+        const top = Math.min(...boxes.map((box) => box.abs.y));
+        const right = Math.max(
+          ...boxes.map((box) => box.abs.x + box.width),
+        );
+        const bottom = Math.max(
+          ...boxes.map((box) => box.abs.y + box.height),
+        );
+        const centerX = (left + right) / 2;
+        const centerY = (top + bottom) / 2;
+
+        return current.map((node) => {
+          const box = boxes.find((entry) => entry.node.id === node.id);
+          if (!box) return node;
+          let x = box.abs.x;
+          let y = box.abs.y;
+          if (mode === 'left') x = left;
+          if (mode === 'right') x = right - box.width;
+          if (mode === 'hcenter') x = centerX - box.width / 2;
+          if (mode === 'top') y = top;
+          if (mode === 'bottom') y = bottom - box.height;
+          if (mode === 'vcenter') y = centerY - box.height / 2;
+          const offset = parentOffset(node, byId);
+          return {
+            ...node,
+            position: { x: x - offset.x, y: y - offset.y },
+          };
+        });
+      });
+    },
+    [setNodes, guardLayout],
+  );
+
+  const distributeSelected = useCallback(
+    (axis: 'x' | 'y') => {
+      if (guardLayout()) return;
+      if (
+        nodes.filter(
+          (node) => node.selected && node.draggable !== false,
+        ).length < 3
+      ) {
+        showToast('至少选中三个未锁定节点才能等距分布');
+        return;
+      }
+      setNodes((current) => {
+        const targets = current.filter(
+          (node) => node.selected && node.draggable !== false,
+        );
+        if (targets.length < 3) return current;
+        const byId = new Map(current.map((node) => [node.id, node]));
+        const boxes = targets.map((node) => ({
+          node,
+          abs: absolutePosition(node, byId),
+          width: nodeWidth(node),
+          height: nodeHeight(node),
+        }));
+        const sorted = [...boxes].sort((a, b) =>
+          axis === 'x' ? a.abs.x - b.abs.x : a.abs.y - b.abs.y,
+        );
+        const first = sorted[0];
+        const last = sorted[sorted.length - 1];
+        const span =
+          axis === 'x'
+            ? last.abs.x + last.width - first.abs.x
+            : last.abs.y + last.height - first.abs.y;
+        const total = sorted.reduce(
+          (sum, box) => sum + (axis === 'x' ? box.width : box.height),
+          0,
+        );
+        const gap = (span - total) / (sorted.length - 1);
+        let cursor = axis === 'x' ? first.abs.x : first.abs.y;
+        const positions = new Map<string, { x: number; y: number }>();
+        for (const box of sorted) {
+          const offset = parentOffset(box.node, byId);
+          positions.set(box.node.id, {
+            x: (axis === 'x' ? cursor : box.abs.x) - offset.x,
+            y: (axis === 'y' ? cursor : box.abs.y) - offset.y,
+          });
+          cursor += (axis === 'x' ? box.width : box.height) + gap;
+        }
+        return current.map((node) => {
+          const next = positions.get(node.id);
+          return next ? { ...node, position: next } : node;
+        });
+      });
+    },
+    [nodes, setNodes, showToast, guardLayout],
+  );
+
+  const undo = useCallback(() => {
+    const history = historyRef.current;
+    const previous = history.past.pop();
+    if (!previous) {
+      showToast('没有可以撤销的操作');
+      return;
+    }
+    history.future.push({ nodes, edges });
+    restoringRef.current = true;
+    lastSnapshotRef.current = previous;
+    setNodes(previous.nodes);
+    setEdges(previous.edges);
+    window.setTimeout(() => {
+      restoringRef.current = false;
+    }, 0);
+    showToast('已撤销');
+  }, [nodes, edges, setNodes, setEdges, showToast]);
+
+  const redo = useCallback(() => {
+    const history = historyRef.current;
+    const next = history.future.pop();
+    if (!next) {
+      showToast('没有可以重做的操作');
+      return;
+    }
+    history.past.push({ nodes, edges });
+    restoringRef.current = true;
+    lastSnapshotRef.current = next;
+    setNodes(next.nodes);
+    setEdges(next.edges);
+    window.setTimeout(() => {
+      restoringRef.current = false;
+    }, 0);
+    showToast('已重做');
+  }, [nodes, edges, setNodes, setEdges, showToast]);
+
+  const saveNow = useCallback(async () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, serializeWorkspace(nodes, edges));
+      setIsSaved(true);
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+      showToast('保存失败：本地缓存空间不足');
+      return;
+    }
+    if (activeProject?.handle) {
+      await saveCanvasToProject(activeProject);
+    } else {
+      showToast('已保存到浏览器缓存');
+    }
+  }, [nodes, edges, activeProject, saveCanvasToProject, showToast]);
+
+  const generateFromProject = useCallback(
+    async (projectId?: string) => {
+      const target = projects.find(
+        (entry) => entry.id === (projectId ?? activeProjectId),
+      );
+      if (!target) {
+        setManagerOpen(true);
+        showToast('先接入一个项目文件夹');
+        return;
+      }
+      if (!target.authorized) {
+        setManagerOpen(true);
+        showToast('这个项目需要重新授权');
+        return;
+      }
+      const hasOwnContent = nodes.some(
+        (node) => !['welcome', 'note-start', 'md-help'].includes(node.id),
+      );
+      if (
+        hasOwnContent &&
+        !window.confirm(
+          `用「${displayProjectName(target)}」的资源重新生成画布？当前画布会被覆盖。`,
+        )
+      ) {
+        return;
+      }
+
+      setProjectBusy(true);
+      try {
+        const canvas = await buildSampleCanvas(target);
+        if (!canvas) {
+          showToast('项目里没有可用的设计资源');
+          return;
+        }
+        setNodes(canvas.nodes);
+        setEdges(
+          canvas.edges.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        );
+        setRouteStack([
+          {
+            projectId: target.id,
+            path: CANVAS_FILE,
+            title: '主画布',
+          },
+        ]);
+        showToast(`已从「${displayProjectName(target)}」生成画布`);
+        window.setTimeout(() => {
+          void fitView({ padding: '6%', duration: 320, maxZoom: 0.85 });
+        }, 120);
+
+        // 画布本身也要落成项目文件，而不是只留在内存里。
+        void (async () => {
+          const saved = await writeCanvasForProject(
+            target,
+            '主画布',
+            canvas.nodes,
+            canvas.edges,
+            CANVAS_FILE,
+          );
+          if (saved) {
+            showToast(`已写入项目：${CANVAS_FILE}`);
+            if (target.handle) {
+              try {
+                const refreshed = withSampleAlias(
+                  await scanProject(target.handle, target.id),
+                );
+                setProjects((current) =>
+                  current.map((entry) =>
+                    entry.id === target.id ? refreshed : entry,
+                  ),
+                );
+              } catch {
+                // 目录刷新失败不影响画布文件。
+              }
+            }
+          }
+        })();
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : '生成画布失败',
+        );
+      } finally {
+        setProjectBusy(false);
+      }
+    },
+    [
+      projects,
+      activeProjectId,
+      nodes,
+      setNodes,
+      setEdges,
+      showToast,
+      fitView,
+      writeCanvasForProject,
+      edgeVisual,
+    ],
+  );
+
+  const clearCanvas = useCallback(() => {
+    if (guardLayout()) return;
+    if (!window.confirm('清空画布上的所有节点和连线？')) return;
+    setNodes([]);
+    setEdges([]);
+  }, [setNodes, setEdges, guardLayout]);
+
+  const connectNodes = useCallback(
+    (sourceId: string, targetId: string): boolean => {
+      if (sourceId === targetId) return false;
+      const source = nodes.find((entry) => entry.id === sourceId);
+      const target = nodes.find((entry) => entry.id === targetId);
+      if (!source || !target) return false;
+      if (
+        edges.some(
+          (edge) => edge.source === sourceId && edge.target === targetId,
+        )
+      ) {
+        showToast('这两个节点已经有连线');
+        return false;
+      }
+      setEdges((current) =>
+        ensurePairs(
+          addEdge(
+            withEdgeVisual(
+              {
+                id: `edge-${crypto.randomUUID()}`,
+                source: sourceId,
+                target: targetId,
+                type: 'floating',
+              },
+              edgeVisual,
+            ),
+            current,
+          ),
+        ),
+      );
+      showToast(
+        `已连线：${displayNodeName(source)} → ${displayNodeName(target)}`,
+      );
+      return true;
+    },
+    [nodes, edges, setEdges, edgeVisual, showToast],
+  );
+
+  // 连线模式：按住节点拖到另一个节点即可连线；单击起点再单击终点也可以。
+  useEffect(() => {
+    if (mode !== 'connect' || layoutLocked) return;
+    const wrap = canvasRef.current;
+    const line = connectLineRef.current;
+    if (!wrap || !line) return;
+
+    let active: {
+      sourceId: string;
+      startX: number;
+      startY: number;
+      moved: boolean;
+    } | null = null;
+
+    const nodeElement = (target: EventTarget | null) =>
+      target instanceof Element
+        ? (target.closest('.react-flow__node') as HTMLElement | null)
+        : null;
+    const interactive = (target: EventTarget | null) =>
+      target instanceof Element &&
+      Boolean(
+        target.closest('button, input, textarea, select, a, .nodrag'),
+      );
+    const setLine = (visible: boolean, x2 = 0, y2 = 0) => {
+      line.style.opacity = visible ? '1' : '0';
+      if (visible) {
+        line.setAttribute('x2', String(x2));
+        line.setAttribute('y2', String(y2));
+      }
+    };
+
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0 || interactive(event.target)) return;
+      const el = nodeElement(event.target);
+      const id = el?.getAttribute('data-id');
+      if (!el || !id) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const wr = wrap.getBoundingClientRect();
+      const nr = el.getBoundingClientRect();
+      active = {
+        sourceId: id,
+        startX: nr.left + nr.width / 2 - wr.left,
+        startY: nr.top + nr.height / 2 - wr.top,
+        moved: false,
+      };
+      el.classList.add('is-connect-dragging');
+      line.setAttribute('x1', String(active.startX));
+      line.setAttribute('y1', String(active.startY));
+      setLine(true, event.clientX - wr.left, event.clientY - wr.top);
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (!active) return;
+      const wr = wrap.getBoundingClientRect();
+      const x = event.clientX - wr.left;
+      const y = event.clientY - wr.top;
+      if (Math.hypot(x - active.startX, y - active.startY) > 6) {
+        active.moved = true;
+      }
+      setLine(true, x, y);
+    };
+
+    const onUp = (event: PointerEvent) => {
+      if (!active) return;
+      const current = active;
+      active = null;
+      setLine(false);
+      wrap
+        .querySelectorAll('.react-flow__node.is-connect-dragging')
+        .forEach((el) => el.classList.remove('is-connect-dragging'));
+
+      const wr = wrap.getBoundingClientRect();
+      const moved =
+        current.moved ||
+        Math.hypot(
+          event.clientX - wr.left - current.startX,
+          event.clientY - wr.top - current.startY,
+        ) > 6;
+      const targetEl = nodeElement(
+        document.elementFromPoint(event.clientX, event.clientY),
+      );
+      const targetId = targetEl?.getAttribute('data-id');
+
+      if (moved) {
+        if (targetId && targetId !== current.sourceId) {
+          connectNodes(current.sourceId, targetId);
+          setConnectSourceId(null);
+        }
+        return;
+      }
+
+      if (!connectSourceId) {
+        setConnectSourceId(current.sourceId);
+        const node = nodes.find((entry) => entry.id === current.sourceId);
+        showToast(
+          `起点：${node ? displayNodeName(node) : '节点'}，再点击目标节点`,
+        );
+        return;
+      }
+      if (connectSourceId === current.sourceId) {
+        setConnectSourceId(null);
+        showToast('已取消连线起点');
+        return;
+      }
+      connectNodes(connectSourceId, current.sourceId);
+      setConnectSourceId(null);
+    };
+
+    wrap.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    return () => {
+      wrap.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+    };
+  }, [
+    mode,
+    layoutLocked,
+    connectSourceId,
+    connectNodes,
+    nodes,
+    showToast,
+  ]);
+
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      setEdges((current) =>
+        ensurePairs(
+          addEdge(
+            withEdgeVisual(
+              {
+                ...connection,
+                id: `edge-${crypto.randomUUID()}`,
+                type: 'floating',
+              },
+              edgeVisual,
+            ),
+            current,
+          ),
+        ),
+      );
+    },
+    [edgeVisual, setEdges],
+  );
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      // 编辑器或播放器打开时，画布快捷键让位给弹窗。
+      if (document.querySelector('.editor-backdrop')) return;
+      const target = event.target as HTMLElement | null;
+      const editing =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+      if (editing) return;
+
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        const key = event.key.toLowerCase();
+        if (key === 'v') {
+          event.preventDefault();
+          chooseMode('select');
+          return;
+        }
+        if (key === 'h') {
+          event.preventDefault();
+          chooseMode('hand');
+          return;
+        }
+        if (key === 'e') {
+          event.preventDefault();
+          chooseMode('connect');
+          return;
+        }
+        const kind = TOOL_SHORTCUTS[key];
+        if (kind) {
+          event.preventDefault();
+          chooseTool(kind);
+          return;
+        }
+      }
+
+      if (event.ctrlKey || event.metaKey) {
+        const key = event.key.toLowerCase();
+        if (key === 'z') {
+          event.preventDefault();
+          if (event.shiftKey) redo();
+          else undo();
+          return;
+        }
+        if (key === 'y') {
+          event.preventDefault();
+          redo();
+          return;
+        }
+        if (key === 'a') {
+          event.preventDefault();
+          selectAll();
+          return;
+        }
+        if (key === 'c') {
+          event.preventDefault();
+          copySelected();
+          return;
+        }
+        if (key === 'v') {
+          event.preventDefault();
+          pasteClipboard();
+          return;
+        }
+        if (key === 'g') {
+          event.preventDefault();
+          if (event.shiftKey) ungroupSelected();
+          else groupSelected();
+          return;
+        }
+        if (key === '0') {
+          event.preventDefault();
+          void fitView({ padding: '6%', duration: 260, maxZoom: 0.9 });
+          return;
+        }
+      }
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        deleteSelected();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        duplicateSelected();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveNow();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [
+    deleteSelected,
+    duplicateSelected,
+    saveNow,
+    chooseTool,
+    chooseMode,
+    undo,
+    redo,
+    selectAll,
+    copySelected,
+    pasteClipboard,
+    groupSelected,
+    ungroupSelected,
+    fitView,
+  ]);
+
+  return (
+    <EditorContext.Provider value={openTextEditor}>
+      <UiEditorContext.Provider value={openUiEditor}>
+      <BoardEditorContext.Provider value={openBoardEditor}>
+      <MediaViewerContext.Provider value={openMediaViewer}>
+      <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">
+            <Sparkles size={14} />
+          </span>
+          <span className="brand-name">游戏手记</span>
+          <small className="brand-en">GameNote Studio</small>
+        </div>
+        <span className="topbar-divider" />
+        <span
+          className="project-name"
+          title={activeProject ? displayProjectName(activeProject) : undefined}
+        >
+          {activeProject ? displayProjectName(activeProject) : '未命名工作区'}
+          {projects.length > 1 && (
+            <em className="project-count">+{projects.length - 1}</em>
+          )}
+        </span>
+        {routeStack.length > 0 && (
+          <nav className="canvas-crumbs" aria-label="画布路径">
+            {routeStack.length > 1 && (
+              <button
+                className="crumb-back"
+                onClick={() => void goToRoute(routeStack.length - 2)}
+                title="返回上一张画布"
+              >
+                ‹
+              </button>
+            )}
+            {routeStack.map((route, index) => (
+              <span
+                key={`${route.projectId}:${route.path}`}
+                className="crumb-wrap"
+              >
+                {index > 0 && <span className="crumb-sep">/</span>}
+                <button
+                  className={`crumb ${
+                    index === routeStack.length - 1 ? 'active' : ''
+                  }`}
+                  onClick={() => void goToRoute(index)}
+                  title={route.path}
+                >
+                  {route.title}
+                </button>
+              </span>
+            ))}
+          </nav>
+        )}
+        <span className="topbar-spacer" />
+        <span className={`save-dot ${isSaved ? 'saved' : 'dirty'}`} />
+        <button
+          className="icon-button"
+          onClick={undo}
+          title="撤销（Ctrl/Cmd + Z）"
+        >
+          <Undo2 size={16} />
+        </button>
+        <button
+          className="icon-button"
+          onClick={redo}
+          title="重做（Ctrl/Cmd + Shift + Z）"
+        >
+          <Redo2 size={16} />
+        </button>
+        <button
+          className={`icon-button ${layoutLocked ? 'active' : ''}`}
+          onClick={toggleLayoutLock}
+          title={
+            layoutLocked
+              ? '布局已锁定：节点位置固定，点击解锁'
+              : '锁定布局：固定所有节点的位置与尺寸'
+          }
+        >
+          {layoutLocked ? <Lock size={16} /> : <Unlock size={16} />}
+        </button>
+        <span className="topbar-divider" />
+        <button
+          className={`icon-button ${showIndex ? 'active' : ''}`}
+          onClick={() => setShowIndex((value) => !value)}
+          title={showIndex ? '隐藏思维导图序号' : '显示思维导图序号'}
+        >
+          <ListOrdered size={16} />
+        </button>
+        <div className="mind-menu">
+          <button
+            className={`icon-button ${mindMenuOpen ? 'active' : ''}`}
+            onClick={() => setMindMenuOpen((value) => !value)}
+            title="整理成思维导图"
+          >
+            <GitBranch size={16} />
+            <ChevronDown size={10} className="mind-caret" />
+          </button>
+          {mindMenuOpen && (
+            <div className="mind-popover">
+              <header>
+                <strong>思维导图形式</strong>
+                <span>按连线整理</span>
+              </header>
+              {MIND_LAYOUTS.map((item) => (
+                <button
+                  key={item.id}
+                  className={`mind-option ${
+                    mindLayout === item.id ? 'active' : ''
+                  }`}
+                  onClick={() => {
+                    setMindLayout(item.id);
+                    setMindMenuOpen(false);
+                    layoutMindMap(item.id);
+                  }}
+                >
+                  <i className={`mind-shape shape-${item.id}`} />
+                  <span>
+                    <strong>{item.label}</strong>
+                    <small>{item.hint}</small>
+                  </span>
+                </button>
+              ))}
+              <p className="mind-hint">
+                整理只执行一次，之后仍可自由拖动；定稿后可用顶栏锁图标固定布局。
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="edge-menu">
+          <button
+            className={`icon-button ${edgeMenuOpen ? 'active' : ''}`}
+            onClick={() => setEdgeMenuOpen((value) => !value)}
+            title="连线样式"
+          >
+            <Spline size={16} />
+          </button>
+          {edgeMenuOpen && (
+            <div className="edge-popover">
+              <header>
+                <strong>连线样式</strong>
+                <span>
+                  {selectedEdges.length
+                    ? `选中 ${selectedEdges.length} 条`
+                    : '全部连线'}
+                </span>
+              </header>
+
+              <div className="edge-field">
+                <span>线型</span>
+                <div className="edge-shape-row">
+                  {EDGE_SHAPES.map((shape) => (
+                    <button
+                      key={shape.id}
+                      className={`edge-shape ${
+                        activeEdgeVisual.shape === shape.id ? 'active' : ''
+                      }`}
+                      onClick={() => applyEdgeVisual({ shape: shape.id })}
+                      title={shape.label}
+                    >
+                      <svg viewBox="0 0 32 18" aria-hidden>
+                        <path d={shape.path} />
+                      </svg>
+                      <small>{shape.label}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="edge-field">
+                <span>箭头</span>
+                <div className="edge-segment">
+                  {EDGE_ARROWS.map((arrow) => (
+                    <button
+                      key={arrow.id}
+                      className={
+                        activeEdgeVisual.arrow === arrow.id ? 'active' : ''
+                      }
+                      onClick={() => applyEdgeVisual({ arrow: arrow.id })}
+                    >
+                      {arrow.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="edge-field-row">
+                <label className="edge-check">
+                  <input
+                    type="checkbox"
+                    checked={activeEdgeVisual.dashed}
+                    onChange={(event) =>
+                      applyEdgeVisual({ dashed: event.target.checked })
+                    }
+                  />
+                  虚线
+                </label>
+                <label className="edge-width">
+                  粗细
+                  <input
+                    type="range"
+                    min={1}
+                    max={5}
+                    step={1}
+                    value={activeEdgeVisual.width}
+                    onChange={(event) =>
+                      applyEdgeVisual({ width: Number(event.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+
+              {selectedEdges.length === 1 && (
+                <label className="edge-label-field">
+                  <span>连线文字</span>
+                  <input
+                    value={
+                      typeof selectedEdges[0].label === 'string'
+                        ? selectedEdges[0].label
+                        : ''
+                    }
+                    placeholder="例如：解锁、触发、依赖"
+                    onChange={(event) =>
+                      updateSelectedEdgeLabel(event.target.value)
+                    }
+                  />
+                </label>
+              )}
+
+              {selectedEdges.length === 1 && (
+                <div className="edge-pair-block">
+                  <div className="edge-pair-head">
+                    <span>双向成对</span>
+                    <button
+                      className={selectedPair.hasReverse ? 'active' : ''}
+                      onClick={toggleBidirectional}
+                    >
+                      <ArrowLeftRight size={13} />
+                      {selectedPair.hasReverse ? '已双向' : '生成反线'}
+                    </button>
+                  </div>
+                  {selectedPair.hasReverse ? (
+                    <label className="edge-label-field">
+                      <span>中间关系名</span>
+                      <input
+                        value={selectedPair.label}
+                        placeholder="例如：盟友 / 敌对 / 依赖"
+                        onChange={(event) =>
+                          updatePairLabel(event.target.value)
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <p className="edge-pair-hint">
+                      生成后两条线会分开弯曲；中间写关系名，两条线上仍可各自写方向文字。
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <footer className="edge-popover-foot">
+                <span>
+                  {selectedEdges.length
+                    ? '只改选中的连线'
+                    : '也会成为新连线的默认样式'}
+                </span>
+                <button onClick={() => applyEdgeVisual({}, true)}>
+                  应用到全部
+                </button>
+              </footer>
+            </div>
+          )}
+        </div>
+        <div className="hidden-menu">
+          <button
+            className={`icon-button ${hiddenPanelOpen ? 'active' : ''}`}
+            onClick={() => setHiddenPanelOpen((value) => !value)}
+            title={`隐藏节点（${hiddenNodes.length}）`}
+          >
+            <EyeOff size={16} />
+            {hiddenNodes.length > 0 && (
+              <em className="hidden-count">{hiddenNodes.length}</em>
+            )}
+          </button>
+          {hiddenPanelOpen && (
+            <div className="hidden-popover">
+              <header>
+                <strong>隐藏的节点</strong>
+                <span>{hiddenNodes.length} 个</span>
+              </header>
+              {hiddenNodes.length === 0 ? (
+                <p className="hidden-empty">还没有隐藏任何节点。</p>
+              ) : (
+                <ul>
+                  {hiddenNodes.map((node) => (
+                    <li key={node.id}>
+                      <span>{displayNodeName(node)}</span>
+                      <button
+                        className="hidden-restore"
+                        onClick={() => unhideNode(node.id)}
+                      >
+                        显示
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {hiddenNodes.length > 0 && (
+                <button className="hidden-restore-all" onClick={unhideAll}>
+                  全部显示
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <button
+          className={`ghost-button ${projectOpen ? 'active' : ''}`}
+          onClick={() => {
+            const next = !projectOpen;
+            setProjectOpen(next);
+            if (next && window.innerWidth < 1280) setInspectorOpen(false);
+          }}
+          title="项目资源"
+        >
+          <FolderOpen size={15} />
+          项目
+        </button>
+        <button
+          className="ghost-button"
+          onClick={() => setManagerOpen(true)}
+          title="项目管理"
+        >
+          <Settings2 size={14} />
+          管理
+        </button>
+        <button
+          className="ghost-button new-canvas-button"
+          onClick={createCanvasAndOpen}
+          title="新建一张独立画布并立即打开"
+        >
+          <PanelsTopLeft size={14} />
+          <span className="button-label">新建画布</span>
+        </button>
+        <button
+          className="ghost-button"
+          onClick={() => void generateFromProject()}
+          disabled={projectBusy}
+          title="用当前项目里的真实资源生成一张设计画布"
+        >
+          <Sparkles size={14} />
+          生成画布
+        </button>
+        <button className="ghost-button" onClick={saveNow}>
+          <Save size={14} />
+          保存
+        </button>
+        <button className="ghost-button" onClick={clearCanvas}>
+          <Trash2 size={14} />
+          清空
+        </button>
+        <button
+          className={`icon-button ${inspectorOpen ? 'active' : ''}`}
+          onClick={() => setInspectorOpen((value) => !value)}
+          title="检查器"
+        >
+          <PanelRight size={16} />
+        </button>
+      </header>
+
+      <div className="body">
+        <aside className="toolrail">
+          <div className="tool-group">
+            <button
+              className={`tool ${mode === 'select' && !activeTool ? 'active' : ''}`}
+              onClick={() => chooseMode('select')}
+              title="选择工具（V）"
+            >
+              <MousePointer2 size={18} />
+              <span>选择</span>
+              <kbd className="tool-key">V</kbd>
+            </button>
+            <button
+              className={`tool ${mode === 'hand' ? 'active' : ''}`}
+              onClick={() => chooseMode('hand')}
+              title="手型工具（H）：拖动平移画布"
+            >
+              <Hand size={18} />
+              <span>平移</span>
+              <kbd className="tool-key">H</kbd>
+            </button>
+            <button
+              className={`tool ${mode === 'connect' ? 'active' : ''}`}
+              onClick={() => chooseMode('connect')}
+              title="连线工具（E）：点击起点，再点击终点"
+            >
+              <Cable size={18} />
+              <span>连线</span>
+              <kbd className="tool-key">E</kbd>
+            </button>
+          </div>
+
+          <div className="rail-divider" />
+
+          <button
+            type="button"
+            className={`tool rail-library-button ${
+              libraryOpen ? 'active' : ''
+            }`}
+            onClick={() => setLibraryOpen((value) => !value)}
+            title={`打开节点库（${NODE_CATALOG.length} 种节点）`}
+          >
+            <ListOrdered size={18} />
+            <span>节点库</span>
+            <kbd className="tool-key">{NODE_CATALOG.length}</kbd>
+          </button>
+
+          <div className="rail-divider" />
+
+          <div className="tool-group">
+            <span className="rail-caption">最近</span>
+            {recentKinds.slice(0, 6).map((kind) => {
+              const item = NODE_BY_KIND.get(kind);
+              if (!item) return null;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={kind}
+                  className={`tool ${activeTool === kind ? 'active' : ''}`}
+                  onClick={() => chooseTool(kind)}
+                  title={`${item.label}（${item.shortcut}）：选中后到画布上点击放置`}
+                >
+                  <Icon size={18} />
+                  <span>{item.shortLabel}</span>
+                  <kbd className="tool-key">{item.shortcut}</kbd>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rail-divider" />
+
+          <button
+            className={`tool ${activeTool === 'canvas' ? 'active' : ''}`}
+            onClick={() => chooseTool('canvas')}
+            title="画布节点（C）：在画布上放置一个子画布入口，双击打开"
+          >
+            <PanelsTopLeft size={18} />
+            <span>画布</span>
+            <kbd className="tool-key">C</kbd>
+          </button>
+
+          <span className="rail-hint">
+            打开节点库
+            <br />
+            找全部节点
+          </span>
+        </aside>
+
+        <NodeLibrary
+          open={libraryOpen}
+          activeKind={activeTool}
+          recentKinds={recentKinds}
+          onPick={chooseTool}
+          onClose={() => setLibraryOpen(false)}
+        />
+
+        {projectOpen && (
+          <ProjectPanel
+            projects={projects}
+            activeId={activeProjectId}
+            busy={projectBusy}
+            onAddFolder={() => void addProject()}
+            onSelect={setActiveProjectId}
+            onReauthorize={(id) => void reauthorizeProject(id)}
+            onRemove={removeProject}
+            onManage={() => setManagerOpen(true)}
+            onOpenCanvas={(projectId, entry) =>
+              openCanvasRef({ projectId, path: entry.path })
+            }
+            onAdd={(projectId, entry) => {
+              setActiveProjectId(projectId);
+              const rect = canvasRef.current?.getBoundingClientRect();
+              if (!rect) return;
+              void addAssetAt(
+                projectId,
+                entry,
+                screenToFlowPosition({
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                }),
+              );
+            }}
+            onClose={() => setProjectOpen(false)}
+          />
+        )}
+
+        <main
+          className={`canvas-wrap mode-${mode} ${
+            layoutLocked ? 'layout-locked' : ''
+          }`}
+          ref={canvasRef}
+          onDoubleClick={handleCanvasDoubleClick}
+          onDragOver={handleCanvasDragOver}
+          onDrop={handleCanvasDrop}
+        >
+          {layoutLocked && (
+            <button
+              className="layout-lock-badge"
+              onClick={toggleLayoutLock}
+              title="布局已锁定：节点位置固定，点击解锁"
+            >
+              <Lock size={12} />
+              布局已锁定
+            </button>
+          )}
+          <CanvasNavContext.Provider value={openCanvasRef}>
+            <CanvasMetaContext.Provider value={canvasMeta}>
+            <ReactFlow
+            nodes={displayNodes}
+            edges={visibleEdges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onEdgeDoubleClick={(event) => {
+              event.preventDefault();
+              setInspectorOpen(true);
+            }}
+            nodeTypes={nodeTypes}
+            edgeTypes={EDGE_TYPES}
+            defaultEdgeOptions={{ type: 'floating' }}
+            fitView
+            fitViewOptions={{ padding: '6%', maxZoom: 0.9 }}
+            minZoom={0.15}
+            maxZoom={2.5}
+            deleteKeyCode={null}
+            zoomOnDoubleClick={false}
+            proOptions={{ hideAttribution: true }}
+            panOnDrag={mode === 'hand' ? true : [1, 2]}
+            selectionOnDrag={mode === 'select' && !activeTool}
+            nodesDraggable={mode === 'select' && !layoutLocked}
+            nodesConnectable={!layoutLocked}
+            edgesReconnectable={!layoutLocked}
+            elementsSelectable={mode === 'select'}
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={26}
+              size={1.4}
+              color="#d9c3a2"
+            />
+            <Controls showInteractive={false} />
+            <MiniMap
+              pannable
+              zoomable
+              style={{ width: 128, height: 84 }}
+              nodeColor={(node) => MINIMAP_COLORS[node.type ?? 'text'] ?? '#c9a077'}
+              maskColor="rgba(248, 239, 222, 0.72)"
+            />
+          </ReactFlow>
+            </CanvasMetaContext.Provider>
+          </CanvasNavContext.Provider>
+
+          <svg className="connect-drag-layer" aria-hidden>
+            <line ref={connectLineRef} x1="0" y1="0" x2="0" y2="0" />
+          </svg>
+
+          {selectedEdges.length > 0 && selectedNodes.length === 0 && (
+            <div
+              className="selection-bar edge-bar"
+              role="toolbar"
+              aria-label="连线工具"
+            >
+              <span className="selection-count">
+                {selectedEdges.length} 条连线
+              </span>
+              {EDGE_SHAPES.map((shape) => (
+                <button
+                  key={shape.id}
+                  className={`selection-button edge-shape-mini ${
+                    activeEdgeVisual.shape === shape.id ? 'active' : ''
+                  }`}
+                  onClick={() => applyEdgeVisual({ shape: shape.id })}
+                  title={shape.label}
+                >
+                  <svg viewBox="0 0 32 18" aria-hidden>
+                    <path d={shape.path} />
+                  </svg>
+                </button>
+              ))}
+              <span className="selection-divider" />
+              <button
+                className={`selection-button wide ${
+                  activeEdgeVisual.dashed ? 'active' : ''
+                }`}
+                onClick={() =>
+                  applyEdgeVisual({ dashed: !activeEdgeVisual.dashed })
+                }
+                title="切换虚线"
+              >
+                虚线
+              </button>
+              <button
+                className="selection-button wide"
+                onClick={() =>
+                  applyEdgeVisual({
+                    arrow:
+                      activeEdgeVisual.arrow === 'end'
+                        ? 'both'
+                        : activeEdgeVisual.arrow === 'both'
+                          ? 'none'
+                          : 'end',
+                  })
+                }
+                title="切换箭头"
+              >
+                箭头
+              </button>
+              <button
+                className={`selection-button wide ${
+                  selectedPair.hasReverse ? 'active' : ''
+                }`}
+                onClick={toggleBidirectional}
+                title={
+                  selectedPair.hasReverse
+                    ? '当前是双向两条线，点击删除反向线'
+                    : '双向：再生成一条反向连线，两条线分开显示'
+                }
+              >
+                <ArrowLeftRight size={15} />
+                双向
+              </button>
+              <button
+                className="selection-button danger"
+                onClick={deleteSelectedEdges}
+                title="删除连线"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          )}
+
+          {selectedNodes.length > 0 && (
+            <div className="selection-bar" role="toolbar" aria-label="选中节点工具">
+              <span className="selection-count">{selectedNodes.length} 项</span>
+              {selectedNodes.length >= 2 && (
+                <>
+                  <span className="selection-divider" />
+                  <button
+                    className="selection-button"
+                    onClick={() => alignSelected('left')}
+                    title="左对齐"
+                  >
+                    <AlignStartVertical size={15} />
+                  </button>
+                  <button
+                    className="selection-button"
+                    onClick={() => alignSelected('hcenter')}
+                    title="水平居中对齐"
+                  >
+                    <AlignCenterVertical size={15} />
+                  </button>
+                  <button
+                    className="selection-button"
+                    onClick={() => alignSelected('right')}
+                    title="右对齐"
+                  >
+                    <AlignEndVertical size={15} />
+                  </button>
+                  <button
+                    className="selection-button"
+                    onClick={() => alignSelected('top')}
+                    title="顶对齐"
+                  >
+                    <AlignStartHorizontal size={15} />
+                  </button>
+                  <button
+                    className="selection-button"
+                    onClick={() => alignSelected('vcenter')}
+                    title="垂直居中对齐"
+                  >
+                    <AlignCenterHorizontal size={15} />
+                  </button>
+                  <button
+                    className="selection-button"
+                    onClick={() => alignSelected('bottom')}
+                    title="底对齐"
+                  >
+                    <AlignEndHorizontal size={15} />
+                  </button>
+                  <span className="selection-divider" />
+                  <button
+                    className="selection-button"
+                    onClick={() => distributeSelected('x')}
+                    title="水平等距分布"
+                  >
+                    <AlignHorizontalSpaceBetween size={15} />
+                  </button>
+                  <button
+                    className="selection-button"
+                    onClick={() => distributeSelected('y')}
+                    title="垂直等距分布"
+                  >
+                    <AlignVerticalSpaceBetween size={15} />
+                  </button>
+                </>
+              )}
+              <span className="selection-divider" />
+              <button
+                className="selection-button wide"
+                onClick={groupSelected}
+                disabled={
+                  selectedNodes.filter((node) => node.type !== 'group').length <
+                  2
+                }
+                title="打组（Ctrl/Cmd + G）"
+              >
+                <GroupIcon size={15} />
+                打组
+              </button>
+              {selectedNodes.some((node) => node.type === 'group') && (
+                <button
+                  className="selection-button wide"
+                  onClick={ungroupSelected}
+                  title="解组（Ctrl/Cmd + Shift + G）"
+                >
+                  <Ungroup size={15} />
+                  解组
+                </button>
+              )}
+              <span className="selection-divider" />
+              <button
+                className="selection-button"
+                onClick={toggleLockSelected}
+                title={allLocked ? '解锁选中节点' : '锁定选中节点'}
+              >
+                {allLocked ? <Unlock size={15} /> : <Lock size={15} />}
+              </button>
+              <button
+                className="selection-button"
+                onClick={hideSelected}
+                title="隐藏选中节点，可从顶栏「隐藏节点」恢复"
+              >
+                <EyeOff size={15} />
+              </button>
+              <button
+                className="selection-button"
+                onClick={bringToFront}
+                title="置于顶层"
+              >
+                <BringToFront size={15} />
+              </button>
+              <button
+                className="selection-button"
+                onClick={sendToBack}
+                title="置于底层"
+              >
+                <SendToBack size={15} />
+              </button>
+              <span className="selection-divider" />
+              <button
+                className="selection-button"
+                onClick={copySelected}
+                title="复制（Ctrl/Cmd + C）"
+              >
+                <Copy size={15} />
+              </button>
+              <button
+                className="selection-button"
+                onClick={pasteClipboard}
+                title="粘贴（Ctrl/Cmd + V）"
+              >
+                <ClipboardPaste size={15} />
+              </button>
+              <button
+                className="selection-button"
+                onClick={duplicateSelected}
+                title="就地复制一份（Ctrl/Cmd + D）"
+              >
+                <PanelsTopLeft size={15} />
+              </button>
+              <button
+                className="selection-button danger"
+                onClick={deleteSelected}
+                title="删除（Delete）"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          )}
+
+          {activeTool && activeToolSize && ActiveToolIcon && (
+            <div
+              className="placement-layer"
+              onPointerDown={handlePlaceDown}
+              onPointerMove={handlePlaceMove}
+              onPointerUp={handlePlaceUp}
+              onPointerLeave={handlePlaceLeave}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              <div className="placement-hint">
+                <ActiveToolIcon size={14} />
+                点击画布放置{activeToolInfo?.label} · 拖动可调整 · Esc 取消
+              </div>
+              {pointer && (
+                <div
+                  className="placement-preview"
+                  style={{
+                    left: pointer.x - (activeToolSize.width * zoom) / 2,
+                    top: pointer.y - (activeToolSize.height * zoom) / 2,
+                    width: activeToolSize.width * zoom,
+                    height: activeToolSize.height * zoom,
+                  }}
+                >
+                  <ActiveToolIcon size={22} />
+                  <span>{activeToolInfo?.label}</span>
+                  <small>松手放置</small>
+                </div>
+              )}
+            </div>
+          )}
+
+          {toast && <div className="toast">{toast}</div>}
+        </main>
+
+        {inspectorOpen && (
+          <Inspector
+            node={selectedNode}
+            layoutLocked={layoutLocked}
+            onClose={() => setInspectorOpen(false)}
+            onData={updateData}
+            onPosition={updatePosition}
+            onSize={updateSize}
+            onDuplicate={duplicateSelected}
+            onDelete={deleteSelected}
+            selectedEdges={selectedEdges}
+            edgeVisual={activeEdgeVisual}
+            edgeSource={selectedEdgeEndpoints?.source}
+            edgeTarget={selectedEdgeEndpoints?.target}
+            edgeHasReverse={selectedPair.hasReverse}
+            edgePairLabel={selectedPair.label}
+            onEdgeVisual={(patch) => applyEdgeVisual(patch)}
+            onEdgeLabel={updateSelectedEdgeLabel}
+            onEdgePairLabel={updatePairLabel}
+            onToggleEdgePair={toggleBidirectional}
+            onDeleteEdges={deleteSelectedEdges}
+          />
+        )}
+      </div>
+
+      <StatusBar
+        nodeCount={visibleNodes.length}
+        edgeCount={visibleEdges.length}
+        saved={isSaved}
+        saveError={saveError}
+      />
+
+      {managerOpen && (
+        <ProjectManager
+          projects={projects}
+          activeId={activeProjectId}
+          busy={projectBusy}
+          onAddFolder={() => void addProject()}
+          onSelect={(id) => {
+            setActiveProjectId(id);
+            setProjectOpen(true);
+          }}
+          onReauthorize={(id) => void reauthorizeProject(id)}
+          onRemove={removeProject}
+          onGenerate={(id) => {
+            setManagerOpen(false);
+            void generateFromProject(id);
+          }}
+          onClose={() => setManagerOpen(false)}
+        />
+      )}
+
+      {editingNode && (
+        <TextEditor
+          node={editingNode}
+          onChange={updateData}
+          onClose={() => setEditingNodeId(null)}
+        />
+      )}
+
+      {editingUiNode?.type === 'ui' && (
+        <UiEditor
+          node={editingUiNode}
+          onChange={updateData}
+          onClose={() => setEditingUiId(null)}
+        />
+      )}
+
+      {editingBoardNode && (
+        <BoardEditor
+          node={editingBoardNode as GameBoardNode}
+          onChange={updateData}
+          onClose={() => setEditingBoardId(null)}
+        />
+      )}
+
+      {viewerNode?.type === 'video' && (
+        <VideoPlayer
+          name={(viewerNode.data as VideoData).name}
+          src={(viewerNode.data as VideoData).src}
+          source={(viewerNode.data as VideoData).ref?.path}
+          onClose={() => setViewerNodeId(null)}
+        />
+      )}
+      </div>
+      </MediaViewerContext.Provider>
+      </BoardEditorContext.Provider>
+      </UiEditorContext.Provider>
+    </EditorContext.Provider>
+  );
+}

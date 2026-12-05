@@ -1,0 +1,90 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0.12" y1="0.02" x2="0.88" y2="1">
+      <stop offset="0" stop-color="#f4c96f"/>
+      <stop offset="0.52" stop-color="#e69a5f"/>
+      <stop offset="1" stop-color="#cf715a"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#f4e4c6"/>
+    </linearGradient>
+    <linearGradient id="pageRight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf7"/>
+      <stop offset="1" stop-color="#f7e9cf"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="1" stop-color="#f6c965"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="224" filter="url(#grain)" opacity="0.055"/>
+
+  <rect x="30" y="30" width="964" height="964" rx="200" fill="none"
+        stroke="#fff4df" stroke-width="9" stroke-dasharray="3 26" stroke-linecap="round" opacity="0.5"/>
+
+  <circle cx="840" cy="180" r="34" fill="#fff4dc" opacity="0.5"/>
+  <circle cx="892" cy="254" r="13" fill="#fff4dc" opacity="0.55"/>
+  <circle cx="158" cy="270" r="10" fill="#fff4dc" opacity="0.45"/>
+
+  <!-- 星星 -->
+  <g>
+    <ellipse cx="512" cy="318" rx="148" ry="140" fill="#ffdf8d" opacity="0.5" filter="url(#soft)"/>
+    <path d="M512 180 L541 259 L626 263 L560 315 L583 397 L512 350 L441 397 L464 315 L398 263 L483 259 Z"
+          fill="url(#star)" stroke="#fff8e8" stroke-width="13" stroke-linejoin="round"/>
+    <circle cx="512" cy="318" r="10" fill="#fff8e8" opacity="0.85"/>
+  </g>
+
+  <!-- 书本阴影 -->
+  <ellipse cx="512" cy="812" rx="330" ry="40" fill="#8a4b34" opacity="0.26" filter="url(#soft)"/>
+
+  <!-- 书页 -->
+  <path d="M512 548 C 430 504 320 490 198 512 L 174 762 C 300 730 430 746 512 800 Z"
+        fill="url(#page)" stroke="#b98b52" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M512 548 C 594 504 704 490 826 512 L 850 762 C 724 730 594 746 512 800 Z"
+        fill="url(#pageRight)" stroke="#b98b52" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M512 548 L512 800" stroke="#cf715a" stroke-width="15" stroke-linecap="round"/>
+  <path d="M512 560 L512 786" stroke="#f7d9ae" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- 左侧书页的小蘑菇 -->
+  <g>
+    <rect x="376" y="665" width="26" height="52" rx="12" fill="#f6e7c9" stroke="#b98b52" stroke-width="5"/>
+    <path d="M340 672 C 352 606 426 606 438 672 C 406 686 372 686 340 672 Z"
+          fill="#d9695a" stroke="#b1544a" stroke-width="6" stroke-linejoin="round"/>
+    <circle cx="370" cy="648" r="6" fill="#fff3dc"/>
+    <circle cx="404" cy="660" r="5" fill="#fff3dc"/>
+    <circle cx="390" cy="632" r="4" fill="#fff3dc"/>
+  </g>
+
+  <!-- 右侧书页的小树 -->
+  <g>
+    <rect x="641" y="650" width="24" height="58" rx="10" fill="#8a5a3b" stroke="#6f472e" stroke-width="4"/>
+    <path d="M653 556 L603 636 L703 636 Z" fill="#7fae67" stroke="#5f8a52" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M653 592 L592 678 L714 678 Z" fill="#74a35c" stroke="#5f8a52" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M653 632 L582 724 L724 724 Z" fill="#5f8a52" stroke="#4f7644" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 书页上的短句 -->
+  <g stroke="#b98b52" stroke-width="7" stroke-linecap="round" opacity="0.45">
+    <path d="M236 588 C 296 576 352 582 392 596"/>
+    <path d="M224 632 C 276 622 320 626 352 638"/>
+  </g>
+
+  <!-- 书签 -->
+  <path d="M468 792 L468 906 L512 874 L556 906 L556 792 Z"
+        fill="#cf715a" stroke="#a94f40" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M512 806 L512 880" stroke="#f6c48e" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- 两颗小星 -->
+  <path d="M286 380 L294 402 L316 410 L294 418 L286 440 L278 418 L256 410 L278 402 Z" fill="#fff4d6"/>
+  <path d="M744 424 L750 440 L766 446 L750 452 L744 468 L738 452 L722 446 L738 440 Z" fill="#fff4d6" opacity="0.9"/>
+</svg>

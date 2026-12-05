@@ -1,0 +1,1602 @@
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
+import {
+  Handle,
+  NodeResizer,
+  Position,
+  useReactFlow,
+  type NodeProps,
+  type NodeTypes,
+} from '@xyflow/react';
+import {
+  Box,
+  ChevronDown,
+  ChevronRight,
+  Film,
+  FileText,
+  Frame,
+  Image as ImageIcon,
+  Layers,
+  LayoutDashboard,
+  LayoutTemplate,
+  Maximize2,
+  Music4,
+  Pause,
+  Play,
+  StickyNote,
+  Type,
+} from 'lucide-react';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type {
+  AudioNode,
+  CanvasNode,
+  GroupNode,
+  ImageNode,
+  Level2DNode,
+  MarkdownNode,
+  Model3DNode,
+  NoteNode,
+  TextNode,
+  UiNode,
+  VideoNode,
+} from './types';
+import { renderMarkdown } from './lib/markdown';
+import { parseLevelText } from './lib/project';
+import { readImageFile } from './lib/image';
+import { useCanvasNav } from './canvas-nav';
+import { useEditor } from './editor-nav';
+import { useMediaViewer } from './media-viewer-nav';
+import { useUiEditor } from './ui-editor-nav';
+import { UiWireframe } from './ui-wireframe';
+import { useCanvasMeta } from './canvas-meta';
+import {
+  DataTableNodeView,
+  DiagramNodeView,
+  DialogueNodeView,
+  FlowNodeView,
+  FormulaNodeView,
+  SheetNodeView,
+  SkillTreeNodeView,
+  TimelineNodeView,
+  WorldMapNodeView,
+} from './game-nodes';
+import {
+  formatTime,
+  mediaKindOfFile,
+  readBinaryFile,
+} from './lib/media';
+
+/* ------------------------------------------------------------------ */
+/* 节点序号与折叠                                                        */
+/* ------------------------------------------------------------------ */
+
+function NodeMeta({ id }: { id: string }) {
+  const meta = useCanvasMeta();
+  if (!meta) return null;
+  const number = meta.numberMap.get(id);
+  const childCount = meta.childCounts.get(id) ?? 0;
+  const collapsed = meta.collapsedIds.has(id);
+  if (!meta.showIndex && childCount === 0) return null;
+
+  return (
+    <span className="node-meta">
+      {meta.showIndex && number && (
+        <span className="node-index" title={`序号 ${number}`}>
+          {number}
+        </span>
+      )}
+      {childCount > 0 && (
+        <button
+          className={`node-collapse nodrag ${collapsed ? 'collapsed' : ''}`}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            meta.toggleCollapse(id);
+          }}
+          title={
+            collapsed
+              ? `展开 ${childCount} 个下级`
+              : `折叠 ${childCount} 个下级`
+          }
+        >
+          {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+        </button>
+      )}
+    </span>
+  );
+}
+
+// 统一给所有节点加上序号和折叠按钮，避免每个节点各写一份。
+function withNodeMeta(Component: ComponentType<NodeProps>) {
+  return function NodeWithMeta(props: NodeProps) {
+    return (
+      <>
+        <Component {...props} />
+        <NodeMeta id={props.id} />
+      </>
+    );
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 文本                                                                 */
+/* ------------------------------------------------------------------ */
+
+export const TextNodeView = memo(function TextNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<TextNode>) {
+  const openEditor = useEditor();
+
+  return (
+    <div
+      className={`node-card text-node ${selected ? 'is-selected' : ''}`}
+    >
+      <NodeResizer minWidth={220} minHeight={120} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Type size={14} />
+        <span>{data.title || '文本'}</span>
+        <button
+          className="node-action nodrag"
+          onClick={() => openEditor(id)}
+          title="打开文本编辑器"
+        >
+          编辑
+        </button>
+      </div>
+      <div
+        className="node-read"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          openEditor(id);
+        }}
+        title="拖动移动 · 双击打开编辑器"
+      >
+        <div className="node-read-title">{data.title || '未命名文本'}</div>
+        <div className="node-read-body">{data.body || '双击编辑…'}</div>
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 便签                                                                 */
+/* ------------------------------------------------------------------ */
+
+export const NoteNodeView = memo(function NoteNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<NoteNode>) {
+  const openEditor = useEditor();
+
+  return (
+    <div
+      className={`node-card note-node ${selected ? 'is-selected' : ''}`}
+      style={{ background: data.color }}
+    >
+      <NodeResizer minWidth={180} minHeight={120} isVisible={selected} color="#c99a4a" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <StickyNote size={14} />
+        <span>便签</span>
+        <button
+          className="node-action nodrag"
+          onClick={() => openEditor(id)}
+          title="打开便签编辑器"
+        >
+          编辑
+        </button>
+      </div>
+      <div
+        className="node-read note-read"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          openEditor(id);
+        }}
+        title="拖动移动 · 双击打开编辑器"
+      >
+        <div className="note-read-text">{data.text || '双击写点什么…'}</div>
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 图片                                                                 */
+/* ------------------------------------------------------------------ */
+
+export const ImageNodeView = memo(function ImageNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<ImageNode>) {
+  const { updateNodeData } = useReactFlow();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const chooseFile = () => fileRef.current?.click();
+  const clearImage = () =>
+    updateNodeData(id, { ...data, src: '', alt: '图片' });
+
+  return (
+    <div className={`node-card image-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={160} minHeight={120} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <ImageIcon size={14} />
+        <span>{data.alt || '图片'}</span>
+        {data.src && (
+          <button
+            className="node-action nodrag"
+            onClick={chooseFile}
+            title="替换图片"
+          >
+            替换
+          </button>
+        )}
+      </div>
+      <div className="image-body" onDoubleClick={chooseFile}>
+        {data.src ? (
+          <>
+            <img src={data.src} alt={data.alt} draggable={false} title="双击替换图片" />
+            <div className="image-actions">
+              <button
+                className="image-action nodrag"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={chooseFile}
+              >
+                替换
+              </button>
+              <button
+                className="image-action danger nodrag"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={clearImage}
+              >
+                移除
+              </button>
+            </div>
+          </>
+        ) : (
+          <button className="image-empty nodrag" onClick={chooseFile}>
+            <ImageIcon size={28} />
+            <span>选择本地图片</span>
+            <small>也可以把图片拖进来</small>
+          </button>
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          const { src, alt } = await readImageFile(file);
+          updateNodeData(id, { ...data, src, alt });
+        }}
+      />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 音频                                                                 */
+/* ------------------------------------------------------------------ */
+
+const WAVE_BARS = [
+  14, 22, 30, 18, 34, 42, 26, 48, 38, 22, 32, 44, 28, 18, 36, 50, 40, 24, 30,
+  42, 20, 34, 46, 28, 16, 24, 32, 20,
+];
+
+export const AudioNodeView = memo(function AudioNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<AudioNode>) {
+  const { updateNodeData } = useReactFlow();
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setPlaying(false);
+    setCurrent(0);
+    setDuration(0);
+    setError('');
+  }, [data.src]);
+
+  const chooseFile = () => fileRef.current?.click();
+
+  const toggle = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+      } catch {
+        setError('无法播放，请重新选择文件');
+      }
+    } else {
+      audio.pause();
+    }
+  };
+
+  const progress = duration ? Math.min(current / duration, 1) : 0;
+
+  return (
+    <div className={`node-card audio-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={240} minHeight={130} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Music4 size={14} />
+        <span>{data.name || '音频'}</span>
+        {data.src && (
+          <button className="node-action nodrag" onClick={chooseFile} title="替换音频">
+            替换
+          </button>
+        )}
+      </div>
+      {data.src ? (
+        <div className="audio-body">
+          <audio
+            ref={audioRef}
+            src={data.src}
+            preload="metadata"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => {
+              setPlaying(false);
+              setCurrent(0);
+            }}
+            onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
+            onLoadedMetadata={(event) =>
+              setDuration(event.currentTarget.duration)
+            }
+            onError={() => setError('音频格式无法读取')}
+          />
+          <div className="audio-controls nodrag">
+            <button
+              className="audio-play"
+              onClick={toggle}
+              title={playing ? '暂停' : '播放'}
+            >
+              {playing ? <Pause size={16} /> : <Play size={16} />}
+            </button>
+            <span className="audio-time">{formatTime(current)}</span>
+            <input
+              className="audio-seek"
+              type="range"
+              min={0}
+              max={duration || 0}
+              step={0.01}
+              value={current}
+              onChange={(event) => {
+                const audio = audioRef.current;
+                const value = Number(event.target.value);
+                if (!audio) return;
+                audio.currentTime = value;
+                setCurrent(value);
+              }}
+            />
+            <span className="audio-time">{formatTime(duration)}</span>
+          </div>
+          <div className="audio-wave">
+            {WAVE_BARS.map((height, index) => (
+              <span
+                key={index}
+                className={
+                  index / WAVE_BARS.length <= progress ? 'wave-bar active' : 'wave-bar'
+                }
+                style={{ height }}
+              />
+            ))}
+          </div>
+          {error && <span className="media-error">{error}</span>}
+        </div>
+      ) : (
+        <div className="audio-body">
+          <button className="media-empty nodrag" onClick={chooseFile}>
+            <Music4 size={24} />
+            <span>选择本地音频</span>
+            <small>也可以把音频拖进来</small>
+          </button>
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          try {
+            const binary = await readBinaryFile(file);
+            updateNodeData(id, { ...data, src: binary.src, name: binary.name });
+          } catch (nextError) {
+            setError(nextError instanceof Error ? nextError.message : '读取失败');
+          }
+        }}
+      />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 视频                                                                 */
+/* ------------------------------------------------------------------ */
+
+export const VideoNodeView = memo(function VideoNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<VideoNode>) {
+  const { updateNodeData } = useReactFlow();
+  const openViewer = useMediaViewer();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [error, setError] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+
+  const chooseFile = () => fileRef.current?.click();
+
+  const togglePlay = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) void video.play();
+    else video.pause();
+  };
+
+  const openPlayer = () => {
+    if (!data.src) {
+      chooseFile();
+      return;
+    }
+    // 放大播放时先停掉画布里的那一份，避免两个声音叠在一起。
+    videoRef.current?.pause();
+    openViewer(id);
+  };
+
+  return (
+    <div
+      className={`node-card video-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if ((event.target as HTMLElement).closest('button')) return;
+        openPlayer();
+      }}
+      title="双击用内置播放器放大播放"
+    >
+      <NodeResizer minWidth={260} minHeight={180} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Film size={14} />
+        <span>{data.name || '视频'}</span>
+        {data.src && (
+          <button className="node-action nodrag" onClick={chooseFile} title="替换视频">
+            替换
+          </button>
+        )}
+      </div>
+      {data.src ? (
+        <div className="video-body nowheel">
+          <video
+            ref={videoRef}
+            className="nodrag"
+            src={data.src}
+            playsInline
+            preload="metadata"
+            onClick={togglePlay}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => {
+              setPlaying(false);
+              setCurrent(0);
+            }}
+            onTimeUpdate={(event) =>
+              setCurrent(event.currentTarget.currentTime)
+            }
+            onLoadedMetadata={(event) =>
+              setDuration(event.currentTarget.duration)
+            }
+            onDoubleClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              openPlayer();
+            }}
+            onError={() => setError('视频格式无法读取')}
+          />
+          {!playing && (
+            <button
+              className="video-center nodrag"
+              onClick={togglePlay}
+              title="播放"
+            >
+              <Play size={20} />
+            </button>
+          )}
+          <div className="video-controls nodrag">
+            <button
+              className="video-mini-button"
+              onClick={togglePlay}
+              title={playing ? '暂停' : '播放'}
+            >
+              {playing ? <Pause size={14} /> : <Play size={14} />}
+            </button>
+            <span className="video-time">
+              {formatTime(current)} / {formatTime(duration)}
+            </span>
+            <input
+              className="video-seek"
+              type="range"
+              min={0}
+              max={duration || 0}
+              step={0.1}
+              value={Math.min(current, duration || 0)}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setCurrent(next);
+                if (videoRef.current) videoRef.current.currentTime = next;
+              }}
+              onClick={(event) => event.stopPropagation()}
+            />
+            <button
+              className="video-mini-button"
+              onClick={openPlayer}
+              title="在内置播放器中放大"
+            >
+              <Maximize2 size={14} />
+            </button>
+          </div>
+          <span className="media-open-hint">双击放大</span>
+          {error && <span className="media-error">{error}</span>}
+        </div>
+      ) : (
+        <div className="video-body">
+          <button className="media-empty nodrag" onClick={chooseFile}>
+            <Film size={26} />
+            <span>选择本地视频</span>
+            <small>也可以把视频拖进来</small>
+          </button>
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="video/*"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          try {
+            const binary = await readBinaryFile(file);
+            updateNodeData(id, { ...data, src: binary.src, name: binary.name });
+          } catch (nextError) {
+            setError(nextError instanceof Error ? nextError.message : '读取失败');
+          }
+        }}
+      />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* UI 布局                                                              */
+/* ------------------------------------------------------------------ */
+
+export const UiNodeView = memo(function UiNodeView({
+  id,
+  data,
+  selected,
+  draggable,
+}: NodeProps<UiNode>) {
+  const openEditor = useUiEditor();
+  const open = () => openEditor(id);
+
+  return (
+    <div
+      className={`node-card ui-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if ((event.target as HTMLElement).closest('button')) return;
+        open();
+      }}
+      title="双击打开 UI 布局设计器"
+    >
+      <NodeResizer
+        minWidth={300}
+        minHeight={220}
+        isVisible={selected && draggable !== false}
+        color="#cf755e"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <LayoutDashboard size={14} />
+        <span>{data.title || 'UI 布局'}</span>
+        <span className="node-badge">
+          {data.device === 'mobile' ? '手机' : '桌面'}
+        </span>
+        <button
+          className="node-action nodrag"
+          onClick={(event) => {
+            event.stopPropagation();
+            open();
+          }}
+          title="打开 UI 布局设计器"
+        >
+          设计
+        </button>
+      </div>
+      <div className="ui-node-body">
+        <UiWireframe data={data} />
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 子画布                                                               */
+/* ------------------------------------------------------------------ */
+
+const MINI_BLOCKS = [
+  { left: '8%', top: '12%', width: '28%', height: '24%', tone: 'honey' },
+  { left: '40%', top: '12%', width: '20%', height: '24%', tone: 'leaf' },
+  { left: '8%', top: '42%', width: '16%', height: '34%', tone: 'sky' },
+  { left: '28%', top: '42%', width: '32%', height: '14%', tone: 'coral' },
+  { left: '28%', top: '60%', width: '22%', height: '16%', tone: 'paper' },
+  { left: '64%', top: '42%', width: '13%', height: '34%', tone: 'plum' },
+];
+
+export const CanvasNodeView = memo(function CanvasNodeView({
+  data,
+  selected,
+}: NodeProps<CanvasNode>) {
+  const openCanvas = useCanvasNav();
+  const open = () => {
+    if (data.ref) openCanvas(data.ref, data.label);
+  };
+
+  return (
+    <div
+      className={`node-card canvas-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        open();
+      }}
+      title={data.ref?.path ?? '尚未关联画布文件'}
+    >
+      <NodeResizer minWidth={260} minHeight={180} isVisible={selected} color="#c9a077" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <LayoutTemplate size={14} />
+        <span>{data.label}</span>
+        <span className="node-badge">子画布</span>
+      </div>
+      <div className="canvas-body nodrag">
+        <div className="canvas-mini">
+          {MINI_BLOCKS.map((block, index) => (
+            <span
+              key={index}
+              className={`mini-block tone-${block.tone}`}
+              style={{
+                left: block.left,
+                top: block.top,
+                width: block.width,
+                height: block.height,
+              }}
+            />
+          ))}
+        </div>
+        <div className="canvas-meta">
+          <span className="canvas-path">
+            {data.ref?.path ?? '未关联项目文件'}
+          </span>
+          <small>
+            {data.nodeCount ?? 0} 个节点 · {data.edgeCount ?? 0} 条连线
+          </small>
+          <button
+            className="node-action"
+            onClick={(event) => {
+              event.stopPropagation();
+              open();
+            }}
+            disabled={!data.ref}
+          >
+            打开画布
+          </button>
+        </div>
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 分组                                                                 */
+/* ------------------------------------------------------------------ */
+
+export const GroupNodeView = memo(function GroupNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<GroupNode>) {
+  const { updateNodeData } = useReactFlow();
+
+  const rename = () => {
+    const next = window.prompt('分组名称', data.label)?.trim();
+    if (next) updateNodeData(id, { label: next });
+  };
+
+  return (
+    <div className={`node-card group-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer
+        minWidth={180}
+        minHeight={120}
+        isVisible={selected}
+        color="#b7a06e"
+      />
+      <div className="group-tag" onDoubleClick={rename} title="拖动移动分组 · 双击重命名">
+        <Frame size={14} />
+        <span>{data.label}</span>
+      </div>
+      <div className="group-body" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* Markdown                                                             */
+/* ------------------------------------------------------------------ */
+
+export const MarkdownNodeView = memo(function MarkdownNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<MarkdownNode>) {
+  const openEditor = useEditor();
+
+  return (
+    <div className={`node-card md-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={240} minHeight={140} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <FileText size={14} />
+        <span>Markdown</span>
+        <button
+          className="node-action nodrag"
+          onClick={() => openEditor(id)}
+          title="打开 Markdown 编辑器"
+        >
+          编辑
+        </button>
+      </div>
+      <div
+        className="md-preview nowheel"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          openEditor(id);
+        }}
+        title="拖动移动 · 双击打开编辑器"
+        dangerouslySetInnerHTML={{ __html: renderMarkdown(data.source) }}
+      />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 3D 预览                                                              */
+/* ------------------------------------------------------------------ */
+
+export const Model3DNodeView = memo(function Model3DNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<Model3DNode>) {
+  const { updateNodeData } = useReactFlow();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<'empty' | 'loading' | 'ready' | 'error'>(
+    data.src ? 'loading' : 'empty',
+  );
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    let disposed = false;
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearAlpha(0);
+    renderer.domElement.className = 'model-canvas';
+    host.appendChild(renderer.domElement);
+
+    /* 小岛 ---------------------------------------------------------- */
+
+    const stage = new THREE.Group();
+    scene.add(stage);
+
+    const subject = new THREE.Group();
+    stage.add(subject);
+
+    const buildDiorama = () => {
+      const grassMaterial = new THREE.MeshStandardMaterial({
+        color: 0x93b96a,
+        roughness: 0.92,
+        flatShading: true,
+      });
+      const dirtMaterial = new THREE.MeshStandardMaterial({
+        color: 0xa97c52,
+        roughness: 0.98,
+        flatShading: true,
+      });
+      const trunkMaterial = new THREE.MeshStandardMaterial({
+        color: 0x8a5a3b,
+        roughness: 0.95,
+        flatShading: true,
+      });
+      const leafMaterial = new THREE.MeshStandardMaterial({
+        color: 0x6f9c55,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      const leafLightMaterial = new THREE.MeshStandardMaterial({
+        color: 0x88b266,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      const creamMaterial = new THREE.MeshStandardMaterial({
+        color: 0xf5e6c8,
+        roughness: 0.85,
+        flatShading: true,
+      });
+      const capMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd9695a,
+        roughness: 0.8,
+        flatShading: true,
+      });
+      const rockMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb9a68c,
+        roughness: 1,
+        flatShading: true,
+      });
+
+      const dirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 0.95, 0.95, 12),
+        dirtMaterial,
+      );
+      dirt.position.y = -0.62;
+      subject.add(dirt);
+
+      const grass = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.58, 1.45, 0.3, 12),
+        grassMaterial,
+      );
+      grass.position.y = -0.02;
+      subject.add(grass);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.16, 0.9, 7),
+        trunkMaterial,
+      );
+      trunk.position.set(0.15, 0.52, 0);
+      subject.add(trunk);
+
+      const foliageSpec = [
+        { radius: 0.64, height: 0.92, y: 1.08, material: leafMaterial },
+        { radius: 0.5, height: 0.76, y: 1.52, material: leafLightMaterial },
+        { radius: 0.35, height: 0.6, y: 1.9, material: leafMaterial },
+      ];
+      for (const { radius, height, y, material } of foliageSpec) {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(radius, height, 7),
+          material,
+        );
+        cone.position.set(0.15, y, 0);
+        subject.add(cone);
+      }
+
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.085, 0.26, 6),
+        creamMaterial,
+      );
+      stem.position.set(-0.86, 0.22, 0.48);
+      subject.add(stem);
+
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+        capMaterial,
+      );
+      cap.scale.y = 0.72;
+      cap.position.set(-0.86, 0.33, 0.48);
+      subject.add(cap);
+
+      for (const [x, z] of [
+        [-0.04, 0.09],
+        [0.07, -0.03],
+        [-0.02, -0.12],
+      ]) {
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.028, 6, 5),
+          creamMaterial,
+        );
+        dot.position.set(-0.86 + x, 0.43, 0.48 + z);
+        subject.add(dot);
+      }
+
+      const rock = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.18, 0),
+        rockMaterial,
+      );
+      rock.position.set(0.96, 0.2, 0.55);
+      subject.add(rock);
+    };
+
+    /* 投影 ---------------------------------------------------------- */
+
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128;
+    const shadowContext = shadowCanvas.getContext('2d');
+    if (shadowContext) {
+      const gradient = shadowContext.createRadialGradient(
+        64,
+        64,
+        4,
+        64,
+        64,
+        62,
+      );
+      gradient.addColorStop(0, 'rgba(90, 62, 38, 0.32)');
+      gradient.addColorStop(1, 'rgba(90, 62, 38, 0)');
+      shadowContext.fillStyle = gradient;
+      shadowContext.fillRect(0, 0, 128, 128);
+    }
+    const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.MeshBasicMaterial({
+        map: shadowTexture,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = -1.12;
+    scene.add(shadow);
+
+    /* 灯光 ---------------------------------------------------------- */
+
+    scene.add(new THREE.HemisphereLight(0xfff6e5, 0x8a6a4a, 1.2));
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.3);
+    keyLight.position.set(4, 6, 5);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xffd9a0, 0.8);
+    fillLight.position.set(-5, 2, -3);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xbfd8ff, 0.6);
+    rimLight.position.set(-2, 3, -5);
+    scene.add(rimLight);
+
+    /* 取景：按节点实际比例把主体装进视口 ----------------------------- */
+
+    const frameCamera = () => {
+      subject.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(subject);
+      if (bounds.isEmpty()) return;
+      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+      const targetPoint = sphere.center.clone();
+      const radius = Math.max(sphere.radius, 0.6);
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const fitHeight = radius / Math.sin(fov / 2);
+      const fitWidth =
+        radius /
+        Math.sin(Math.atan(Math.tan(fov / 2) * Math.max(camera.aspect, 0.2)));
+      const distance = Math.max(fitHeight, fitWidth) * 0.94;
+      const direction = new THREE.Vector3(0.82, 0.55, 1).normalize();
+      camera.position
+        .copy(targetPoint)
+        .add(direction.multiplyScalar(distance));
+      camera.lookAt(targetPoint);
+      camera.updateProjectionMatrix();
+    };
+
+    /* 载入内容 ------------------------------------------------------ */
+
+    const load = async () => {
+      if (!data.src) {
+        buildDiorama();
+        setStatus('empty');
+        frameCamera();
+        return;
+      }
+
+      setStatus('loading');
+      setError('');
+      try {
+        const loader = new GLTFLoader();
+        const gltf = await loader.loadAsync(data.src);
+        if (disposed) return;
+
+        const model = gltf.scene;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const maxDimension = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 2.6 / maxDimension;
+        model.scale.setScalar(scale);
+        model.updateMatrixWorld(true);
+        box.setFromObject(model);
+        const center = box.getCenter(new THREE.Vector3());
+        model.position.sub(center);
+        subject.add(model);
+        setStatus('ready');
+        frameCamera();
+      } catch {
+        if (disposed) return;
+        buildDiorama();
+        setStatus('error');
+        setError('模型读取失败');
+        frameCamera();
+      }
+    };
+
+    void load();
+
+    /* 拖拽旋转 ------------------------------------------------------ */
+
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    const onPointerDown = (event: PointerEvent) => {
+      event.stopPropagation();
+      dragging = true;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      try {
+        renderer.domElement.setPointerCapture(event.pointerId);
+      } catch {
+        // 合成事件没有活跃指针，忽略。
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      stage.rotation.y += (event.clientX - lastX) * 0.01;
+      stage.rotation.x = Math.max(
+        -0.5,
+        Math.min(0.5, stage.rotation.x + (event.clientY - lastY) * 0.006),
+      );
+      lastX = event.clientX;
+      lastY = event.clientY;
+    };
+    const onPointerUp = () => {
+      dragging = false;
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    /* 尺寸 ---------------------------------------------------------- */
+
+    const resize = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (!width || !height) return;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      frameCamera();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
+    /* 动画 ---------------------------------------------------------- */
+
+    let frame = 0;
+    let lastTime = performance.now();
+    const animate = (now: number) => {
+      frame = requestAnimationFrame(animate);
+      const delta = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      if (!dragging) stage.rotation.y += delta * 0.32;
+      stage.position.y = Math.sin(now * 0.0009) * 0.035;
+      renderer.render(scene, camera);
+    };
+    frame = requestAnimationFrame(animate);
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      scene.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          const material = child.material;
+          if (Array.isArray(material)) {
+            material.forEach((item) => item.dispose());
+          } else {
+            material.dispose();
+          }
+        }
+      });
+      shadowTexture.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, [data.src]);
+
+  const applyModelFile = async (file: File) => {
+    try {
+      const binary = await readBinaryFile(file);
+      updateNodeData(id, {
+        ...data,
+        label: file.name,
+        name: file.name,
+        src: binary.src,
+      });
+    } catch (nextError) {
+      setError(
+        nextError instanceof Error ? nextError.message : '模型读取失败',
+      );
+    }
+  };
+
+  return (
+    <div className={`node-card model-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={280} minHeight={220} isVisible={selected} color="#c9a077" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Box size={14} />
+        <span>{data.name || data.label}</span>
+        <button
+          className="node-action nodrag"
+          onClick={() => fileRef.current?.click()}
+          title={data.src ? '替换成另一个 GLB' : '载入本地 GLB / glTF 模型'}
+        >
+          {data.src ? '换模型' : '载入 GLB'}
+        </button>
+      </div>
+      <div
+        ref={hostRef}
+        className="model-host nodrag"
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+          }
+        }}
+        onDrop={(event) => {
+          const file = [...event.dataTransfer.files].find(
+            (item) => mediaKindOfFile(item) === 'model',
+          );
+          if (!file) return;
+          event.preventDefault();
+          event.stopPropagation();
+          void applyModelFile(file);
+        }}
+      >
+        <span className={`model-tip ${status === 'error' ? 'is-error' : ''}`}>
+          {status === 'loading'
+            ? '正在加载模型…'
+            : status === 'error'
+              ? error || '模型读取失败 · 显示示例小岛'
+              : status === 'ready'
+                ? data.name || '拖拽旋转 · 滚轮缩放画布'
+                : '拖入 .glb 或点「载入 GLB」'}
+        </span>
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void applyModelFile(file);
+        }}
+      />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 2D 关卡                                                              */
+/* ------------------------------------------------------------------ */
+
+const LEVEL_MAP = [
+  '####################',
+  '#....T.....~~~~....#',
+  '#..........~~~~....#',
+  '#..####....~~~~..T.#',
+  '#..#..#...........#.#',
+  '#..#..#..=====....#.#',
+  '#..####..=...=....#.#',
+  '#........=...=......#',
+  '#...T....=====..###.#',
+  '#................#..#',
+  '#....~~~~........#..#',
+  '#....~~~~...........#',
+  '####################',
+];
+
+const DEFAULT_ROLE: Record<string, string> = {
+  '#': 'stone',
+  '.': 'grass',
+  '~': 'water',
+  '=': 'path',
+  T: 'tree',
+};
+
+const ROLE_COLORS: Record<string, string> = {
+  stone: '#a89377',
+  frame: '#a89377',
+  grass: '#a9c487',
+  canvas: '#a9c487',
+  water: '#8fc0cf',
+  info: '#8fc0cf',
+  path: '#d9b98a',
+  panel: '#d9b98a',
+  tree: '#a6c185',
+  accent: '#e8b56a',
+  spawn: '#e8b56a',
+  note: '#d9695a',
+  memory: '#e2a94a',
+};
+
+export const Level2DNodeView = memo(function Level2DNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<Level2DNode>) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { updateNodeData } = useReactFlow();
+  const [error, setError] = useState('');
+
+  const chooseFile = () => fileRef.current?.click();
+  const applyLevelFile = async (file: File) => {
+    try {
+      const parsed = parseLevelText(
+        await file.text(),
+        file.name.replace(/\.(glevel\.)?json$/i, ''),
+      );
+      if (!parsed) {
+        setError('需要 rows / legend 格式的地图 JSON');
+        return;
+      }
+      setError('');
+      updateNodeData(id, {
+        label: parsed.label,
+        rows: parsed.rows,
+        legend: parsed.legend,
+      });
+    } catch {
+      setError('读取地图文件失败');
+    }
+  };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const host = canvas?.parentElement;
+    if (!canvas || !host) return;
+
+    const draw = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (!width || !height) return;
+
+      const dpr = Math.min(window.devicePixelRatio, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const backdrop = ctx.createLinearGradient(0, 0, 0, height);
+      backdrop.addColorStop(0, '#f7edd9');
+      backdrop.addColorStop(1, '#efdfc4');
+      ctx.fillStyle = backdrop;
+      ctx.fillRect(0, 0, width, height);
+
+      /* 纸张纹理：几道很淡的斜线 */
+      ctx.strokeStyle = 'rgba(120, 92, 60, 0.035)';
+      ctx.lineWidth = 1;
+      for (let i = -height; i < width; i += 14) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + height, height);
+        ctx.stroke();
+      }
+
+      const mapRows = data.rows?.length ? data.rows : LEVEL_MAP;
+      const legend = data.legend ?? {};
+      const roleOf = (cell: string) => legend[cell] ?? DEFAULT_ROLE[cell] ?? '';
+
+      const cols = Math.max(...mapRows.map((row) => row.length), 1);
+      const rows = mapRows.length;
+      const tile = Math.min(width / cols, height / rows);
+      const offsetX = (width - tile * cols) / 2;
+      const offsetY = (height - tile * rows) / 2;
+
+      const mapWidth = tile * cols;
+      const mapHeight = tile * rows;
+      const inset = Math.min(tile * 0.03, 0.8);
+      const radius = Math.min(tile * 0.24, 4);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(90, 66, 42, 0.18)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = '#a8c487';
+      ctx.beginPath();
+      ctx.roundRect(offsetX - 5, offsetY - 5, mapWidth + 10, mapHeight + 10, 8);
+      ctx.fill();
+      ctx.restore();
+
+      mapRows.forEach((row, y) => {
+        [...row].forEach((cell, x) => {
+          if (cell === ' ') return;
+          const role = roleOf(cell);
+          const px = offsetX + x * tile + inset;
+          const py = offsetY + y * tile + inset;
+          const size = tile - inset * 2;
+          const cx = px + size / 2;
+          const cy = py + size / 2;
+
+          let base = ROLE_COLORS[role] ?? '#c9b79a';
+          if (role === 'grass' || role === 'canvas') {
+            base = (x + y) % 2 === 0 ? '#abc78a' : '#a4c083';
+          }
+
+          ctx.fillStyle = base;
+          ctx.beginPath();
+          if (role === 'grass' || role === 'canvas') {
+            ctx.rect(offsetX + x * tile, offsetY + y * tile, tile + 0.4, tile + 0.4);
+          } else {
+            ctx.roundRect(px, py, size, size, radius);
+          }
+          ctx.fill();
+
+          if (role === 'stone' || role === 'frame') {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(px + 1.8, py + 1.8, size - 3.6, size * 0.42, radius * 0.7);
+            ctx.stroke();
+          }
+
+          if (role === 'water' || role === 'info') {
+            ctx.strokeStyle = 'rgba(232, 249, 252, 0.75)';
+            ctx.lineWidth = Math.max(1, tile * 0.055);
+            for (const dy of [-0.16, 0.14]) {
+              ctx.beginPath();
+              ctx.moveTo(cx - size * 0.24, cy + size * dy);
+              ctx.quadraticCurveTo(
+                cx - size * 0.08,
+                cy + size * (dy - 0.1),
+                cx + size * 0.06,
+                cy + size * dy,
+              );
+              ctx.quadraticCurveTo(
+                cx + size * 0.18,
+                cy + size * (dy + 0.1),
+                cx + size * 0.26,
+                cy + size * dy,
+              );
+              ctx.stroke();
+            }
+          }
+
+          if (role === 'path' || role === 'panel') {
+            ctx.strokeStyle = 'rgba(146, 108, 64, 0.55)';
+            ctx.lineWidth = 1;
+            for (const dy of [-0.18, 0.18]) {
+              ctx.beginPath();
+              ctx.moveTo(px + size * 0.18, cy + size * dy);
+              ctx.lineTo(px + size * 0.82, cy + size * dy);
+              ctx.stroke();
+            }
+          }
+
+          if (role === 'tree') {
+            ctx.fillStyle = '#8a5a3b';
+            ctx.beginPath();
+            ctx.roundRect(
+              cx - size * 0.055,
+              cy + size * 0.02,
+              size * 0.11,
+              size * 0.3,
+              size * 0.05,
+            );
+            ctx.fill();
+
+            const leaves = [
+              { r: 0.27, dx: 0, dy: -0.04, tone: '#7fae67' },
+              { r: 0.2, dx: -0.16, dy: 0.1, tone: '#6d9a58' },
+              { r: 0.18, dx: 0.16, dy: 0.1, tone: '#74a35c' },
+            ];
+            for (const leaf of leaves) {
+              ctx.fillStyle = leaf.tone;
+              ctx.beginPath();
+              ctx.arc(
+                cx + size * leaf.dx,
+                cy + size * (leaf.dy - 0.05),
+                size * leaf.r,
+                0,
+                Math.PI * 2,
+              );
+              ctx.fill();
+            }
+          }
+
+          if (role === 'accent' || role === 'spawn') {
+            ctx.fillStyle = 'rgba(255, 250, 240, 0.9)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, size * 0.24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#cf755e';
+            ctx.beginPath();
+            ctx.arc(cx, cy, size * 0.14, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (role === 'note' || role === 'memory') {
+            const points = 4;
+            ctx.fillStyle = role === 'memory' ? '#f6c965' : '#d9695a';
+            ctx.beginPath();
+            for (let index = 0; index < points * 2; index += 1) {
+              const r = index % 2 === 0 ? size * 0.24 : size * 0.1;
+              const angle = -Math.PI / 2 + (index * Math.PI) / points;
+              const px2 = cx + Math.cos(angle) * r;
+              const py2 = cy + Math.sin(angle) * r;
+              if (index === 0) ctx.moveTo(px2, py2);
+              else ctx.lineTo(px2, py2);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+      });
+
+      ctx.strokeStyle = 'rgba(122, 93, 61, 0.3)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(offsetX - 5, offsetY - 5, mapWidth + 10, mapHeight + 10, 8);
+      ctx.stroke();
+    };
+
+    const observer = new ResizeObserver(draw);
+    observer.observe(host);
+    draw();
+
+    return () => observer.disconnect();
+  }, [data.rows, data.legend]);
+
+  return (
+    <div className={`node-card level-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer minWidth={280} minHeight={200} isVisible={selected} color="#cf755e" />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Layers size={14} />
+        <span>{data.label}</span>
+        <span className="node-badge">瓦片</span>
+        <button
+          className="node-action nodrag"
+          onClick={chooseFile}
+          title="替换 2D 地图"
+        >
+          换地图
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,.glevel.json,application/json"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void applyLevelFile(file);
+            event.target.value = '';
+          }}
+        />
+      </div>
+      {error && <p className="level-error">{error}</p>}
+      <div
+        className="level-host"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          chooseFile();
+        }}
+        title="双击替换地图"
+      >
+        <canvas ref={canvasRef} />
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+
+function wrapNode<T>(component: ComponentType<T>) {
+  return withNodeMeta(component as unknown as ComponentType<NodeProps>);
+}
+
+export const nodeTypes = {
+  text: wrapNode(TextNodeView),
+  note: wrapNode(NoteNodeView),
+  image: wrapNode(ImageNodeView),
+  markdown: wrapNode(MarkdownNodeView),
+  model3d: wrapNode(Model3DNodeView),
+  level2d: wrapNode(Level2DNodeView),
+  audio: wrapNode(AudioNodeView),
+  video: wrapNode(VideoNodeView),
+  canvas: wrapNode(CanvasNodeView),
+  group: wrapNode(GroupNodeView),
+  ui: wrapNode(UiNodeView),
+  flow: wrapNode(FlowNodeView),
+  dialogue: wrapNode(DialogueNodeView),
+  skilltree: wrapNode(SkillTreeNodeView),
+  worldmap: wrapNode(WorldMapNodeView),
+  datatable: wrapNode(DataTableNodeView),
+  timeline: wrapNode(TimelineNodeView),
+  character: wrapNode(SheetNodeView),
+  quest: wrapNode(SheetNodeView),
+  item: wrapNode(SheetNodeView),
+  userstory: wrapNode(SheetNodeView),
+  api: wrapNode(SheetNodeView),
+  testcase: wrapNode(SheetNodeView),
+  custom: wrapNode(SheetNodeView),
+  loop: wrapNode(DiagramNodeView),
+  relationship: wrapNode(DiagramNodeView),
+  architecture: wrapNode(DiagramNodeView),
+  statemachine: wrapNode(DiagramNodeView),
+  erd: wrapNode(DiagramNodeView),
+  userflow: wrapNode(DiagramNodeView),
+  componenttree: wrapNode(DiagramNodeView),
+  formula: wrapNode(FormulaNodeView),
+} as NodeTypes;

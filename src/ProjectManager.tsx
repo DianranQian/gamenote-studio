@@ -1,0 +1,225 @@
+import {
+  Check,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { GameProject } from './lib/project';
+import {
+  SAMPLE_FOLDER,
+  SAMPLE_TITLE,
+  displayProjectName,
+} from './lib/sample';
+
+type ProjectManagerProps = {
+  projects: GameProject[];
+  activeId: string | null;
+  busy: boolean;
+  onAddFolder: () => void;
+  onSelect: (id: string) => void;
+  onReauthorize: (id: string) => void;
+  onRemove: (id: string) => void;
+  onGenerate: (id: string) => void;
+  onClose: () => void;
+};
+
+export function ProjectManager({
+  projects,
+  activeId,
+  busy,
+  onAddFolder,
+  onSelect,
+  onReauthorize,
+  onRemove,
+  onGenerate,
+  onClose,
+}: ProjectManagerProps) {
+  const sample = projects.find((project) => project.name === SAMPLE_FOLDER) ?? null;
+
+  return (
+    <div
+      className="manager-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section className="project-manager" role="dialog" aria-label="项目管理">
+        <header className="manager-head">
+          <div>
+            <strong>项目管理</strong>
+            <span>接入本地文件夹，资源原地读取，不复制。</span>
+          </div>
+          <button className="icon-button" onClick={onClose} title="关闭项目管理">
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="manager-body">
+          <div className="sample-card">
+            <div className="sample-mark">
+              <Sparkles size={18} />
+            </div>
+            <div className="sample-copy">
+              <strong>{SAMPLE_TITLE}</strong>
+              <span className="sample-folder">{SAMPLE_FOLDER}</span>
+              <p>
+                用游戏手记设计游戏手记。产品愿景、交互、视觉、架构、桌面化计划，
+                以及品牌模型、主题音乐和氛围参考，都放在这个文件夹里。
+              </p>
+            </div>
+            <div className="sample-actions">
+              {!sample ? (
+                <button className="primary-button" onClick={onAddFolder} disabled={busy}>
+                  {busy ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <FolderOpen size={14} />
+                  )}
+                  接入示例文件夹
+                </button>
+              ) : !sample.authorized ? (
+                <button
+                  className="primary-button"
+                  onClick={() => onReauthorize(sample.id)}
+                  disabled={busy}
+                >
+                  {busy ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <ShieldAlert size={14} />
+                  )}
+                  重新授权
+                </button>
+              ) : (
+                <button
+                  className="primary-button"
+                  onClick={() => onGenerate(sample.id)}
+                  disabled={busy}
+                >
+                  {busy ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <Sparkles size={14} />
+                  )}
+                  生成示例画布
+                </button>
+              )}
+              {!sample && (
+                <small>选择「软件开发 / GameStudioDesign」文件夹</small>
+              )}
+            </div>
+          </div>
+
+          <div className="manager-section-title">
+            <span>已接入的项目</span>
+            <em>{projects.length}</em>
+          </div>
+
+          <div className="manager-list">
+            {projects.map((project) => {
+              const active = project.id === activeId;
+              return (
+                <article
+                  key={project.id}
+                  className={`manager-item ${active ? 'active' : ''} ${
+                    project.authorized ? '' : 'locked'
+                  }`}
+                >
+                  <div className="manager-item-icon">
+                    {project.authorized ? (
+                      <FolderOpen size={18} />
+                    ) : (
+                      <ShieldAlert size={18} />
+                    )}
+                  </div>
+                  <div className="manager-item-main">
+                    <div className="manager-item-title">
+                      <strong title={displayProjectName(project)}>
+                        {displayProjectName(project)}
+                      </strong>
+                      {active && (
+                        <span className="manager-active">
+                          <Check size={10} /> 当前
+                        </span>
+                      )}
+                      {!project.authorized && (
+                        <span className="manager-locked">待授权</span>
+                      )}
+                    </div>
+                    <span className="manager-item-path">
+                      <Folder size={11} />
+                      {project.name}
+                    </span>
+                    <span className="manager-item-meta">
+                      {project.authorized
+                        ? `${project.fileCount} 个文件 · 忽略 ${project.ignoredCount} 个编译/缓存项`
+                        : '浏览器已收回读取权限'}
+                    </span>
+                  </div>
+                  <div className="manager-item-actions">
+                    {project.authorized ? (
+                      <>
+                        {!active && (
+                          <button
+                            className="mini-button"
+                            onClick={() => onSelect(project.id)}
+                          >
+                            设为当前
+                          </button>
+                        )}
+                        <button
+                          className="mini-button accent"
+                          onClick={() => onGenerate(project.id)}
+                          disabled={busy}
+                        >
+                          <Sparkles size={11} />
+                          生成画布
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="mini-button"
+                        onClick={() => onReauthorize(project.id)}
+                        disabled={busy}
+                      >
+                        <RefreshCw size={11} />
+                        重新授权
+                      </button>
+                    )}
+                    <button
+                      className="mini-button danger"
+                      onClick={() => onRemove(project.id)}
+                      title="断开这个文件夹"
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+
+            <button className="manager-add" onClick={onAddFolder} disabled={busy}>
+              {busy ? (
+                <Loader2 size={16} className="spin" />
+              ) : (
+                <FolderPlus size={16} />
+              )}
+              添加另一个项目文件夹
+            </button>
+          </div>
+
+          <p className="manager-foot">
+            文件夹句柄保存在本地 IndexedDB；下次打开会尝试恢复并查询读取权限。
+            桌面版会改为原生目录选择，不再需要浏览器授权。
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

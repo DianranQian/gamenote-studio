@@ -1,0 +1,258 @@
+/* ------------------------------------------------------------------ */
+/* 从项目文件夹生成一张「设计总览」画布。                                  */
+/* 这是自举的关键：示例画布不是写死的数据，而是真实文件的排版。              */
+/* ------------------------------------------------------------------ */
+
+import {
+  readAsset,
+  type AssetPayload,
+  type GameProject,
+  type ProjectEntry,
+  type ProjectFile,
+} from './project';
+import {
+  NOTE_COLORS,
+  createNode,
+  type AppEdge,
+  type AppNode,
+  type NodeKind,
+} from '../types';
+
+export const SAMPLE_FOLDER = 'GameStudioDesign';
+export const SAMPLE_TITLE = '游戏手记 · 自举设计';
+
+export function withSampleAlias(project: GameProject): GameProject {
+  if (project.name !== SAMPLE_FOLDER) return project;
+  return { ...project, alias: SAMPLE_TITLE };
+}
+
+export function displayProjectName(project: GameProject): string {
+  return project.alias ?? project.name;
+}
+
+const SAMPLE_PATHS = {
+  vision: 'docs/产品愿景.md',
+  interaction: 'docs/交互设计.md',
+  visual: 'docs/视觉语言.md',
+  architecture: 'docs/技术架构.md',
+  desktop: 'docs/桌面化.md',
+  principles: 'notes/设计原则.txt',
+  layout: 'levels/工作台布局.glevel.json',
+  image: 'assets/images/视觉语言.svg',
+  model: 'assets/models/brand-book.glb',
+  audio: 'assets/audio/界面主题.wav',
+  video: 'assets/video/氛围参考.mp4',
+};
+
+function collectFiles(entries: ProjectEntry[]): ProjectFile[] {
+  const files: ProjectFile[] = [];
+  for (const entry of entries) {
+    if (entry.kind === 'file') files.push(entry);
+    else files.push(...collectFiles(entry.children));
+  }
+  return files;
+}
+
+function pickFile(
+  files: ProjectFile[],
+  path: string,
+  kind: ProjectFile['assetKind'],
+): ProjectFile | null {
+  return (
+    files.find((file) => file.path === path) ??
+    files.find((file) => file.assetKind === kind) ??
+    null
+  );
+}
+
+type NodeSpec = {
+  file: ProjectFile | null;
+  kind: NodeKind;
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+};
+
+function payloadToData(
+  kind: NodeKind,
+  payload: AssetPayload,
+  file: ProjectFile,
+): Record<string, unknown> | null {
+  switch (payload.kind) {
+    case 'image':
+      return { src: payload.src, alt: payload.alt };
+    case 'text':
+      if (kind === 'markdown') return { source: payload.text, editing: false };
+      if (kind === 'note') {
+        return { text: payload.text, color: NOTE_COLORS[0] };
+      }
+      return {
+        title: file.name.replace(/\.[^.]+$/, ''),
+        body: payload.text,
+      };
+    case 'model':
+      return { label: payload.name, name: payload.name, src: payload.src };
+    case 'audio':
+      return { name: payload.name, src: payload.src };
+    case 'video':
+      return { name: payload.name, src: payload.src };
+    case 'level':
+      return {
+        label: payload.name,
+        rows: payload.rows,
+        legend: payload.legend,
+      };
+    default:
+      return null;
+  }
+}
+
+async function buildNode(
+  project: GameProject,
+  spec: NodeSpec,
+): Promise<AppNode | null> {
+  if (!spec.file) return null;
+  try {
+    const payload = await readAsset(spec.file);
+    const data = payloadToData(spec.kind, payload, spec.file);
+    if (!data) return null;
+    const base = createNode(spec.kind, spec.position);
+    return {
+      ...base,
+      style: { ...spec.size },
+      data: {
+        ...base.data,
+        ...data,
+        ref: { projectId: project.id, path: spec.file.path },
+      },
+    } as AppNode;
+  } catch {
+    return null;
+  }
+}
+
+function connect(source: AppNode | null, target: AppNode | null): AppEdge[] {
+  if (!source || !target) return [];
+  return [
+    {
+      id: `e-${source.id}-${target.id}`,
+      source: source.id,
+      target: target.id,
+      type: 'smoothstep',
+    },
+  ];
+}
+
+export async function buildSampleCanvas(
+  project: GameProject,
+): Promise<{ nodes: AppNode[]; edges: AppEdge[] } | null> {
+  const files = collectFiles(project.entries);
+  if (!files.length) return null;
+
+  const vision = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.vision, 'markdown'),
+    kind: 'markdown',
+    position: { x: 80, y: 80 },
+    size: { width: 460, height: 340 },
+  });
+
+  const principles = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.principles, 'code'),
+    kind: 'note',
+    position: { x: 580, y: 96 },
+    size: { width: 330, height: 268 },
+  });
+
+  const visual = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.visual, 'markdown'),
+    kind: 'markdown',
+    position: { x: 960, y: 80 },
+    size: { width: 420, height: 300 },
+  });
+
+  const image = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.image, 'image'),
+    kind: 'image',
+    position: { x: 1420, y: 80 },
+    size: { width: 420, height: 340 },
+  });
+
+  const interaction = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.interaction, 'markdown'),
+    kind: 'markdown',
+    position: { x: 80, y: 470 },
+    size: { width: 460, height: 340 },
+  });
+
+  const model = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.model, 'model'),
+    kind: 'model3d',
+    position: { x: 580, y: 414 },
+    size: { width: 400, height: 350 },
+  });
+
+  const layout = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.layout, 'level'),
+    kind: 'level2d',
+    position: { x: 1020, y: 430 },
+    size: { width: 440, height: 320 },
+  });
+
+  const architecture = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.architecture, 'markdown'),
+    kind: 'markdown',
+    position: { x: 1500, y: 450 },
+    size: { width: 440, height: 340 },
+  });
+
+  const audio = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.audio, 'audio'),
+    kind: 'audio',
+    position: { x: 580, y: 820 },
+    size: { width: 360, height: 180 },
+  });
+
+  const video = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.video, 'video'),
+    kind: 'video',
+    position: { x: 980, y: 800 },
+    size: { width: 420, height: 300 },
+  });
+
+  const desktop = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.desktop, 'markdown'),
+    kind: 'markdown',
+    position: { x: 1460, y: 840 },
+    size: { width: 440, height: 320 },
+  });
+
+  const nodes = [
+    vision,
+    principles,
+    visual,
+    image,
+    interaction,
+    model,
+    layout,
+    architecture,
+    audio,
+    video,
+    desktop,
+  ].filter((node): node is AppNode => Boolean(node));
+
+  if (!nodes.length) return null;
+
+  const edges = [
+    ...connect(vision, principles),
+    ...connect(vision, interaction),
+    ...connect(vision, visual),
+    ...connect(vision, architecture),
+    ...connect(vision, desktop),
+    ...connect(visual, image),
+    ...connect(interaction, model),
+    ...connect(interaction, layout),
+    ...connect(interaction, audio),
+    ...connect(interaction, video),
+  ];
+
+  return { nodes, edges };
+}

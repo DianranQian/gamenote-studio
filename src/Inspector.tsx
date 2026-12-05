@@ -1,0 +1,599 @@
+import { useRef } from 'react';
+import type { Edge } from '@xyflow/react';
+import { ArrowLeftRight, Copy, Image as ImageIcon, Trash2, X } from 'lucide-react';
+import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
+import {
+  NOTE_COLORS,
+  NODE_LABELS,
+  type AppNode,
+  type AudioData,
+  type GroupData,
+  type ImageData,
+  type MarkdownData,
+  type Model3DData,
+  type NoteData,
+  type TextData,
+  type VideoData,
+} from './types';
+import { readImageFile } from './lib/image';
+
+type InspectorProps = {
+  node: AppNode | null;
+  layoutLocked: boolean;
+  onClose: () => void;
+  onData: (id: string, patch: Record<string, unknown>) => void;
+  onPosition: (id: string, position: { x: number; y: number }) => void;
+  onSize: (id: string, size: { width: number; height: number }) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  selectedEdges?: Edge[];
+  edgeVisual?: EdgeVisual;
+  edgeSource?: string;
+  edgeTarget?: string;
+  edgeHasReverse?: boolean;
+  edgePairLabel?: string;
+  onEdgeVisual?: (patch: Partial<EdgeVisual>) => void;
+  onEdgeLabel?: (label: string) => void;
+  onEdgePairLabel?: (label: string) => void;
+  onToggleEdgePair?: () => void;
+  onDeleteEdges?: () => void;
+};
+
+const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
+  { id: 'curve', label: '曲线', path: 'M2 14 C 10 2, 22 2, 30 14' },
+  { id: 'step', label: '折线', path: 'M2 14 L12 14 L12 4 L30 4' },
+  { id: 'straight', label: '直线', path: 'M2 14 L30 4' },
+];
+
+const EDGE_ARROWS: { id: EdgeArrow; label: string }[] = [
+  { id: 'none', label: '无' },
+  { id: 'end', label: '单向' },
+  { id: 'both', label: '两端' },
+];
+
+type EdgeInspectorProps = {
+  edges: Edge[];
+  visual: EdgeVisual;
+  source?: string;
+  target?: string;
+  hasReverse: boolean;
+  pairLabel: string;
+  layoutLocked: boolean;
+  onVisual: (patch: Partial<EdgeVisual>) => void;
+  onLabel: (label: string) => void;
+  onPairLabel: (label: string) => void;
+  onTogglePair: () => void;
+  onDelete: () => void;
+};
+
+function EdgeInspector({
+  edges,
+  visual,
+  source,
+  target,
+  hasReverse,
+  pairLabel,
+  layoutLocked,
+  onVisual,
+  onLabel,
+  onPairLabel,
+  onTogglePair,
+  onDelete,
+}: EdgeInspectorProps) {
+  const single = edges.length === 1;
+  const label = single && typeof edges[0].label === 'string' ? edges[0].label : '';
+
+  return (
+    <>
+      <div className="inspector-section">
+        <div className="inspector-type">
+          <span className="type-dot" />
+          <strong>连线</strong>
+          <code>
+            {edges.length > 1
+              ? `${edges.length} 条`
+              : (edges[0]?.id ?? '').slice(0, 14)}
+          </code>
+        </div>
+        {single && source && target && (
+          <p className="inspector-hint edge-endpoints">
+            {source} → {target}
+          </p>
+        )}
+      </div>
+
+      <div className="inspector-section">
+        <div className="inspector-label">线型</div>
+        <div className="edge-shape-row">
+          {EDGE_SHAPES.map((shape) => (
+            <button
+              key={shape.id}
+              className={`edge-shape ${visual.shape === shape.id ? 'active' : ''}`}
+              onClick={() => onVisual({ shape: shape.id })}
+              title={shape.label}
+            >
+              <svg viewBox="0 0 32 18" aria-hidden>
+                <path d={shape.path} />
+              </svg>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="inspector-section">
+        <div className="inspector-label">箭头</div>
+        <div className="edge-shape-row">
+          {EDGE_ARROWS.map((arrow) => (
+            <button
+              key={arrow.id}
+              className={`edge-shape wide ${visual.arrow === arrow.id ? 'active' : ''}`}
+              onClick={() => onVisual({ arrow: arrow.id })}
+              title={arrow.label}
+            >
+              {arrow.label}
+            </button>
+          ))}
+        </div>
+        <label className="field edge-check">
+          <input
+            type="checkbox"
+            checked={visual.dashed}
+            onChange={(event) => onVisual({ dashed: event.target.checked })}
+          />
+          <span>虚线</span>
+        </label>
+        <label className="field">
+          <span>粗细 · {visual.width}px</span>
+          <input
+            type="range"
+            min={1}
+            max={6}
+            step={0.5}
+            value={visual.width}
+            onChange={(event) => onVisual({ width: Number(event.target.value) })}
+          />
+        </label>
+      </div>
+
+      {single && (
+        <div className="inspector-section">
+          <div className="inspector-label">文字</div>
+          <TextField label="连线文字" value={label} onChange={onLabel} />
+          <div className="edge-pair-block">
+            <div className="edge-pair-head">
+              <span>双向成对</span>
+              <button
+                className={hasReverse ? 'active' : ''}
+                disabled={layoutLocked}
+                onClick={onTogglePair}
+              >
+                <ArrowLeftRight size={13} />
+                {hasReverse ? '已双向' : '生成反线'}
+              </button>
+            </div>
+            {hasReverse ? (
+              <TextField
+                label="中间关系名"
+                value={pairLabel}
+                onChange={onPairLabel}
+              />
+            ) : (
+              <p className="edge-pair-hint">
+                生成后两条线分开弯曲；中间写关系名，两条线上仍可各自写方向文字。
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="inspector-actions">
+        <button
+          className="danger-button"
+          onClick={onDelete}
+          disabled={layoutLocked}
+          title={layoutLocked ? '布局已锁定，先解锁再删除' : undefined}
+        >
+          <Trash2 size={14} />
+          删除连线
+        </button>
+      </div>
+    </>
+  );
+}
+
+function TextField({
+  label,
+  value,
+  onChange,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  multiline?: boolean;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea
+          className="field-area"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </label>
+  );
+}
+
+export function Inspector({
+  node,
+  layoutLocked,
+  onClose,
+  onData,
+  onPosition,
+  onSize,
+  onDuplicate,
+  onDelete,
+  selectedEdges = [],
+  edgeVisual,
+  edgeSource,
+  edgeTarget,
+  edgeHasReverse = false,
+  edgePairLabel = '',
+  onEdgeVisual,
+  onEdgeLabel,
+  onEdgePairLabel,
+  onToggleEdgePair,
+  onDeleteEdges,
+}: InspectorProps) {
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const width = Math.round(
+    node?.measured?.width ?? Number(node?.style?.width ?? 0),
+  );
+  const height = Math.round(
+    node?.measured?.height ?? Number(node?.style?.height ?? 0),
+  );
+
+  return (
+    <aside className="inspector">
+      <div className="inspector-head">
+        <strong>检查器</strong>
+        <button className="icon-button" onClick={onClose} title="收起检查器">
+          <X size={16} />
+        </button>
+      </div>
+
+      {node ? (
+        <>
+          <div className="inspector-section">
+            <div className="inspector-type">
+              <span className="type-dot" />
+              <strong>{NODE_LABELS[node.type ?? 'text']}</strong>
+              <code>{node.id.slice(0, 14)}</code>
+            </div>
+          </div>
+
+          <div className="inspector-section">
+            <div className="inspector-label">位置与尺寸</div>
+            <div className="field-row">
+              <label className="field">
+                <span>X</span>
+                <input
+                  type="number"
+                  value={Math.round(node.position.x)}
+                  disabled={layoutLocked}
+                  onChange={(event) =>
+                    onPosition(node.id, {
+                      x: Number(event.target.value),
+                      y: node.position.y,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Y</span>
+                <input
+                  type="number"
+                  value={Math.round(node.position.y)}
+                  disabled={layoutLocked}
+                  onChange={(event) =>
+                    onPosition(node.id, {
+                      x: node.position.x,
+                      y: Number(event.target.value),
+                    })
+                  }
+                />
+              </label>
+            </div>
+            <div className="field-row">
+              <label className="field">
+                <span>宽</span>
+                <input
+                  type="number"
+                  value={width}
+                  disabled={layoutLocked}
+                  onChange={(event) =>
+                    onSize(node.id, {
+                      width: Number(event.target.value),
+                      height,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>高</span>
+                <input
+                  type="number"
+                  value={height}
+                  disabled={layoutLocked}
+                  onChange={(event) =>
+                    onSize(node.id, {
+                      width,
+                      height: Number(event.target.value),
+                    })
+                  }
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="inspector-section">
+            <div className="inspector-label">内容</div>
+            {node.type === 'group' && (
+              <TextField
+                label="分组名称"
+                value={(node.data as GroupData).label}
+                onChange={(value) => onData(node.id, { label: value })}
+              />
+            )}
+            {node.type === 'text' && (
+              <>
+                <TextField
+                  label="标题"
+                  value={(node.data as TextData).title}
+                  onChange={(value) => onData(node.id, { title: value })}
+                />
+                <TextField
+                  label="正文"
+                  value={(node.data as TextData).body}
+                  onChange={(value) => onData(node.id, { body: value })}
+                  multiline
+                />
+              </>
+            )}
+            {node.type === 'note' && (
+              <>
+                <TextField
+                  label="便签内容"
+                  value={(node.data as NoteData).text}
+                  onChange={(value) => onData(node.id, { text: value })}
+                  multiline
+                />
+                <div className="field">
+                  <span>颜色</span>
+                  <div className="swatches">
+                    {NOTE_COLORS.map((color) => (
+                      <button
+                        key={color}
+                        className={`swatch ${
+                          (node.data as NoteData).color === color ? 'active' : ''
+                        }`}
+                        style={{ background: color }}
+                        onClick={() => onData(node.id, { color })}
+                        title={color}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+            {node.type === 'image' && (
+              <>
+                {(node.data as ImageData).src && (
+                  <div className="inspector-thumb">
+                    <img
+                      src={(node.data as ImageData).src}
+                      alt={(node.data as ImageData).alt}
+                    />
+                  </div>
+                )}
+                <div className="field">
+                  <span>图片文件</span>
+                  <div className="field-actions">
+                    <button
+                      className="ghost-button"
+                      onClick={() => imageInputRef.current?.click()}
+                    >
+                      <ImageIcon size={14} />
+                      {(node.data as ImageData).src ? '替换图片' : '选择图片'}
+                    </button>
+                    {(node.data as ImageData).src && (
+                      <button
+                        className="ghost-button"
+                        onClick={() =>
+                          onData(node.id, { src: '', alt: '图片' })
+                        }
+                      >
+                        移除
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <TextField
+                  label="说明"
+                  value={(node.data as ImageData).alt}
+                  onChange={(value) => onData(node.id, { alt: value })}
+                />
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    const { src, alt } = await readImageFile(file);
+                    onData(node.id, { src, alt });
+                  }}
+                />
+                <p className="inspector-hint">
+                  也可以把资源面板里的图片，直接拖到画布上的图片节点里替换。
+                </p>
+              </>
+            )}
+            {node.type === 'markdown' && (
+              <TextField
+                label="Markdown 源文"
+                value={(node.data as MarkdownData).source}
+                onChange={(value) => onData(node.id, { source: value })}
+                multiline
+              />
+            )}
+            {node.type === 'model3d' && (
+              <>
+                <TextField
+                  label="标题"
+                  value={(node.data as Model3DData).label}
+                  onChange={(value) => onData(node.id, { label: value })}
+                />
+                {(node.data as Model3DData).src && (
+                  <div className="field">
+                    <span>模型文件</span>
+                    <div className="field-actions">
+                      <button
+                        className="ghost-button"
+                        onClick={() =>
+                          onData(node.id, { src: '', name: '' })
+                        }
+                      >
+                        移除模型
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <p className="inspector-hint">
+                  把 .glb / .gltf 拖进节点即可替换；也可以从项目资源面板拖入。
+                </p>
+              </>
+            )}
+            {node.type === 'audio' && (
+              <>
+                <TextField
+                  label="名称"
+                  value={(node.data as AudioData).name}
+                  onChange={(value) => onData(node.id, { name: value })}
+                />
+                {(node.data as AudioData).src && (
+                  <div className="field">
+                    <span>音频文件</span>
+                    <div className="field-actions">
+                      <button
+                        className="ghost-button"
+                        onClick={() =>
+                          onData(node.id, { src: '', name: '音频' })
+                        }
+                      >
+                        移除音频
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <p className="inspector-hint">
+                  支持拖入本地音频或项目音频文件，播放控件在节点上。
+                </p>
+              </>
+            )}
+            {node.type === 'video' && (
+              <>
+                <TextField
+                  label="名称"
+                  value={(node.data as VideoData).name}
+                  onChange={(value) => onData(node.id, { name: value })}
+                />
+                {(node.data as VideoData).src && (
+                  <div className="field">
+                    <span>视频文件</span>
+                    <div className="field-actions">
+                      <button
+                        className="ghost-button"
+                        onClick={() =>
+                          onData(node.id, { src: '', name: '视频' })
+                        }
+                      >
+                        移除视频
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <p className="inspector-hint">
+                  支持拖入本地视频或项目视频文件，节点上直接播放。
+                </p>
+              </>
+            )}
+            {node.type === 'level2d' && (
+              <TextField
+                label="标题"
+                value={node.data.label}
+                onChange={(value) => onData(node.id, { label: value })}
+              />
+            )}
+          </div>
+
+          <div className="inspector-actions">
+            <button
+              className="ghost-button"
+              onClick={onDuplicate}
+              disabled={layoutLocked}
+              title={layoutLocked ? '布局已锁定，先解锁再复制' : undefined}
+            >
+              <Copy size={14} />
+              复制
+            </button>
+            <button
+              className="danger-button"
+              onClick={onDelete}
+              disabled={layoutLocked}
+              title={layoutLocked ? '布局已锁定，先解锁再删除' : undefined}
+            >
+              <Trash2 size={14} />
+              删除
+            </button>
+          </div>
+        </>
+      ) : selectedEdges.length > 0 &&
+        edgeVisual &&
+        onEdgeVisual &&
+        onEdgeLabel &&
+        onEdgePairLabel &&
+        onToggleEdgePair &&
+        onDeleteEdges ? (
+        <EdgeInspector
+          edges={selectedEdges}
+          visual={edgeVisual}
+          source={edgeSource}
+          target={edgeTarget}
+          hasReverse={edgeHasReverse}
+          pairLabel={edgePairLabel}
+          layoutLocked={layoutLocked}
+          onVisual={onEdgeVisual}
+          onLabel={onEdgeLabel}
+          onPairLabel={onEdgePairLabel}
+          onTogglePair={onToggleEdgePair}
+          onDelete={onDeleteEdges}
+        />
+      ) : (
+        <div className="inspector-empty">
+          <p>没有选中元素。</p>
+          <small>点选节点、连线或分组查看属性；画布上的元素都可以编辑。</small>
+        </div>
+      )}
+    </aside>
+  );
+}
