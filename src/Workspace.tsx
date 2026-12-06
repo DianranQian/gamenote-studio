@@ -82,6 +82,7 @@ import {
   MINIMAP_COLORS,
   NODE_BY_KIND,
   NODE_CATALOG,
+  NODE_DRAG_MIME,
   TOOL_SHORTCUTS,
 } from './node-catalog';
 import { NodeLibrary } from './NodeLibrary';
@@ -4633,6 +4634,7 @@ export default function Workspace() {
   const handleCanvasDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (
       event.dataTransfer.types.includes(ASSET_MIME) ||
+      event.dataTransfer.types.includes(NODE_DRAG_MIME) ||
       event.dataTransfer.types.includes('Files')
     ) {
       event.preventDefault();
@@ -4642,6 +4644,24 @@ export default function Workspace() {
 
   const handleCanvasDrop = useCallback(
     async (event: ReactDragEvent<HTMLElement>) => {
+      const draggedKind = event.dataTransfer.getData(NODE_DRAG_MIME) as
+        | NodeKind
+        | '';
+      if (draggedKind) {
+        event.preventDefault();
+        if (layoutLocked) {
+          showToast(t('布局已锁定，先解锁再添加节点'));
+          return;
+        }
+        addNodeAt(
+          draggedKind,
+          screenToFlowPosition({
+            x: event.clientX,
+            y: event.clientY,
+          }),
+        );
+        return;
+      }
       const assetRef = decodeAssetRef(event.dataTransfer.getData(ASSET_MIME));
       const refProject = assetRef
         ? projects.find((entry) => entry.id === assetRef.projectId) ?? null
@@ -4816,6 +4836,7 @@ export default function Workspace() {
       addAssetAt,
       addImagesAt,
       addMediaFilesAt,
+      addNodeAt,
       showToast,
       layoutLocked,
     ],
@@ -7962,6 +7983,15 @@ export default function Workspace() {
                 node={node as GameBoardNode}
                 active={active}
                 aiConfig={aiConfig}
+                related={nodes.map((entry) => ({
+                  id: entry.id,
+                  type: entry.type,
+                  label: displayNodeName(entry),
+                }))}
+                onOpenRelated={(id) => {
+                  const target = nodes.find((entry) => entry.id === id);
+                  if (target) openEditorWindow(id);
+                }}
                 onChange={updateData}
                 onClose={() => closeEditorWindow(node.id)}
               />

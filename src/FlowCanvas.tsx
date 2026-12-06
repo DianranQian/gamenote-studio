@@ -112,6 +112,11 @@ export function FlowCanvas({
   const viewRef = useRef(view);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  const [editing, setEditing] = useState<
+    | { kind: 'node'; id: string; value: string }
+    | { kind: 'edge'; from: string; index: number; value: string }
+    | null
+  >(null);
   const [linking, setLinking] = useState<{
     fromId: string;
     port: Port;
@@ -611,6 +616,58 @@ export function FlowCanvas({
     );
   }, [edges, selection]);
 
+  const commitNode = (id: string) => {
+    if (editing?.kind !== 'node' || editing.id !== id) return;
+    onChange({
+      steps: steps.map((step) =>
+        step.id === id ? { ...step, label: editing.value } : step,
+      ),
+    });
+    setEditing(null);
+  };
+
+  const commitEdge = (from: string, index: number) => {
+    if (editing?.kind !== 'edge') return;
+    const currentSteps = steps;
+    const sourceIndex = currentSteps.findIndex((step) => step.id === from);
+    const source = currentSteps[sourceIndex];
+    if (!source) return;
+    const next = effectiveNext(currentSteps, sourceIndex, source).map(
+      (link, linkIndex) =>
+        linkIndex === index ? { ...link, label: editing.value } : link,
+    );
+    onChange({
+      steps: currentSteps.map((step) =>
+        step.id === from ? { ...step, next } : step,
+      ),
+    });
+    setEditing(null);
+  };
+
+  const inlineInput = (
+    value: string,
+    onValue: (value: string) => void,
+    onCommit: () => void,
+  ) => (
+    <input
+      className="canvas-inline-input"
+      autoFocus
+      value={value}
+      onChange={(event) => onValue(event.target.value)}
+      onBlur={onCommit}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          onCommit();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          setEditing(null);
+        }
+      }}
+    />
+  );
+
   const renderEdge = (edge: EdgeRef) => {
     const from = byId.get(edge.from);
     const to = byId.get(edge.to);
@@ -656,13 +713,50 @@ export function FlowCanvas({
           className={`flow-canvas-link ${active ? 'is-active' : ''}`}
           markerEnd={`url(#${active ? 'flow-arrow-active' : 'flow-arrow'})`}
         />
-        {edge.label && (
-          <g className="flow-edge-label-group" transform={`translate(${midX} ${(source.y + target.y) / 2})`}>
-            <rect x={-28} y={-8} width={56} height={16} rx={8} />
-            <text textAnchor="middle" dy={3}>
-              {edge.label}
-            </text>
-          </g>
+        {editing?.kind === 'edge' &&
+        editing.from === edge.from &&
+        editing.index === edge.index ? (
+          <foreignObject
+            x={midX - 60}
+            y={(source.y + target.y) / 2 - 11}
+            width={120}
+            height={24}
+          >
+            {inlineInput(
+              editing.value,
+              (value) =>
+                setEditing({ kind: 'edge', from: edge.from, index: edge.index, value }),
+              () => commitEdge(edge.from, edge.index),
+            )}
+          </foreignObject>
+        ) : (
+          edge.label && (
+            <g
+              className="flow-edge-label-group"
+              transform={`translate(${midX} ${(source.y + target.y) / 2})`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                setEditing({
+                  kind: 'edge',
+                  from: edge.from,
+                  index: edge.index,
+                  value: edge.label,
+                });
+              }}
+            >
+              <rect
+                x={-Math.max(24, edge.label.length * 5 + 8)}
+                y={-8}
+                width={Math.max(48, edge.label.length * 10 + 16)}
+                height={16}
+                rx={8}
+              />
+              <text textAnchor="middle" dy={3}>
+                {edge.label}
+              </text>
+            </g>
+          )
         )}
       </g>
     );
@@ -860,7 +954,27 @@ export function FlowCanvas({
                 <span className="flow-canvas-kind">
                   {t(KIND_LABEL[entry.step.kind])}
                 </span>
-                <strong>{entry.step.label || t('未命名步骤')}</strong>
+                {editing?.kind === 'node' && editing.id === entry.step.id ? (
+                  inlineInput(
+                    editing.value,
+                    (value) =>
+                      setEditing({ kind: 'node', id: entry.step.id, value }),
+                    () => commitNode(entry.step.id),
+                  )
+                ) : (
+                  <strong
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      setEditing({
+                        kind: 'node',
+                        id: entry.step.id,
+                        value: entry.step.label,
+                      });
+                    }}
+                  >
+                    {entry.step.label || t('未命名步骤')}
+                  </strong>
+                )}
                 {entry.step.note && <small>{entry.step.note}</small>}
                 {(['top', 'right', 'bottom', 'left'] as Port[]).map((port) => (
                   <span

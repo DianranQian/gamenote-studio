@@ -46,6 +46,8 @@ import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
 import { CharacterCanvas } from './CharacterCanvas';
+import { QuestCanvas } from './QuestCanvas';
+import { ItemCanvas } from './ItemCanvas';
 import { DiagramEditContext } from './diagram-edit-nav';
 import { buildStructuredSpec } from './structured-specs';
 import type {
@@ -60,6 +62,9 @@ type StructuredEditorProps = {
   onClose: () => void;
   active?: boolean;
   aiConfig: AiConfig;
+  /** 同画布里的其它节点，用于任务前置、接取 NPC、合成材料等关联。 */
+  related?: { id: string; type?: string; label: string }[];
+  onOpenRelated?: (id: string) => void;
 };
 
 const TEXT_ENTRY = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -81,6 +86,8 @@ export function StructuredEditor({
   onClose,
   active = true,
   aiConfig,
+  related = [],
+  onOpenRelated,
 }: StructuredEditorProps) {
   const initial = useMemo(
     () => JSON.parse(JSON.stringify(node.data)) as StructuredData,
@@ -666,6 +673,21 @@ export function StructuredEditor({
         ) : draftNode.type === 'character' ? (
           <CharacterCanvas
             data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'quest' ? (
+          <QuestCanvas
+            data={draft as unknown as SheetData}
+            nodeId={node.id}
+            related={related}
+            onOpenRelated={onOpenRelated}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'item' ? (
+          <ItemCanvas
+            data={draft as unknown as SheetData}
+            related={related}
+            onOpenRelated={onOpenRelated}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : draftNode.type === 'testcase' ? (

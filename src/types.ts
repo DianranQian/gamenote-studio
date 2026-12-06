@@ -405,7 +405,22 @@ export type SheetData = {
   status?: TestCaseStatus;
   /** 角色卡专用：头像 / 立绘（data URL 或图片地址）。 */
   avatar?: string;
+  /** 任务卡专用：快速切换的状态。 */
+  questStatus?: QuestStatus;
+  /** 任务卡专用：前置任务节点 id。 */
+  questPrereqs?: string[];
+  /** 任务卡专用：接取 NPC 的节点 id。 */
+  questGiver?: string;
   ref?: SourceRef;
+};
+
+export type QuestStatus = 'unaccepted' | 'active' | 'ready' | 'done';
+
+/** 画布内其它卡片的轻量引用，用于关联下拉。 */
+export type RelatedNodeRef = {
+  id: string;
+  type?: string;
+  label: string;
 };
 
 export type DiagramItemKind =

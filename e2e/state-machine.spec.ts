@@ -66,6 +66,34 @@ test.describe('状态机：可交互画布', () => {
     await expect(labelInput).toBeFocused();
     await labelInput.fill('逃跑');
 
+    // 双击节点改名。
+    const moveNode = editor
+      .locator('.diagram-canvas-node', { hasText: '移动' })
+      .first();
+    await moveNode.dblclick();
+    const nodeInline = editor.locator(
+      '.diagram-canvas-node .canvas-inline-input',
+    );
+    await nodeInline.fill('移动状态');
+    await nodeInline.press('Enter');
+    await expect(
+      editor.locator('.diagram-canvas-node', { hasText: '移动状态' }),
+    ).toHaveCount(1);
+
+    // 双击连线文字改关系。
+    const relationLabel = editor
+      .locator('.diagram-edge-label-group', { hasText: '攻击键' })
+      .first();
+    await relationLabel.dispatchEvent('dblclick');
+    const linkInline = editor.locator(
+      'foreignObject .canvas-inline-input',
+    );
+    await linkInline.fill('普攻');
+    await linkInline.press('Enter');
+    await expect(
+      editor.locator('.diagram-edge-label-group', { hasText: '普攻' }),
+    ).toHaveCount(1);
+
     await editor.getByRole('button', { name: '保存' }).click();
     await expect(editor).toHaveCount(0);
     await page.getByTitle('保存到项目文件夹').click();
@@ -80,7 +108,7 @@ test.describe('状态机：可交互画布', () => {
     const items = data.items as { id: string; label: string; x: number }[];
     const links = data.links as { from: string; to: string; label?: string }[];
     expect(links).toHaveLength(7);
-    const moveItem = items.find((item) => item.label === '移动');
+    const moveItem = items.find((item) => item.label === '移动状态');
     const deathItem = items.find((item) => item.label === '死亡');
     expect(
       links.some(

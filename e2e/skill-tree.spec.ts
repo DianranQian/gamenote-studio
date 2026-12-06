@@ -68,6 +68,15 @@ test.describe('技能树：无限层级画布', () => {
     await page.mouse.up();
     await expect(editor.locator('.skill-link:not(.is-draft)')).toHaveCount(1);
 
+    // 双击技能节点就地改名。
+    await frost.dblclick();
+    const inline = editor.locator('.skill-node .canvas-inline-input');
+    await inline.fill('寒冰新星');
+    await inline.press('Enter');
+    await expect(
+      editor.locator('.skill-node', { hasText: '寒冰新星' }),
+    ).toHaveCount(1);
+
     // 普通滚轮平移。
     const world = editor.locator('.design-canvas-world');
     const beforePan = await world.evaluate((el) => el.style.transform);
@@ -118,7 +127,7 @@ test.describe('技能树：无限层级画布', () => {
     }[];
     const dragged = skills.find((skill) => skill.name === '火焰箭');
     expect(dragged?.tier).toBe(2);
-    const dependent = skills.find((skill) => skill.name === '冰霜新星');
+    const dependent = skills.find((skill) => skill.name === '寒冰新星');
     expect(dependent?.requires).toContain(dragged!.id);
   });
 });

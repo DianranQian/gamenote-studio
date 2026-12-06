@@ -91,6 +91,28 @@ test.describe('流程图：画布交互', () => {
       editor.locator('.flow-edge-label-group text').last(),
     ).toHaveText('有线索');
 
+    // 双击连线文字也能就地改。
+    await editor.locator('.flow-edge-label-group').last().dispatchEvent('dblclick');
+    const edgeInline = editor.locator('foreignObject .canvas-inline-input');
+    await expect(edgeInline).toBeVisible();
+    await edgeInline.fill('找到线索');
+    await edgeInline.press('Enter');
+    await expect(
+      editor.locator('.flow-edge-label-group text').last(),
+    ).toHaveText('找到线索');
+
+    // 双击节点改名字。
+    const renameTarget = editor.locator('.flow-canvas-node', {
+      hasText: '前往遗迹',
+    });
+    await renameTarget.dblclick();
+    const nodeInline = editor.locator('.flow-canvas-node .canvas-inline-input');
+    await nodeInline.fill('探索遗迹');
+    await nodeInline.press('Enter');
+    await expect(
+      editor.locator('.flow-canvas-node', { hasText: '探索遗迹' }),
+    ).toHaveCount(1);
+
     // 自动整理：节点按拓扑层级重排。
     const beforeArrange = await editor
       .locator('.flow-canvas-node')
@@ -132,7 +154,7 @@ test.describe('流程图：画布交互', () => {
     }[];
     expect(steps).toHaveLength(4);
     const decisionStep = steps.find((step) => step.label === '找到线索？');
-    expect(decisionStep?.next?.some((link) => link.label === '有线索')).toBe(
+    expect(decisionStep?.next?.some((link) => link.label === '找到线索')).toBe(
       true,
     );
     expect(

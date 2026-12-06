@@ -17,6 +17,7 @@ import type {
   WorldMapData,
 } from './types';
 import { translate as t } from './lib/i18n';
+import { CustomTemplateBar } from './CustomTemplateBar';
 import {
   StructuredField,
   StructuredFieldsRow,
@@ -686,6 +687,12 @@ function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
                 onChange={(event) => update({ badge: event.target.value })}
               />
             </StructuredField>
+          )}
+          {nodeType === 'custom' && (
+            <CustomTemplateBar
+              sections={current.sections ?? []}
+              onApply={(sections) => update({ sections })}
+            />
           )}
           <StructuredField label={t('副标题')}>
             <input

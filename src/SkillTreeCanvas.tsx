@@ -78,6 +78,9 @@ export function SkillTreeCanvas({
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [dropTier, setDropTier] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
+  const [editing, setEditing] = useState<{ id: string; value: string } | null>(
+    null,
+  );
   const [linking, setLinking] = useState<{
     fromId: string;
     point: { x: number; y: number };
@@ -457,6 +460,16 @@ export function SkillTreeCanvas({
     return () => window.removeEventListener('keydown', onKey);
   }, [removeLink, removeSkill, selection]);
 
+  const commitName = (id: string) => {
+    if (!editing || editing.id !== id) return;
+    onChange({
+      skills: skills.map((skill) =>
+        skill.id === id ? { ...skill, name: editing.value } : skill,
+      ),
+    });
+    setEditing(null);
+  };
+
   const addSkill = useCallback(() => {
     const selected =
       selection?.kind === 'skill' ? byId.get(selection.id) : undefined;
@@ -670,7 +683,36 @@ export function SkillTreeCanvas({
                     ? t('起点')
                     : t('第 {n} 层', { n: tierOf(skill) + 1 })}
                 </span>
-                <strong>{skill.name || t('新技能')}</strong>
+                {editing?.id === skill.id ? (
+                  <input
+                    className="canvas-inline-input"
+                    autoFocus
+                    value={editing.value}
+                    onChange={(event) =>
+                      setEditing({ id: skill.id, value: event.target.value })
+                    }
+                    onBlur={() => commitName(skill.id)}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        commitName(skill.id);
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        setEditing(null);
+                      }
+                    }}
+                  />
+                ) : (
+                  <strong
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      setEditing({ id: skill.id, value: skill.name });
+                    }}
+                  >
+                    {skill.name || t('新技能')}
+                  </strong>
+                )}
                 <small>
                   {skill.cost || '—'}
                   {requires > 0 ? ` · ${t('{count} 个前置', { count: requires })}` : ''}

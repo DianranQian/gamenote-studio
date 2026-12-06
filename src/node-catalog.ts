@@ -459,6 +459,9 @@ export const TOOL_KEYS: Record<NodeKind, string> = Object.fromEntries(
   NODE_CATALOG.map((item) => [item.kind, item.shortcut]),
 ) as Record<NodeKind, string>;
 
+/** 从节点库拖到画布时使用的拖拽类型。 */
+export const NODE_DRAG_MIME = 'application/x-gamenote-node';
+
 export const TOOL_SHORTCUTS: Record<string, NodeKind> = Object.fromEntries(
   NODE_CATALOG.map((item) => [item.shortcut.toLowerCase(), item.kind]),
 );

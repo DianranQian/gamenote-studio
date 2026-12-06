@@ -6059,6 +6059,20 @@ html[data-theme='dark'] .comment-node {
 }
 
 /* 技能树画布 */
+.canvas-inline-input {
+  width: 100%;
+  height: 22px;
+  padding: 0 6px;
+  border: 1.5px solid var(--accent);
+  border-radius: 6px;
+  outline: none;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .design-canvas {
   flex: 1;
   min-width: 0;
@@ -6297,6 +6311,316 @@ html[data-theme='dark'] .comment-node {
 }
 
 /* 数值曲线画布 */
+/* 任务 / 物品 / 模板 */
+.quest-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+}
+
+.quest-status select {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-hand);
+  font-size: 10px;
+}
+
+.quest-status.tone-active { color: #a8772e; border-color: rgba(226, 169, 74, 0.6); background: #fbf1dc; }
+.quest-status.tone-ready { color: var(--accent-deep); border-color: rgba(207, 117, 94, 0.55); background: var(--accent-soft); }
+.quest-status.tone-done { color: #5f7d46; border-color: rgba(125, 157, 98, 0.6); background: #eef3e6; }
+.quest-status.tone-idle { color: var(--ink-faint); }
+
+.quest-relations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1.5px dashed var(--line);
+  background: var(--surface-2);
+}
+
+.quest-relations label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.quest-relations > label > span {
+  font-family: var(--font-hand);
+  letter-spacing: 0.3px;
+}
+
+.quest-relations select {
+  height: 26px;
+  padding: 0 7px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  outline: none;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.quest-open-related {
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+.quest-open-related:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.quest-prereq-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.quest-prereq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px 1px 7px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-1);
+}
+
+.quest-prereq-chip button {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 9.5px;
+}
+
+.quest-prereq-chip button:last-child {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink-faint);
+}
+
+.quest-prereq-chip button:last-child:hover {
+  background: rgba(194, 93, 88, 0.1);
+  color: var(--danger);
+}
+
+.quest-prereq-list select {
+  width: auto;
+  max-width: 150px;
+  height: 24px;
+  border-style: dashed;
+}
+
+.objective-row {
+  gap: 6px;
+}
+
+.objective-row input[type='checkbox'] {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  accent-color: #7d9d62;
+}
+
+.objective-progress {
+  position: relative;
+  flex: 0 0 86px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-4);
+}
+
+.objective-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9bb77e, #7d9d62);
+}
+
+.reward-row {
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.reward-icon {
+  flex: none;
+  color: #c08a35;
+}
+
+.item-flavor {
+  padding: 2px 4px 4px;
+}
+
+.item-flavor p {
+  margin: 0;
+  padding: 2px 0;
+  color: var(--ink-faint);
+  font-family: var(--font-hand);
+  font-size: 11px;
+  line-height: 1.7;
+  font-style: italic;
+}
+
+.item-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 4px 0;
+}
+
+.item-related button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 9.5px;
+}
+
+.item-related button:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.stat-icon {
+  flex: none;
+  color: var(--accent-deep);
+}
+
+.craft-rows {
+  gap: 5px;
+}
+
+.craft-row {
+  gap: 6px;
+}
+
+.craft-slot {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.craft-slot button {
+  max-width: 100%;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.craft-picker {
+  align-self: flex-start;
+  height: 24px;
+  border: 1.5px dashed var(--line);
+  border-radius: 7px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.custom-template-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1.5px dashed var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.custom-template-title {
+  color: var(--ink-faint);
+  font-family: var(--font-hand);
+  font-size: 9.5px;
+}
+
+.custom-template-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+}
+
+.custom-template-chip button {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 9.5px;
+}
+
+.custom-template-chip button:last-child {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink-faint);
+}
+
+.custom-template-chip button:last-child:hover {
+  background: rgba(194, 93, 88, 0.1);
+  color: var(--danger);
+}
+
+.custom-template-bar > input {
+  flex: 1;
+  min-width: 90px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  outline: none;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 9.5px;
+}
+
+.custom-template-bar .board-add {
+  height: 24px;
+  padding: 0 8px;
+}
+
 /* 角色卡画布 */
 .character-canvas {
   flex: 1;
@@ -7378,6 +7702,11 @@ html[data-theme='dark'] .comment-node {
   cursor: pointer;
 }
 
+.flow-edge-label-group {
+  pointer-events: auto;
+  cursor: text;
+}
+
 .flow-edge-label-group rect {
   fill: var(--surface-1);
   stroke: var(--line);
@@ -7599,12 +7928,35 @@ html[data-theme='dark'] .comment-node {
   stroke-dasharray: 5 4;
 }
 
+.diagram-canvas-link.tone-hostile {
+  stroke: #c25d58;
+}
+
+.diagram-canvas-link.tone-ally {
+  stroke: #7d9d62;
+}
+
+.diagram-canvas-link.tone-neutral {
+  stroke: #9a8b7a;
+  stroke-dasharray: 5 4;
+}
+
+.diagram-canvas-link.tone-warn {
+  stroke: #e2a94a;
+  stroke-dasharray: 2 4;
+}
+
 .diagram-canvas-link-hit {
   fill: none;
   stroke: transparent;
   stroke-width: 14;
   pointer-events: stroke;
   cursor: pointer;
+}
+
+.diagram-edge-label-group {
+  pointer-events: auto;
+  cursor: text;
 }
 
 .diagram-edge-label-group rect {
@@ -7671,6 +8023,15 @@ html[data-theme='dark'] .comment-node {
   border: 3px double var(--accent);
   border-radius: 999px;
   background: #fbeae4;
+}
+
+.diagram-canvas-node.kind-entity {
+  border-radius: 50%;
+  background: #f2ead9;
+}
+
+.diagram-canvas-node.kind-service {
+  border-radius: 4px 14px 4px 14px;
 }
 
 .diagram-canvas-node.kind-decision {

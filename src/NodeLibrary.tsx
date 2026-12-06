@@ -7,6 +7,7 @@ import {
   type NodeCatalogItem,
 } from './node-catalog';
 import type { NodeKind } from './types';
+import { NODE_DRAG_MIME } from './node-catalog';
 import { useI18n } from './lib/i18n';
 import { packText } from './lib/node-packs';
 import { useNodePacks } from './node-pack-store';
@@ -200,6 +201,11 @@ export function NodeLibrary({
               className={`node-library-item ${
                 activeKind === item.kind ? 'active' : ''
               }`}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData(NODE_DRAG_MIME, item.kind);
+                event.dataTransfer.effectAllowed = 'copy';
+              }}
               onClick={() => onPick(item.kind)}
               title={`${t(item.description)} (${item.shortcut})`}
             >

@@ -35,6 +35,16 @@ type Selection =
   | { kind: 'link'; id: string }
   | null;
 
+/** 关系词 → 视觉语气：敌对红、盟友绿、中立灰、警示橙。 */
+function relationTone(label?: string): string {
+  if (!label) return '';
+  if (/敌对|敌|仇恨|战争|enemy|hostile|war/i.test(label)) return 'hostile';
+  if (/盟友|同盟|联盟|友好|保护|ally|friend|protect/i.test(label)) return 'ally';
+  if (/中立|neutral/i.test(label)) return 'neutral';
+  if (/背叛|警惕|怀疑|betray|warn/i.test(label)) return 'warn';
+  return '';
+}
+
 function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
@@ -99,6 +109,11 @@ export function DiagramCanvas({
   const viewRef = useRef(view);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  const [editing, setEditing] = useState<
+    | { kind: 'node'; id: string; value: string }
+    | { kind: 'link'; id: string; value: string }
+    | null
+  >(null);
   const [linking, setLinking] = useState<{
     fromId: string;
     port: Port;
@@ -394,6 +409,50 @@ export function DiagramCanvas({
     return links.find((link) => link.id === selection.id) ?? null;
   }, [links, selection]);
 
+  const commitNode = (id: string) => {
+    if (editing?.kind !== 'node' || editing.id !== id) return;
+    onChange({
+      items: items.map((item) =>
+        item.id === id ? { ...item, label: editing.value } : item,
+      ),
+    });
+    setEditing(null);
+  };
+
+  const commitLink = (id: string) => {
+    if (editing?.kind !== 'link') return;
+    onChange({
+      links: links.map((link) =>
+        link.id === id ? { ...link, label: editing.value } : link,
+      ),
+    });
+    setEditing(null);
+  };
+
+  const inlineInput = (
+    value: string,
+    onValue: (value: string) => void,
+    onCommit: () => void,
+  ) => (
+    <input
+      className="canvas-inline-input"
+      autoFocus
+      value={value}
+      onChange={(event) => onValue(event.target.value)}
+      onBlur={onCommit}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          onCommit();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          setEditing(null);
+        }
+      }}
+    />
+  );
+
   const renderLink = (link: DiagramLink) => {
     const from = byId.get(link.from);
     const to = byId.get(link.to);
@@ -401,6 +460,12 @@ export function DiagramCanvas({
     const fromCenter = itemCenter(from);
     const toCenter = itemCenter(to);
     const active = selection?.kind === 'link' && selection.id === link.id;
+    const tone = relationTone(link.label);
+    const marker = active
+      ? 'diagram-arrow-active'
+      : tone
+        ? `diagram-arrow-${tone}`
+        : 'diagram-arrow';
 
     if (link.from === link.to) {
       const cx = fromCenter.x;
@@ -419,25 +484,42 @@ export function DiagramCanvas({
           />
           <path
             d={d}
-            className={`diagram-canvas-link ${active ? 'is-active' : ''}`}
-            markerEnd={`url(#${active ? 'diagram-arrow-active' : 'diagram-arrow'})`}
+            className={`diagram-canvas-link ${active ? 'is-active' : ''} ${
+              tone ? `tone-${tone}` : ''
+            }`}
+            markerEnd={`url(#${marker})`}
           />
-          {link.label && (
-            <g
-              className="diagram-edge-label-group"
-              transform={`translate(${cx} ${cy - 48})`}
-            >
-              <rect
-                x={-Math.max(24, link.label.length * 5 + 8) / 2}
-                y={-8}
-                width={Math.max(48, link.label.length * 10 + 16)}
-                height={16}
-                rx={8}
-              />
-              <text textAnchor="middle" dy={3}>
-                {link.label}
-              </text>
-            </g>
+          {editing?.kind === 'link' && editing.id === link.id ? (
+            <foreignObject x={cx - 60} y={cy - 58} width={120} height={22}>
+              {inlineInput(
+                editing.value,
+                (value) => setEditing({ kind: 'link', id: link.id, value }),
+                () => commitLink(link.id),
+              )}
+            </foreignObject>
+          ) : (
+            link.label && (
+              <g
+                className="diagram-edge-label-group"
+                transform={`translate(${cx} ${cy - 48})`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  setEditing({ kind: 'link', id: link.id, value: link.label ?? '' });
+                }}
+              >
+                <rect
+                  x={-Math.max(24, link.label.length * 5 + 8) / 2}
+                  y={-8}
+                  width={Math.max(48, link.label.length * 10 + 16)}
+                  height={16}
+                  rx={8}
+                />
+                <text textAnchor="middle" dy={3}>
+                  {link.label}
+                </text>
+              </g>
+            )
           )}
         </g>
       );
@@ -454,6 +536,22 @@ export function DiagramCanvas({
     const c2 = horizontal
       ? { x: end.x - dx * 0.45, y: end.y }
       : { x: end.x, y: end.y - dy * 0.45 };
+    // 双向关系上下错开，避免两条线完全重叠。
+    const reverse = links.some(
+      (other) =>
+        other.id !== link.id &&
+        other.from === link.to &&
+        other.to === link.from,
+    );
+    if (reverse) {
+      const length = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / length) * 22;
+      const ny = (dx / length) * 22;
+      c1.x += nx;
+      c1.y += ny;
+      c2.x += nx;
+      c2.y += ny;
+    }
     const d = `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`;
     const labelX = (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8;
     const labelY = (start.y + 3 * c1.y + 3 * c2.y + end.y) / 8;
@@ -472,19 +570,36 @@ export function DiagramCanvas({
         />
         <path
           d={d}
-          className={`diagram-canvas-link ${active ? 'is-active' : ''}`}
-          markerEnd={`url(#${active ? 'diagram-arrow-active' : 'diagram-arrow'})`}
+          className={`diagram-canvas-link ${active ? 'is-active' : ''} ${
+            tone ? `tone-${tone}` : ''
+          }`}
+          markerEnd={`url(#${marker})`}
         />
-        {link.label && (
-          <g
-            className="diagram-edge-label-group"
-            transform={`translate(${labelX} ${labelY})`}
-          >
-            <rect x={-width / 2} y={-8} width={width} height={16} rx={8} />
-            <text textAnchor="middle" dy={3}>
-              {link.label}
-            </text>
-          </g>
+        {editing?.kind === 'link' && editing.id === link.id ? (
+          <foreignObject x={labelX - 60} y={labelY - 11} width={120} height={22}>
+            {inlineInput(
+              editing.value,
+              (value) => setEditing({ kind: 'link', id: link.id, value }),
+              () => commitLink(link.id),
+            )}
+          </foreignObject>
+        ) : (
+          link.label && (
+            <g
+              className="diagram-edge-label-group"
+              transform={`translate(${labelX} ${labelY})`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                setEditing({ kind: 'link', id: link.id, value: link.label ?? '' });
+              }}
+            >
+              <rect x={-width / 2} y={-8} width={width} height={16} rx={8} />
+              <text textAnchor="middle" dy={3}>
+                {link.label}
+              </text>
+            </g>
+          )
         )}
       </g>
     );
@@ -602,6 +717,26 @@ export function DiagramCanvas({
               >
                 <path d="M0,0 L9,4 L0,8 Z" fill="#cf755e" />
               </marker>
+              {[
+                ['hostile', '#c25d58'],
+                ['ally', '#7d9d62'],
+                ['neutral', '#9a8b7a'],
+                ['warn', '#e2a94a'],
+              ].map(([id, color]) => (
+                <marker
+                  key={id}
+                  id={`diagram-arrow-${id}`}
+                  viewBox="0 0 9 8"
+                  refX="8"
+                  refY="4"
+                  markerWidth="8"
+                  markerHeight="7"
+                  markerUnits="userSpaceOnUse"
+                  orient="auto"
+                >
+                  <path d="M0,0 L9,4 L0,8 Z" fill={color} />
+                </marker>
+              ))}
             </defs>
             {links.map(renderLink)}
             {linking &&
@@ -646,7 +781,26 @@ export function DiagramCanvas({
                 }}
                 onPointerDown={(event) => onItemPointerDown(event, item)}
               >
-                <strong>{item.label || t('未命名')}</strong>
+                {editing?.kind === 'node' && editing.id === item.id ? (
+                  inlineInput(
+                    editing.value,
+                    (value) => setEditing({ kind: 'node', id: item.id, value }),
+                    () => commitNode(item.id),
+                  )
+                ) : (
+                  <strong
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      setEditing({
+                        kind: 'node',
+                        id: item.id,
+                        value: item.label,
+                      });
+                    }}
+                  >
+                    {item.label || t('未命名')}
+                  </strong>
+                )}
                 {item.note && <small>{item.note}</small>}
                 {(['top', 'right', 'bottom', 'left'] as Port[]).map((port) => (
                   <span
