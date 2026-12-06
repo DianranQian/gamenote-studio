@@ -42,6 +42,7 @@ const SAMPLE_PATHS = {
   architecture: 'docs/技术架构.md',
   desktop: 'docs/桌面化.md',
   editors: 'docs/节点编辑工具.md',
+  packs: 'docs/节点包.md',
   roadmap: 'docs/开发路线.md',
   principles: 'notes/设计原则.txt',
   layout: 'levels/工作台布局.glevel.json',
@@ -322,6 +323,13 @@ export async function buildSampleCanvas(
     size: { width: 440, height: 320 },
   });
 
+  const packs = await buildNode(project, {
+    file: pickFile(files, SAMPLE_PATHS.packs, 'markdown'),
+    kind: 'markdown',
+    position: { x: 1920, y: 1240 },
+    size: { width: 460, height: 420 },
+  });
+
   const roadmap = await buildNode(project, {
     file: pickFile(files, SAMPLE_PATHS.roadmap, 'markdown'),
     kind: 'markdown',
@@ -344,6 +352,7 @@ export async function buildSampleCanvas(
     video,
     desktop,
     editors,
+    packs,
     roadmap,
   ].filter((node): node is AppNode => Boolean(node));
 
@@ -365,6 +374,8 @@ export async function buildSampleCanvas(
     ...connect(interaction, editors),
     ...connect(vision, roadmap),
     ...connect(editors, roadmap),
+    ...connect(vision, packs),
+    ...connect(roadmap, packs),
   ];
 
   return { nodes, edges };

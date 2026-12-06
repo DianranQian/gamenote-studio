@@ -31,8 +31,8 @@ test.describe('项目与画布', () => {
     const canvas = JSON.parse(raw as string);
     expect(canvas.format).toBe('gamenote/canvas');
     expect(canvas.title).toBe('项目总览');
-    expect(canvas.nodes).toHaveLength(15);
-    expect(canvas.edges).toHaveLength(15);
+    expect(canvas.nodes).toHaveLength(16);
+    expect(canvas.edges).toHaveLength(17);
 
     // 媒体节点只存来源 ref，不把二进制塞进画布文件。
     const sprite = canvas.nodes.find(
@@ -41,7 +41,7 @@ test.describe('项目与画布', () => {
     expect(sprite.data.ref.path).toBe('assets/images/sprite-walk.png');
     expect(sprite.data.src ?? '').toBe('');
 
-    await expect(page.locator('.react-flow__node')).toHaveCount(15);
+    await expect(page.locator('.react-flow__node')).toHaveCount(16);
   });
 
   test('放置节点、编辑正文、保存后写回画布文件', async ({ page }) => {
@@ -59,7 +59,7 @@ test.describe('项目与画布', () => {
     await page.mouse.down();
     await page.mouse.up();
 
-    await expect(page.locator('.react-flow__node')).toHaveCount(16);
+    await expect(page.locator('.react-flow__node')).toHaveCount(17);
     await expect(page.locator('.statusbar')).toContainText('仅存在本机缓存');
 
     const created = page.locator('.react-flow__node').last();
@@ -77,7 +77,7 @@ test.describe('项目与画布', () => {
 
     const raw = await readFixtureFile(page, 'canvas.gnote.json');
     const canvas = JSON.parse(raw as string);
-    expect(canvas.nodes).toHaveLength(16);
+    expect(canvas.nodes).toHaveLength(17);
     const saved = canvas.nodes.find(
       (node: { data?: { title?: string } }) =>
         node.data?.title === '测试文本节点',
@@ -153,10 +153,10 @@ test.describe('项目与画布', () => {
     await expectCanvasSaved(page);
 
     await page.reload();
-    await expect(page.locator('.react-flow__node')).toHaveCount(16, {
+    await expect(page.locator('.react-flow__node')).toHaveCount(17, {
       timeout: 30_000,
     });
-    await expect(page.locator('.statusbar')).toContainText('16 个节点');
+    await expect(page.locator('.statusbar')).toContainText('17 个节点');
   });
 
   test('新建平级画布并在画布面板之间切换', async ({ page }) => {
@@ -177,9 +177,9 @@ test.describe('项目与画布', () => {
     );
     expect(JSON.parse(created).title).toBe('测试画布');
 
-    // 切回总览：先保存当前空白画布，再读回 15 个节点。
+    // 切回总览：先保存当前空白画布，再读回 16 个节点。
     await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
-    await expect(page.locator('.react-flow__node')).toHaveCount(15, {
+    await expect(page.locator('.react-flow__node')).toHaveCount(16, {
       timeout: 20_000,
     });
 

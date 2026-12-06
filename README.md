@@ -231,7 +231,7 @@ npm run desktop:build:win
 仓库里的 `examples/` 放着两个可以直接打开的示例：
 
 - `examples/gamenote-design/`：游戏手记自己的设计工程，首次接入会自动生成「自举设计」总览；里面带一张 168×24 的精灵图集（`assets/images/sprite-walk.png`，CC0「Generic RPG Pack」，第 0 格待机、1–6 格跑步）和一份 3D 体块草图（`levels/体块草图.g3d.json`）作为新节点示例。
-- 下一阶段 P1 / P2 的开发路线写在 [`examples/gamenote-design/docs/开发路线.md`](examples/gamenote-design/docs/开发路线.md)，也会作为节点出现在自举画布上。
+- 下一阶段 P2-4 桌面版与 P3 节点包的路线写在 [`examples/gamenote-design/docs/开发路线.md`](examples/gamenote-design/docs/开发路线.md)；节点包的产品设计见 [`examples/gamenote-design/docs/节点包.md`](examples/gamenote-design/docs/节点包.md)。这两份文档也会作为节点出现在自举画布上。
 - `examples/game-design-sample/`：对象层、结构层、软件设计层三张子画布，覆盖游戏和软件设计节点。
 
 两个文件夹都可以直接用「接入文件夹」打开，也可以双击里面的 `canvas.gnote.json`。

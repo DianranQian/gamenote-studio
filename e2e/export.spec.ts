@@ -114,7 +114,7 @@ test.describe('导出与分享', () => {
       edges: unknown[];
     };
     expect(parsed.format).toBe('gamenote/canvas');
-    expect(parsed.nodes).toHaveLength(15);
+    expect(parsed.nodes).toHaveLength(16);
     expect(parsed.edges.length).toBeGreaterThan(0);
 
     const zip = await exportAs(page, '打包 ZIP', dir);
@@ -212,7 +212,7 @@ test.describe('导出与分享', () => {
     const manifest = JSON.parse(archive.get('manifest.json')!) as {
       nodes: { file: string; source?: string }[];
     };
-    expect(manifest.nodes.length).toBe(15);
+    expect(manifest.nodes.length).toBe(16);
     // 清单里每条都要能在包里找到对应文件，并且带上来源路径。
     for (const entry of manifest.nodes) {
       expect(archive.has(entry.file)).toBe(true);

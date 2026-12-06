@@ -36,10 +36,10 @@ export async function openSampleProject(page: Page): Promise<void> {
   await expect(page.locator('.manager-backdrop')).toHaveCount(0);
 
   await page.getByTitle('用当前项目里的真实资源生成一张设计画布').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(15, {
+  await expect(page.locator('.react-flow__node')).toHaveCount(16, {
     timeout: 30_000,
   });
-  await expect(page.locator('.statusbar')).toContainText('15 个节点');
+  await expect(page.locator('.statusbar')).toContainText('16 个节点');
   // 画布文件是后台异步写盘的，等文件真的落盘再继续。
   await waitForFixtureFile(page, 'canvas.gnote.json', 30_000);
 }
