@@ -95,6 +95,7 @@ import {
   decodeAssetRef,
   createProjectDirectory,
   findProjectFile,
+  findProjectFileByName,
   folderPermission,
   pickDirectory,
   requestFolderPermission,
@@ -119,6 +120,13 @@ import {
   readRecentProjects,
   recentProjectMap,
 } from './lib/recent-projects';
+import {
+  onDesktopMenuCommand,
+  onDesktopOpenProjectFile,
+  syncDesktopMenuLanguage,
+  type DesktopMenuCommand,
+  type DesktopOpenProjectFile,
+} from './lib/desktop';
 import {
   SAMPLE_FOLDER,
   buildSampleCanvas,
@@ -1062,7 +1070,7 @@ export default function Workspace() {
   const externalLoadRef = useRef(false);
   const initialDirtySkipRef = useRef(true);
   const connectLineRef = useRef<SVGLineElement>(null);
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, fitView, zoomIn, zoomOut } = useReactFlow();
   const { zoom } = useViewport();
 
   // 点画布或点顶栏以外的地方时，收起顶栏浮层，不用再点一次按钮。
@@ -5260,6 +5268,152 @@ export default function Workspace() {
     ungroupSelected,
     fitView,
   ]);
+
+  useEffect(() => {
+    syncDesktopMenuLanguage(lang);
+  }, [lang]);
+
+  // 原生菜单只是另一个入口：真正的保存、撤销、缩放仍然走页面现有的逻辑。
+  // 订阅只建立一次，处理函数从 ref 里取最新版本，避免重订阅的空档吞掉菜单事件。
+  const desktopMenuHandlerRef = useRef<(command: DesktopMenuCommand) => void>(
+    () => {},
+  );
+  useEffect(() => {
+    desktopMenuHandlerRef.current = (command) => {
+      const editorOpen = Boolean(document.querySelector('.editor-backdrop'));
+      // 菜单点击时先看焦点：输入框里做文本操作，画布上才做节点操作。
+      const editText = (action: 'cut' | 'copy' | 'paste' | 'select-all') => {
+        const target = document.activeElement as HTMLElement | null;
+        const editing =
+          target?.tagName === 'INPUT' ||
+          target?.tagName === 'TEXTAREA' ||
+          target?.isContentEditable === true;
+        if (!editing) return false;
+        if (action === 'paste') {
+          void navigator.clipboard
+            .readText()
+            .then((text) => {
+              if (text) document.execCommand('insertText', false, text);
+            })
+            .catch(() => undefined);
+        } else {
+          document.execCommand(action === 'select-all' ? 'selectAll' : action);
+        }
+        return true;
+      };
+      switch (command) {
+        case 'file:new-project':
+          openCreateProject();
+          break;
+        case 'file:add-folder':
+          void addProject();
+          break;
+        case 'file:manager':
+          setManagerOpen((value) => !value);
+          break;
+        case 'file:save':
+          void saveNow();
+          break;
+        case 'file:export':
+          setExportOpen(true);
+          break;
+        case 'edit:undo':
+          if (!editorOpen) undo();
+          break;
+        case 'edit:redo':
+          if (!editorOpen) redo();
+          break;
+        case 'edit:cut':
+          if (!editText('cut') && !editorOpen) {
+            copySelected();
+            deleteSelected();
+          }
+          break;
+        case 'edit:copy':
+          if (!editText('copy') && !editorOpen) copySelected();
+          break;
+        case 'edit:paste':
+          if (!editText('paste') && !editorOpen) pasteClipboard();
+          break;
+        case 'edit:select-all':
+          if (!editText('select-all') && !editorOpen) selectAll();
+          break;
+        case 'view:project-panel':
+          setProjectOpen((value) => !value);
+          break;
+        case 'view:inspector':
+          setInspectorOpen((value) => !value);
+          break;
+        case 'view:settings':
+          setSettingsOpen(true);
+          break;
+        case 'view:zoom-in':
+          if (!editorOpen) void zoomIn({ duration: 160 });
+          break;
+        case 'view:zoom-out':
+          if (!editorOpen) void zoomOut({ duration: 160 });
+          break;
+        case 'view:fit':
+          if (!editorOpen) {
+            void fitView({ padding: '6%', duration: 260, maxZoom: 0.9 });
+          }
+          break;
+      }
+    };
+  });
+
+  useEffect(
+    () =>
+      onDesktopMenuCommand((command) =>
+        desktopMenuHandlerRef.current(command),
+      ),
+    [],
+  );
+
+  // 双击 canvas.gnote.json 时，系统只给绝对路径；用文件夹名匹配已接入的项目。
+  const desktopOpenFileHandlerRef = useRef<
+    (request: DesktopOpenProjectFile) => void
+  >(() => {});
+  useEffect(() => {
+    desktopOpenFileHandlerRef.current = (request) => {
+      const target = projects.find(
+        (project) =>
+          project.name === request.name ||
+          displayProjectName(project) === request.name,
+      );
+      if (!target) {
+        setProjectOpen(true);
+        setManagerOpen(true);
+        showToast(
+          t('未找到「{name}」对应的项目，请先接入这个文件夹', {
+            name: request.name,
+          }),
+        );
+        return;
+      }
+      void (async () => {
+        await openProject(target, {
+          force: target.id === activeProjectId,
+          persist: true,
+        });
+        if (!target.authorized || request.fileName === CANVAS_FILE) return;
+        const entry = findProjectFileByName(target.entries, request.fileName);
+        if (entry) {
+          openCanvasRef({ projectId: target.id, path: entry.path });
+        } else {
+          showToast(t('找不到画布「{name}」', { name: request.fileName }));
+        }
+      })();
+    };
+  });
+
+  useEffect(
+    () =>
+      onDesktopOpenProjectFile((request) =>
+        desktopOpenFileHandlerRef.current(request),
+      ),
+    [],
+  );
 
   return (
     <ProjectAssetContext.Provider value={resolveProjectAsset}>

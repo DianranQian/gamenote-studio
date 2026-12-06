@@ -37,6 +37,9 @@ const EN: Record<string, string> = {
   '{n} 分钟前': '{n} min ago',
   '{n} 小时前': '{n} h ago',
   '{n} 天前': '{n} d ago',
+  '未找到「{name}」对应的项目，请先接入这个文件夹':
+    'No project matched “{name}”. Add that folder first.',
+  '找不到画布「{name}」': 'Could not find the canvas “{name}”.',
   全部: 'All',
   收起: 'Collapse',
   展开: 'Expand',

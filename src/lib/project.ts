@@ -519,6 +519,33 @@ export function findProjectFile(
   return null;
 }
 
+/**
+ * 按文件名找工作区里的画布文件。
+ *
+ * 系统只告诉我们一个绝对路径，浏览器的文件夹句柄拿不到绝对路径，
+ * 所以用文件名在项目里反查；优先根目录的同名文件。
+ */
+export function findProjectFileByName(
+  entries: ProjectEntry[],
+  name: string,
+): ProjectFile | null {
+  let rootMatch: ProjectFile | null = null;
+  let fallback: ProjectFile | null = null;
+  const walk = (list: ProjectEntry[]) => {
+    for (const entry of list) {
+      if (entry.kind === 'folder') {
+        walk(entry.children);
+        continue;
+      }
+      if (entry.name !== name) continue;
+      if (entry.path === name) rootMatch = entry;
+      else fallback ??= entry;
+    }
+  };
+  walk(entries);
+  return rootMatch ?? fallback;
+}
+
 /* ------------------------------------------------------------------ */
 /* 读取                                                                 */
 /* ------------------------------------------------------------------ */

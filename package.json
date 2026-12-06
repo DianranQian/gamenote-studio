@@ -54,6 +54,15 @@
     "appId": "studio.gamenote.app",
     "productName": "GameNoteStudio",
     "copyright": "Copyright © 2026 GameNote Studio",
+    "fileAssociations": [
+      {
+        "ext": "gnote.json",
+        "name": "GameNote Canvas",
+        "description": "GameNote Studio canvas",
+        "role": "Editor",
+        "mimeType": "application/x-gamenote-canvas"
+      }
+    ],
     "directories": {
       "output": "release",
       "buildResources": "build"

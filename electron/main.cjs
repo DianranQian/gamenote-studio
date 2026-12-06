@@ -11,6 +11,7 @@ const {
   BrowserWindow,
   Menu,
   dialog,
+  ipcMain,
   screen,
   session,
   shell,
@@ -56,6 +57,228 @@ const MIME = {
 
 let mainWindow = null;
 let staticServer = null;
+let menuLanguage = 'zh';
+/** 通过文件关联 / 命令行传入、等待渲染进程接手的画布路径。 */
+let pendingProjectFile = null;
+
+/** 只认画布文件，避免把任意路径塞给渲染进程。 */
+function isCanvasFile(filePath) {
+  return typeof filePath === 'string' && /\.gnote\.json$/i.test(filePath);
+}
+
+/** 从启动参数里挑出第一个存在的画布文件。 */
+function projectFileFromArgv(argv) {
+  for (const arg of argv.slice(1)) {
+    if (!isCanvasFile(arg)) continue;
+    try {
+      const resolved = path.resolve(arg);
+      if (fs.existsSync(resolved)) return resolved;
+    } catch {
+      // 参数不是合法路径就跳过。
+    }
+  }
+  return null;
+}
+
+function sendProjectFile(target, filePath) {
+  if (!target || target.isDestroyed()) return;
+  target.webContents.send('gamenote:open-project-file', {
+    path: filePath,
+    fileName: path.basename(filePath),
+    name: path.basename(path.dirname(filePath)),
+  });
+}
+
+/** 记录待打开文件；窗口还没加载完时，等 did-finish-load 再发。 */
+function openProjectFile(filePath) {
+  if (!isCanvasFile(filePath)) return;
+  const resolved = path.resolve(filePath);
+  pendingProjectFile = resolved;
+  const target = BrowserWindow.getFocusedWindow() || mainWindow;
+  if (!target || target.isDestroyed() || target.webContents.isLoading()) return;
+  pendingProjectFile = null;
+  sendProjectFile(target, resolved);
+}
+
+function flushPendingProjectFile(target) {
+  if (!pendingProjectFile) return;
+  const filePath = pendingProjectFile;
+  pendingProjectFile = null;
+  sendProjectFile(target, filePath);
+}
+
+pendingProjectFile = projectFileFromArgv(process.argv);
+
+app.on('open-file', (event, filePath) => {
+  event.preventDefault();
+  openProjectFile(filePath);
+});
+
+function menuText(zh, en) {
+  return menuLanguage === 'en' ? en : zh;
+}
+
+/**
+ * 保存 / 撤销 / 重做这类快捷键由页面按焦点作用域处理：
+ * 输入框里要保留文本撤销，画布上才走画布撤销。
+ * macOS 的菜单快捷键无法关闭注册，所以只在 Windows / Linux 上显示提示。
+ */
+function pageShortcut(accelerator) {
+  if (process.platform === 'darwin') return {};
+  return { accelerator, registerAccelerator: false };
+}
+
+/** 把菜单动作交给当前窗口；渲染进程仍然负责真正执行保存、撤销等操作。 */
+function sendMenuCommand(command) {
+  const target = BrowserWindow.getFocusedWindow() || mainWindow;
+  if (!target || target.isDestroyed()) return;
+  target.webContents.send('gamenote:menu-command', command);
+}
+
+function buildApplicationMenu() {
+  const template = [
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    {
+      label: menuText('文件', 'File'),
+      submenu: [
+        {
+          label: menuText('新建项目', 'New project'),
+          accelerator: 'CmdOrCtrl+N',
+          click: () => sendMenuCommand('file:new-project'),
+        },
+        {
+          label: menuText('打开文件夹', 'Open folder'),
+          accelerator: 'CmdOrCtrl+O',
+          click: () => sendMenuCommand('file:add-folder'),
+        },
+        {
+          label: menuText('项目管理', 'Project manager'),
+          click: () => sendMenuCommand('file:manager'),
+        },
+        { type: 'separator' },
+        {
+          label: menuText('保存', 'Save'),
+          ...pageShortcut('CmdOrCtrl+S'),
+          click: () => sendMenuCommand('file:save'),
+        },
+        {
+          label: menuText('导出', 'Export'),
+          ...pageShortcut('CmdOrCtrl+Shift+E'),
+          click: () => sendMenuCommand('file:export'),
+        },
+        { type: 'separator' },
+        process.platform === 'darwin'
+          ? { role: 'close', label: menuText('关闭窗口', 'Close window') }
+          : { role: 'quit', label: menuText('退出', 'Quit') },
+      ],
+    },
+    {
+      label: menuText('编辑', 'Edit'),
+      submenu: [
+        {
+          label: menuText('撤销', 'Undo'),
+          ...pageShortcut('CmdOrCtrl+Z'),
+          click: () => sendMenuCommand('edit:undo'),
+        },
+        {
+          label: menuText('重做', 'Redo'),
+          ...pageShortcut('CmdOrCtrl+Shift+Z'),
+          click: () => sendMenuCommand('edit:redo'),
+        },
+        { type: 'separator' },
+        {
+          label: menuText('剪切', 'Cut'),
+          ...pageShortcut('CmdOrCtrl+X'),
+          click: () => sendMenuCommand('edit:cut'),
+        },
+        {
+          label: menuText('复制', 'Copy'),
+          ...pageShortcut('CmdOrCtrl+C'),
+          click: () => sendMenuCommand('edit:copy'),
+        },
+        {
+          label: menuText('粘贴', 'Paste'),
+          ...pageShortcut('CmdOrCtrl+V'),
+          click: () => sendMenuCommand('edit:paste'),
+        },
+        {
+          label: menuText('全选', 'Select all'),
+          ...pageShortcut('CmdOrCtrl+A'),
+          click: () => sendMenuCommand('edit:select-all'),
+        },
+      ],
+    },
+    {
+      label: menuText('视图', 'View'),
+      submenu: [
+        {
+          label: menuText('项目面板', 'Project panel'),
+          click: () => sendMenuCommand('view:project-panel'),
+        },
+        {
+          label: menuText('检查器', 'Inspector'),
+          click: () => sendMenuCommand('view:inspector'),
+        },
+        {
+          label: menuText('设置', 'Settings'),
+          accelerator: 'CmdOrCtrl+,',
+          click: () => sendMenuCommand('view:settings'),
+        },
+        { type: 'separator' },
+        {
+          label: menuText('放大画布', 'Zoom in'),
+          accelerator: 'CmdOrCtrl+Plus',
+          click: () => sendMenuCommand('view:zoom-in'),
+        },
+        {
+          label: menuText('缩小画布', 'Zoom out'),
+          accelerator: 'CmdOrCtrl+-',
+          click: () => sendMenuCommand('view:zoom-out'),
+        },
+        {
+          label: menuText('适应画布', 'Fit canvas'),
+          accelerator: 'CmdOrCtrl+0',
+          click: () => sendMenuCommand('view:fit'),
+        },
+        { type: 'separator' },
+        { role: 'reload', label: menuText('重新加载', 'Reload') },
+        {
+          role: 'toggleDevTools',
+          label: menuText('开发者工具', 'Developer tools'),
+        },
+        { role: 'togglefullscreen', label: menuText('全屏', 'Full screen') },
+      ],
+    },
+    {
+      label: menuText('帮助', 'Help'),
+      submenu: [
+        {
+          label: menuText('打开项目主页', 'Open project page'),
+          click: () => {
+            void shell.openExternal(
+              'https://github.com/DianranQian/gamenote-studio',
+            );
+          },
+        },
+        {
+          label: menuText('关于游戏手记', 'About GameNote Studio'),
+          click: () => {
+            void dialog.showMessageBox({
+              type: 'info',
+              title: menuText('关于游戏手记', 'About GameNote Studio'),
+              message: 'GameNote Studio',
+              detail: `v${app.getVersion()}\n${menuText(
+                '本地优先的游戏 / 软件设计工作台。',
+                'Local-first design workspace for games and software.',
+              )}`,
+            });
+          },
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
 
 function resolveStaticFile(urlPath) {
   let pathname = urlPath;
@@ -182,13 +405,14 @@ function createWindow() {
     title: '游戏手记 · GameNote Studio',
     backgroundColor: '#f7efdf',
     icon: path.join(__dirname, 'icon.png'),
-    autoHideMenuBar: true,
+    autoHideMenuBar: false,
     show: false,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
 
@@ -198,6 +422,11 @@ function createWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+  });
+
+  // 首次启动带了画布文件时，等页面加载完成再交给渲染进程。
+  mainWindow.webContents.on('did-finish-load', () => {
+    flushPendingProjectFile(mainWindow);
   });
 
   // 没有系统菜单也能打开开发者工具，方便以后排查。
@@ -241,16 +470,25 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
+    const filePath = projectFileFromArgv(argv);
+    if (filePath) openProjectFile(filePath);
   });
 
   app.whenReady().then(async () => {
     app.setAppUserModelId('studio.gamenote.app');
-    Menu.setApplicationMenu(null);
     configureSession(session.defaultSession);
+    buildApplicationMenu();
+
+    ipcMain.on('gamenote:set-menu-language', (_event, language) => {
+      const next = language === 'en' ? 'en' : 'zh';
+      if (next === menuLanguage) return;
+      menuLanguage = next;
+      buildApplicationMenu();
+    });
 
     if (!DEV_URL) {
       try {

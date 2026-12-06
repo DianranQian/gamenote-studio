@@ -1,0 +1,83 @@
+import type { Language } from './i18n';
+
+/** 原生菜单发过来的动作；Web 端不会收到。 */
+export type DesktopMenuCommand =
+  | 'file:new-project'
+  | 'file:add-folder'
+  | 'file:manager'
+  | 'file:save'
+  | 'file:export'
+  | 'edit:undo'
+  | 'edit:redo'
+  | 'edit:cut'
+  | 'edit:copy'
+  | 'edit:paste'
+  | 'edit:select-all'
+  | 'view:project-panel'
+  | 'view:inspector'
+  | 'view:settings'
+  | 'view:zoom-in'
+  | 'view:zoom-out'
+  | 'view:fit';
+
+export type DesktopOpenProjectFile = {
+  /** 系统传入的画布绝对路径；只用于匹配项目，渲染进程不会直接读取它。 */
+  path: string;
+  /** 画布文件名，例如 canvas.gnote.json。 */
+  fileName: string;
+  /** 画布所在文件夹名，用来匹配已接入的项目。 */
+  name: string;
+};
+
+type DesktopBridge = {
+  isDesktop: true;
+  platform: string;
+  onMenuCommand?: (
+    callback: (command: DesktopMenuCommand) => void,
+  ) => () => void;
+  onOpenProjectFile?: (
+    callback: (request: DesktopOpenProjectFile) => void,
+  ) => () => void;
+  setMenuLanguage?: (language: Language) => void;
+};
+
+declare global {
+  interface Window {
+    gamenote?: DesktopBridge;
+  }
+}
+
+/** 判断是否运行在 Electron 壳里。 */
+export function isDesktop(): boolean {
+  return typeof window !== 'undefined' && window.gamenote?.isDesktop === true;
+}
+
+/**
+ * 订阅原生菜单动作。
+ *
+ * 返回取消订阅函数；Web 端或没有桥接时返回一个空函数，调用方不用分支。
+ */
+export function onDesktopMenuCommand(
+  callback: (command: DesktopMenuCommand) => void,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const bridge = window.gamenote;
+  if (!bridge?.onMenuCommand) return () => {};
+  return bridge.onMenuCommand(callback);
+}
+
+/** 把界面语言同步给原生菜单；Web 端是空操作。 */
+export function syncDesktopMenuLanguage(language: Language): void {
+  if (typeof window === 'undefined') return;
+  window.gamenote?.setMenuLanguage?.(language);
+}
+
+/** 订阅系统用画布文件唤起应用的事件；Web 端返回空订阅。 */
+export function onDesktopOpenProjectFile(
+  callback: (request: DesktopOpenProjectFile) => void,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const bridge = window.gamenote;
+  if (!bridge?.onOpenProjectFile) return () => {};
+  return bridge.onOpenProjectFile(callback);
+}
