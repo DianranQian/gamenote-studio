@@ -59,6 +59,37 @@ export function spriteActiveClip(
   return clips.find((clip) => clip.id === data.activeClipId) ?? clips[0];
 }
 
+/** 精灵预览默认最多放大到 8 倍，避免 24×24 的小图被拉到铺满整块画布。 */
+export const SPRITE_FIT_MAX_SCALE = 8;
+
+/** 预览缩放档位；0.25–16 倍，1 倍表示一个源像素对应一个 CSS 像素。 */
+export const SPRITE_ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 2, 3, 4, 6, 8, 12, 16];
+
+export type SpriteZoom = 'fit' | number;
+
+/**
+ * 计算精灵预览的缩放倍数。
+ *
+ * 适应窗口时限制最大倍数，并且按整数倍放大，避免像素被拉成 19px / 20px
+ * 混杂的网格。图比窗口大时允许小于 1 的适应比例。
+ */
+export function spritePreviewScale(
+  stageWidth: number,
+  stageHeight: number,
+  frameWidth: number,
+  frameHeight: number,
+  zoom: SpriteZoom = 'fit',
+): number {
+  const width = Math.max(0, stageWidth);
+  const height = Math.max(0, stageHeight);
+  const fw = Math.max(1, Math.round(frameWidth));
+  const fh = Math.max(1, Math.round(frameHeight));
+  const fit = Math.min(width / fw, height / fh);
+  const wanted = zoom === 'fit' ? Math.min(fit, SPRITE_FIT_MAX_SCALE) : zoom;
+  if (!Number.isFinite(wanted) || wanted <= 0) return 1;
+  return wanted >= 1 ? Math.max(1, Math.floor(wanted)) : wanted;
+}
+
 /** 图集总行数：动作的最大行号与旧版 frames/columns 推导值取大。 */
 export function spriteSheetRows(
   data: Pick<Sprite2DData, 'clips' | 'frames' | 'fps' | 'loop'>,

@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Minus,
   Pause,
   PersonStanding,
   Play,
@@ -26,7 +27,10 @@ import {
   spriteActiveClip,
   spriteFrameRect,
   spriteLegacyPatch,
+  spritePreviewScale,
+  SPRITE_ZOOM_STEPS,
   spriteSheetRows,
+  type SpriteZoom,
 } from './lib/sprite';
 
 type SpriteEditorProps = {
@@ -53,6 +57,11 @@ const TEXT_ENTRY = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 function clampInt(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+function formatScale(value: number): string {
+  if (Number.isInteger(value)) return String(value);
+  return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
 }
 
 export function SpriteEditor({
@@ -104,6 +113,8 @@ export function SpriteEditor({
 
   const [playing, setPlaying] = useState(true);
   const [frameState, setFrameState] = useState(0);
+  const [zoom, setZoom] = useState<SpriteZoom>('fit');
+  const [previewScale, setPreviewScale] = useState(1);
   const frame = Math.min(frameState, activeClip.count - 1);
   const frameRef = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -204,12 +215,20 @@ export function SpriteEditor({
         draft.frameWidth,
         draft.frameHeight,
       );
-      const scale = Math.min(
-        canvas.width / draft.frameWidth,
-        canvas.height / draft.frameHeight,
+      const cssScale = spritePreviewScale(
+        width,
+        height,
+        draft.frameWidth,
+        draft.frameHeight,
+        zoom,
       );
+      const scale = cssScale * dpr;
       const drawWidth = draft.frameWidth * scale;
       const drawHeight = draft.frameHeight * scale;
+      canvas.dataset.previewScale = String(cssScale);
+      setPreviewScale((current) =>
+        current === cssScale ? current : cssScale,
+      );
       context.drawImage(
         image,
         rect.sx,
@@ -235,6 +254,7 @@ export function SpriteEditor({
     spriteSrc,
     frame,
     imageReady,
+    zoom,
   ]);
 
   const updateClip = useCallback(
@@ -262,6 +282,26 @@ export function SpriteEditor({
     },
     [update],
   );
+
+  const stepZoom = useCallback(
+    (direction: -1 | 1) => {
+      const candidates = SPRITE_ZOOM_STEPS.filter((step) =>
+        direction > 0
+          ? step > previewScale + 0.001
+          : step < previewScale - 0.001,
+      );
+      const next =
+        direction > 0
+          ? candidates[0]
+          : candidates[candidates.length - 1];
+      if (next !== undefined) setZoom(next);
+    },
+    [previewScale],
+  );
+
+  const zoomAtMin = previewScale <= SPRITE_ZOOM_STEPS[0] + 0.001;
+  const zoomAtMax =
+    previewScale >= SPRITE_ZOOM_STEPS[SPRITE_ZOOM_STEPS.length - 1] - 0.001;
 
   const resetPlayhead = useCallback(() => {
     frameRef.current = 0;
@@ -570,6 +610,40 @@ export function SpriteEditor({
       <main className="sprite-main">
         <div ref={stageRef} className="sprite-stage">
           <canvas ref={canvasRef} className="sprite-stage-canvas" />
+          <div className="sprite-stage-zoom">
+            <button
+              className="level-tool"
+              onClick={() => stepZoom(-1)}
+              disabled={!spriteSrc || zoomAtMin}
+              title={t('缩小预览')}
+              aria-label={t('缩小预览')}
+            >
+              <Minus size={12} />
+            </button>
+            <button
+              className={`level-tool sprite-zoom-fit ${
+                zoom === 'fit' ? 'active' : ''
+              }`}
+              onClick={() => setZoom('fit')}
+              disabled={!spriteSrc}
+              title={t('适应窗口')}
+              aria-label={t('适应窗口')}
+            >
+              {t('适应')}
+            </button>
+            <button
+              className="level-tool"
+              onClick={() => stepZoom(1)}
+              disabled={!spriteSrc || zoomAtMax}
+              title={t('放大预览')}
+              aria-label={t('放大预览')}
+            >
+              <Plus size={12} />
+            </button>
+            <span className="sprite-stage-zoom-value">
+              {formatScale(previewScale)}×
+            </span>
+          </div>
           {!spriteSrc && (
             <button
               className="sprite-stage-empty"

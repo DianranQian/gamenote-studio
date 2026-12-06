@@ -133,6 +133,24 @@ test.describe('项目与画布', () => {
     const editor = page.getByRole('dialog', { name: /精灵动画编辑器/ });
     await expect(editor).toBeVisible();
     await expect(editor.locator('.sprite-clip').first()).toBeVisible();
+
+    // 小尺寸帧默认适应窗口，不能像以前那样把 24×24 拉到铺满整块预览。
+    const preview = editor.locator('.sprite-stage-canvas');
+    await expect(preview).toHaveAttribute('data-preview-scale', /\d/);
+    const fitScale = Number(await preview.getAttribute('data-preview-scale'));
+    expect(fitScale).toBeGreaterThan(0);
+    expect(fitScale).toBeLessThanOrEqual(8);
+
+    await editor.getByRole('button', { name: '放大预览' }).click();
+    await expect
+      .poll(async () => Number(await preview.getAttribute('data-preview-scale')))
+      .toBeGreaterThan(fitScale);
+
+    await editor.getByRole('button', { name: '适应窗口' }).click();
+    await expect
+      .poll(async () => Number(await preview.getAttribute('data-preview-scale')))
+      .toBe(fitScale);
+
     await editor.getByTitle('关闭编辑器').click();
     await expect(editor).toHaveCount(0);
   });

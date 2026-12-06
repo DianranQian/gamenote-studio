@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   Check,
   Folder,
@@ -21,6 +22,8 @@ import { useI18n } from './lib/i18n';
 type ProjectManagerProps = {
   projects: GameProject[];
   activeId: string | null;
+  /** 项目 id → 最近打开时间；用来排序并显示“最近打开”。 */
+  recentAt?: Record<string, number>;
   busy: boolean;
   onAddFolder: () => void;
   onCreateProject: () => void;
@@ -34,6 +37,7 @@ type ProjectManagerProps = {
 export function ProjectManager({
   projects,
   activeId,
+  recentAt,
   busy,
   onAddFolder,
   onCreateProject,
@@ -43,8 +47,32 @@ export function ProjectManager({
   onGenerate,
   onClose,
 }: ProjectManagerProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const [now, setNow] = useState(() => Date.now());
   const sample = projects.find((project) => project.name === SAMPLE_FOLDER) ?? null;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const recentLabel = (openedAt: number): string => {
+    const diff = Math.max(0, now - openedAt);
+    if (diff < 60_000) return t('刚刚');
+    if (diff < 3_600_000) {
+      return t('{n} 分钟前', { n: Math.floor(diff / 60_000) });
+    }
+    if (diff < 86_400_000) {
+      return t('{n} 小时前', { n: Math.floor(diff / 3_600_000) });
+    }
+    if (diff < 7 * 86_400_000) {
+      return t('{n} 天前', { n: Math.floor(diff / 86_400_000) });
+    }
+    return new Date(openedAt).toLocaleDateString(
+      lang === 'zh' ? 'zh-CN' : 'en-US',
+      { month: 'short', day: 'numeric' },
+    );
+  };
 
   return (
     <div
@@ -178,6 +206,14 @@ export function ProjectManager({
                       )}
                       {!project.authorized && (
                         <span className="manager-locked">{t('待授权')}</span>
+                      )}
+                      {recentAt?.[project.id] !== undefined && (
+                        <span
+                          className="manager-recent"
+                          title={new Date(recentAt[project.id]).toLocaleString()}
+                        >
+                          {t('最近打开')} · {recentLabel(recentAt[project.id])}
+                        </span>
                       )}
                     </div>
                     <span className="manager-item-path">

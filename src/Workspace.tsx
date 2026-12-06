@@ -114,6 +114,12 @@ import {
   saveFolderHandle,
 } from './lib/folders';
 import {
+  forgetRecentProject,
+  markProjectOpened,
+  readRecentProjects,
+  recentProjectMap,
+} from './lib/recent-projects';
+import {
   SAMPLE_FOLDER,
   buildSampleCanvas,
   displayProjectName,
@@ -908,6 +914,9 @@ export default function Workspace() {
   const [activeTool, setActiveTool] = useState<NodeKind | null>(null);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [projects, setProjects] = useState<GameProject[]>([]);
+  const [recentProjects, setRecentProjects] = useState<
+    ReturnType<typeof readRecentProjects>
+  >(() => readRecentProjects());
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() =>
     localStorage.getItem(ACTIVE_PROJECT_KEY),
   );
@@ -1076,6 +1085,17 @@ export default function Workspace() {
 
   const activeProject =
     projects.find((entry) => entry.id === activeProjectId) ?? null;
+  const recentAt = useMemo(
+    () => recentProjectMap(recentProjects),
+    [recentProjects],
+  );
+  const orderedProjects = useMemo(
+    () =>
+      [...projects].sort(
+        (a, b) => (recentAt[b.id] ?? 0) - (recentAt[a.id] ?? 0),
+      ),
+    [projects, recentAt],
+  );
   const currentRoute = routeStack[routeStack.length - 1] ?? null;
   const canvasPath = currentRoute?.path ?? CANVAS_FILE;
   const currentCanvasTitle = useMemo(() => {
@@ -2455,6 +2475,7 @@ export default function Workspace() {
     ) => {
       const closeManager = options?.closeManager !== false;
       if (!options?.force && project.id === activeProjectId) {
+        if (project.authorized) setRecentProjects(markProjectOpened(project.id));
         setProjectOpen(true);
         if (closeManager) setManagerOpen(false);
         return;
@@ -2477,6 +2498,8 @@ export default function Workspace() {
         }
         return;
       }
+
+      setRecentProjects(markProjectOpened(project.id));
 
       /** 一次性提交目标项目的画布，避免切换过程中旧画布被写进新项目。 */
       const commit = (
@@ -2880,6 +2903,14 @@ export default function Workspace() {
             setActiveProjectId((current) => current ?? item.id);
           }
         }
+        const activeId = localStorage.getItem(ACTIVE_PROJECT_KEY);
+        if (
+          !cancelled &&
+          activeId &&
+          stored.some((item) => item.id === activeId)
+        ) {
+          setRecentProjects(markProjectOpened(activeId));
+        }
       } catch {
         // IndexedDB 不可用（隐私模式等）时保持空资源库即可。
       }
@@ -3023,6 +3054,7 @@ export default function Workspace() {
       setProjects(remaining);
       deleteProjectWorkspace(id);
       void deleteFolderHandle(id).catch(() => undefined);
+      setRecentProjects(forgetRecentProject(id));
 
       if (wasActive) {
         const next = remaining[0];
@@ -5857,7 +5889,7 @@ export default function Workspace() {
 
         {projectOpen && (
           <ProjectPanel
-            projects={projects}
+            projects={orderedProjects}
             activeId={activeProjectId}
             busy={projectBusy}
             onAddFolder={() => void addProject()}
@@ -6408,8 +6440,9 @@ export default function Workspace() {
 
       {managerOpen && (
         <ProjectManager
-          projects={projects}
+          projects={orderedProjects}
           activeId={activeProjectId}
+          recentAt={recentAt}
           busy={projectBusy}
           onAddFolder={() => void addProject()}
           onCreateProject={openCreateProject}
