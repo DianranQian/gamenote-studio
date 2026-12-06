@@ -31,15 +31,22 @@
 
 ## 示例
 
-`examples/gamenote-design/assets/images/sprite-walk.png` 是一张 512×128 的四帧行走图。示例画布里的「精灵行走图」节点只保存了：
+`examples/gamenote-design/assets/images/sprite-walk.png` 是一张 168×24 的七格图集，每格 24×24：第 0 格待机，第 1–6 格是跑步循环。示例画布里的「精灵行走图」节点只保存了引用和切图参数：
 
 ```json
 {
   "ref": { "projectId": "...", "path": "assets/images/sprite-walk.png" },
-  "columns": 4,
-  "frameWidth": 128,
-  "frameHeight": 128
+  "columns": 7,
+  "frameWidth": 24,
+  "frameHeight": 24,
+  "clips": [
+    { "id": "clip-idle", "name": "待机", "row": 0, "from": 0, "count": 1 },
+    { "id": "clip-run", "name": "跑步", "row": 0, "from": 1, "count": 6 }
+  ],
+  "activeClipId": "clip-run"
 }
 ```
+
+这张图集来自 CC0 的 Generic RPG Pack（Vaca Roxa / Bakudas，角色美术 Gabe Fern），来源和许可见 `examples/gamenote-design/assets/images/CREDITS.md`。
 
 把项目文件夹换到别的机器后，只要相对路径还在，精灵节点就能继续显示。

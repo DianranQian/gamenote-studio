@@ -89,16 +89,38 @@ function payloadToData(
   switch (payload.kind) {
     case 'image':
       if (kind === 'sprite2d') {
+        // 7 格横排：第 0 格待机，1–6 格是跑步循环（24×24，CC0「Generic RPG Pack」）。
         return {
           label: payload.alt,
           name: payload.alt,
           src: payload.src,
-          columns: 4,
-          frames: 4,
-          frameWidth: 128,
-          frameHeight: 128,
-          fps: 8,
+          columns: 7,
+          frames: 6,
+          frameWidth: 24,
+          frameHeight: 24,
+          fps: 10,
           loop: true,
+          clips: [
+            {
+              id: 'clip-idle',
+              name: '待机',
+              row: 0,
+              from: 0,
+              count: 1,
+              fps: 10,
+              loop: true,
+            },
+            {
+              id: 'clip-run',
+              name: '跑步',
+              row: 0,
+              from: 1,
+              count: 6,
+              fps: 10,
+              loop: true,
+            },
+          ],
+          activeClipId: 'clip-run',
         };
       }
       return { src: payload.src, alt: payload.alt };

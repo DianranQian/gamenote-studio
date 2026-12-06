@@ -45,6 +45,11 @@ gamenote-design/
 
 详见 [docs/节点编辑工具.md](docs/节点编辑工具.md) 和 [docs/开发路线.md](docs/开发路线.md)。
 
+## 素材许可
+
+- `assets/images/sprite-walk.png`：Generic RPG Pack（CC0 1.0，Vaca Roxa / Bakudas，角色美术 Gabe Fern），168×24 七格，第 0 格待机、1–6 格跑步。来源与许可见 [`assets/images/CREDITS.md`](assets/images/CREDITS.md)。
+- 其余示意图、关卡和模型为项目自有内容，随仓库的 MIT 许可发布。
+
 ## 原则
 
 - 资源只存在项目文件夹里，软件读取、引用、排版，不复制。

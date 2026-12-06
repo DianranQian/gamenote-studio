@@ -437,19 +437,40 @@
         "label": "sprite-walk.png",
         "name": "sprite-walk.png",
         "src": "",
-        "columns": 4,
-        "frames": 4,
-        "frameWidth": 128,
-        "frameHeight": 128,
-        "fps": 8,
+        "columns": 7,
+        "frames": 6,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "fps": 10,
         "loop": true,
+        "clips": [
+          {
+            "id": "clip-idle",
+            "name": "待机",
+            "row": 0,
+            "from": 0,
+            "count": 1,
+            "fps": 10,
+            "loop": true
+          },
+          {
+            "id": "clip-run",
+            "name": "跑步",
+            "row": 0,
+            "from": 1,
+            "count": 6,
+            "fps": 10,
+            "loop": true
+          }
+        ],
+        "activeClipId": "clip-run",
         "ref": {
           "projectId": "1e8a3916-6f5a-4e61-bd18-876edde86d7e",
           "path": "assets/images/sprite-walk.png"
         }
       },
       "selected": false,
-      "sourceStamp": "1796459162644:981"
+      "sourceStamp": "1796521878898:1997"
     },
     {
       "id": "markdown-roadmap-fe6afb47-5403-45a0-a7e5-320c3f8c37bc",
