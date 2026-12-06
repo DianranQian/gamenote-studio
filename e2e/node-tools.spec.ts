@@ -46,7 +46,7 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  test('数据表可以导入 CSV、导出 CSV 并写回节点', async ({ page }) => {
+  test('数据表可以筛选、排序、复制行，并导入导出 CSV / JSON', async ({ page }) => {
     await addNode(page, '数据表');
     const editor = page.getByRole('dialog', { name: '数据表编辑器' });
     await expect(editor).toBeVisible();
@@ -60,13 +60,53 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     await expect(editor.locator('[data-cell="1-0"]')).toHaveValue('石像鬼');
     await expect(editor.locator('[data-cell="0-1"]')).toHaveValue('3');
 
-    const [download] = await Promise.all([
+    // 筛选行：只剩石像鬼。
+    await editor.getByPlaceholder('筛选行').fill('石像');
+    await expect(editor.locator('tbody tr')).toHaveCount(1);
+    await editor.getByPlaceholder('筛选行').fill('');
+    await expect(editor.locator('tbody tr')).toHaveCount(2);
+
+    // 按攻击列升序，史莱姆在前。
+    await editor.locator('.data-table-sort').nth(1).click();
+    await expect(editor.locator('[data-cell="0-0"]')).toHaveValue('史莱姆');
+    await expect(editor.locator('[data-cell="1-0"]')).toHaveValue('石像鬼');
+
+    // 复制一行后应有三行。
+    await editor.locator('tbody tr').first().getByTitle('复制这一行').click();
+    await expect(editor.locator('tbody tr')).toHaveCount(3);
+
+    const [csvDownload] = await Promise.all([
       page.waitForEvent('download'),
       editor.getByTitle('导出 CSV').click(),
     ]);
-    const exported = await downloadText(download);
-    expect(exported).toContain('角色,攻击,防御');
-    expect(exported).toContain('石像鬼,8,6');
+    const exportedCsv = await downloadText(csvDownload);
+    expect(exportedCsv).toContain('角色,攻击,防御');
+    expect(exportedCsv).toContain('石像鬼,8,6');
+
+    const [jsonDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      editor.getByTitle('导出 JSON').click(),
+    ]);
+    const exportedJson = JSON.parse(await downloadText(jsonDownload)) as {
+      角色: string;
+      攻击: string;
+    }[];
+    expect(exportedJson).toHaveLength(3);
+    expect(exportedJson[0].角色).toBe('史莱姆');
+
+    // 再导入一份 JSON，保存的就是这份数据。
+    const jsonFile = path.join(dir, 'enemies.json');
+    await writeFile(
+      jsonFile,
+      JSON.stringify([
+        { 角色: '哥布林', 攻击: '5', 防御: '2' },
+        { 角色: '巨龙', 攻击: '20', 防御: '12' },
+      ]),
+    );
+    await editor.locator('input[type="file"]').setInputFiles(jsonFile);
+    await expect(editor.locator('[data-cell="0-0"]')).toHaveValue('哥布林');
+    await expect(editor.locator('[data-cell="1-0"]')).toHaveValue('巨龙');
+    await expect(editor.locator('tbody tr')).toHaveCount(2);
 
     await editor.getByRole('button', { name: '保存' }).click();
     await expect(editor).toHaveCount(0);
@@ -75,7 +115,7 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     expect(table).toBeTruthy();
     const data = await readNodeData(page, table!);
     expect(data.columns).toEqual(['角色', '攻击', '防御']);
-    expect((data.rows as string[][])[1]).toEqual(['石像鬼', '8', '6']);
+    expect((data.rows as string[][])[1]).toEqual(['巨龙', '20', '12']);
   });
 
   test('数值曲线可以用 mathjs 表达式生成采样点', async ({ page }) => {
@@ -153,6 +193,16 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     );
     expect(xs.join(' ')).toContain('开始');
 
+    const [mmd] = await Promise.all([
+      page.waitForEvent('download'),
+      editor.getByTitle('导出 Mermaid 并复制到剪贴板').click(),
+    ]);
+    const mermaid = await downloadText(mmd);
+    expect(mermaid).toContain('flowchart TB');
+    expect(mermaid).toContain('开始');
+    expect(mermaid).toContain('完成');
+    expect(mermaid).toContain('结算');
+
     await editor.getByRole('button', { name: '保存' }).click();
     await expect(editor).toHaveCount(0);
     const canvas = await saveCanvas(page);
@@ -165,6 +215,23 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     ]);
   });
 
+  test('角色卡可以导出 Markdown 表格', async ({ page }) => {
+    await addNode(page, '角色卡');
+    const editor = page.getByRole('dialog', {
+      name: '角色卡编辑器',
+    });
+    await expect(editor).toBeVisible();
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      editor.getByTitle('导出 Markdown 表格').click(),
+    ]);
+    const markdown = await downloadText(download);
+    expect(markdown).toContain('#');
+    expect(markdown).toContain('| 字段 | 内容 |');
+    expect(markdown).toContain('---');
+  });
+
   test('视频节点可以打开剪辑器并保存播放设置', async ({ page }) => {
     const node = page.locator('.react-flow__node-video').first();
     await expect(node).toBeVisible();
@@ -175,6 +242,8 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     await expect(editor).toBeVisible();
     await expect(editor.getByTitle('把当前时间设为入点')).toBeVisible();
     await expect(editor.getByTitle('循环播放')).toBeVisible();
+    await expect(editor.getByTitle('下一帧（1/30 秒）')).toBeVisible();
+    await expect(editor.getByLabel('入点（秒）')).toBeVisible();
     await editor.getByTitle('循环播放').click();
     await editor.getByRole('button', { name: '保存剪辑' }).click();
     await expect(editor).toHaveCount(0);
@@ -216,6 +285,7 @@ test.describe('节点工具：数据表 / 曲线 / 结构图 / 音频', () => {
     await moveTo(0.75);
     await editor.getByTitle('把当前时间设为出点').click();
     await expect(editor.locator('.audio-editor-selection')).toContainText('剪辑片段');
+    await expect(editor.getByLabel('入点（秒）')).toBeVisible();
 
     await editor.getByRole('button', { name: '保存剪辑' }).click();
     await expect(editor).toHaveCount(0);

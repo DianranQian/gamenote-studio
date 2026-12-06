@@ -110,8 +110,12 @@ import {
   readProjectText,
   readProjectFileStamp,
   readAsset,
+  readProjectPath,
+  removeProjectPath,
+  readLatestSnapshot,
   writeProjectFile,
   writeProjectFileAt,
+  snapshotProjectFile,
   type AssetPayload,
   type GameProject,
   type ProjectFile,
@@ -155,6 +159,7 @@ import {
   CANVAS_FILE,
   findCanvasFile,
   migrateLegacyNodes,
+  parseCanvas,
   readCanvasFile,
   serializeCanvas,
   stripReferencedMedia,
@@ -166,9 +171,11 @@ import {
   buildNodeContentFiles,
   contentFormatForNode,
   contentPathFor,
+  hydrateNodeContents,
   isFileBackedNode,
   isFileCapableNode,
   markdownBodyKeyFor,
+  readContentMarker,
 } from './lib/node-files';
 import { SettingsPanel } from './SettingsPanel';
 import {
@@ -789,15 +796,33 @@ function computeNodeNumbers(
 ): Map<string, string> {
   const byId = new Map(visibleNodes.map((node) => [node.id, node]));
   const idSet = new Set(byId.keys());
-  const children = new Map<string, string[]>();
-  const claimed = new Set<string>();
+  /*
+   * 编号的父子关系有两种来源：
+   * - 连线：普通思维导图；
+   * - parentId：分组（group）里的节点，分组本身就是一个层级。
+   * parentId 优先，这样分组内的卡片不会和分组抢同一层的序号。
+   */
+  const owner = new Map<string, string>();
   for (const edge of visibleEdges) {
     if (!idSet.has(edge.source) || !idSet.has(edge.target)) continue;
-    if (edge.source === edge.target || claimed.has(edge.target)) continue;
-    claimed.add(edge.target);
-    const list = children.get(edge.source) ?? [];
-    list.push(edge.target);
-    children.set(edge.source, list);
+    if (edge.source === edge.target || owner.has(edge.target)) continue;
+    owner.set(edge.target, edge.source);
+  }
+  for (const node of visibleNodes) {
+    if (
+      node.parentId &&
+      node.parentId !== node.id &&
+      idSet.has(node.parentId)
+    ) {
+      owner.set(node.id, node.parentId);
+    }
+  }
+
+  const children = new Map<string, string[]>();
+  for (const [child, parent] of owner) {
+    const list = children.get(parent) ?? [];
+    list.push(child);
+    children.set(parent, list);
   }
 
   const sortByPosition = (a: AppNode, b: AppNode) => {
@@ -814,11 +839,11 @@ function computeNodeNumbers(
   }
 
   const roots = visibleNodes
-    .filter((node) => !claimed.has(node.id))
+    .filter((node) => !owner.has(node.id))
     .sort(sortByPosition);
   const numbers = new Map<string, string>();
   const visit = (id: string, prefix: string) => {
-    if (!idSet.has(id)) return;
+    if (!idSet.has(id) || numbers.has(id)) return;
     numbers.set(id, prefix);
     const list = (children.get(id) ?? []).filter(
       (child) => !numbers.has(child),
@@ -1149,6 +1174,10 @@ export default function Workspace() {
   const canvasMetaCacheRef = useRef<Map<string, CanvasMeta>>(new Map());
   const canvasDirtyRef = useRef<Record<string, boolean>>({});
   const lastWriteHadContentRef = useRef(false);
+  /** 记录每个画布最近一次快照的磁盘内容，避免自动保存刷出一堆相同快照。 */
+  const lastHistorySnapshotRef = useRef(new Map<string, string>());
+  /** 空画布拦截只提示一次，避免自动保存反复弹同一条。 */
+  const emptyGuardWarnedRef = useRef(new Set<string>());
   const diskCleanRef = useRef(true);
   const canvasStampRef = useRef('');
   const syncBusyRef = useRef(false);
@@ -1915,6 +1944,7 @@ export default function Workspace() {
       nextNodes: AppNode[],
       nextEdges: Edge[],
       path = CANVAS_FILE,
+      options?: { snapshot?: boolean },
     ): Promise<boolean> => {
       if (!target.handle) {
         showToast(t('这个项目没有可写入的文件夹句柄'));
@@ -1931,10 +1961,52 @@ export default function Workspace() {
           return false;
         }
 
+        const entry = findProjectFile(target.entries, path);
+        // 覆盖前先留下旧画布与旧内容文件，用于「恢复上一版」和重命名清理。
+        let previousText = '';
+        if (entry) {
+          try {
+            previousText = await readProjectText(entry);
+          } catch {
+            // 读不到旧文件就当作首次保存。
+          }
+        }
+        const previousDoc = previousText
+          ? parseCanvas(previousText)
+          : null;
+        if (options?.snapshot !== false && previousText.trim()) {
+          const key = `${target.id}:${path}`;
+          if (lastHistorySnapshotRef.current.get(key) !== previousText) {
+            lastHistorySnapshotRef.current.set(key, previousText);
+            // 快照要自带正文，后面清理旧内容文件时才不会丢数据。
+            const snapshotText = previousDoc
+              ? serializeCanvas(
+                  previousDoc.title,
+                  await hydrateNodeContents(previousDoc.nodes, (contentPath) =>
+                    readProjectPath(target.handle!, contentPath),
+                  ),
+                  previousDoc.edges,
+                )
+              : previousText;
+            await snapshotProjectFile(target.handle, path, snapshotText);
+          }
+        }
+
         const prepared = buildNodeContentFiles(nextNodes, contentFilesEnabled);
         lastWriteHadContentRef.current = prepared.files.length > 0;
         for (const file of prepared.files) {
           await writeProjectFileAt(target.handle, file.path, file.text);
+        }
+        // 标题变了，旧的内容文件名就不再被引用；等画布写成功后再删，避免中途失败丢内容。
+        const staleContentPaths = new Set<string>();
+        if (previousDoc) {
+          const nextPaths = new Set(prepared.files.map((file) => file.path));
+          for (const node of previousDoc.nodes) {
+            const marker = readContentMarker(node);
+            if (marker && !nextPaths.has(marker.path)) {
+              staleContentPaths.add(marker.path);
+            }
+          }
         }
         // 内容文件写完后再取时间戳，一并写进画布；下次启动才能发现外部改动。
         const stampedNodes = await stampNodesFromProject(
@@ -1944,7 +2016,6 @@ export default function Workspace() {
           true,
         );
         const text = serializeCanvas(title, stampedNodes, nextEdges);
-        const entry = findProjectFile(target.entries, path);
         if (entry) {
           const writable = await entry.handle.createWritable();
           await writable.write(text);
@@ -1954,6 +2025,9 @@ export default function Workspace() {
             ? path.split('/').pop() ?? CANVAS_FILE
             : path;
           await writeProjectFile(target.handle, name, text);
+        }
+        for (const stale of staleContentPaths) {
+          await removeProjectPath(target.handle, stale);
         }
         // 记下刚写出的时间戳：之后磁盘再变就是外部改动，需要先提示。
         try {
@@ -2049,14 +2123,48 @@ export default function Workspace() {
           }
         }
 
+        // 空画布不能悄悄把文件里的内容清掉：先读盘确认，再让用户决定。
+        if (canvasEntry && nodes.length === 0 && edges.length === 0) {
+          let diskDocument: CanvasDocument | null = null;
+          try {
+            diskDocument = parseCanvas(await readProjectText(canvasEntry));
+          } catch {
+            diskDocument = null;
+          }
+          if (diskDocument && diskDocument.nodes.length > 0) {
+            if (options?.silent) {
+              const key = `${project.id}:${canvasPath}`;
+              if (!emptyGuardWarnedRef.current.has(key)) {
+                emptyGuardWarnedRef.current.add(key);
+                showToast(
+                  t('画布是空的，已暂停自动写盘，避免覆盖文件里的内容'),
+                );
+              }
+              return false;
+            }
+            const overwrite = window.confirm(
+              t(
+                '当前画布是空的，但项目文件里已有 {count} 个节点。继续保存会把文件清空，确定吗？',
+                { count: diskDocument.nodes.length },
+              ),
+            );
+            if (!overwrite) {
+              showToast(t('已取消保存，文件内容保持不变'));
+              return false;
+            }
+          }
+        }
+
         const saved = await writeCanvasForProject(
           project,
           currentCanvasTitle,
           nodes,
           edges,
           canvasPath,
+          { snapshot: !options?.silent },
         );
         if (!saved) return false;
+        emptyGuardWarnedRef.current.delete(`${project.id}:${canvasPath}`);
 
         diskCleanRef.current = true;
         lastSavedSnapshotRef.current = { nodes, edges };
@@ -2221,6 +2329,55 @@ export default function Workspace() {
       setEdges,
     ],
   );
+
+  /** 从 .gamenote/history/ 恢复当前画布的上一版。 */
+  const restoreLatestSnapshot = useCallback(async () => {
+    const project = activeProject;
+    if (!project?.handle) {
+      showToast(t('先接入一个项目文件夹'));
+      return;
+    }
+    const text = await readLatestSnapshot(project.handle, canvasPath);
+    if (!text) {
+      showToast(t('还没有可恢复的历史版本'));
+      return;
+    }
+    const document = parseCanvas(text);
+    if (!document) {
+      showToast(t('历史版本读取失败'));
+      return;
+    }
+    if (
+      !window.confirm(
+        t('恢复上一版会替换当前画布。当前状态会先存成快照，继续吗？'),
+      )
+    ) {
+      return;
+    }
+    const saved = await writeCanvasForProject(
+      project,
+      document.title,
+      document.nodes,
+      document.edges,
+      canvasPath,
+    );
+    if (!saved) return;
+    applyExternalCanvas(document);
+    const entry =
+      findProjectFile(project.entries, canvasPath) ??
+      findCanvasFile(project.entries);
+    if (entry) {
+      const stamp = await readDiskStamp(entry);
+      if (stamp) canvasStampRef.current = formatStamp(stamp);
+    }
+    showToast(t('已恢复上一版画布'));
+  }, [
+    activeProject,
+    canvasPath,
+    writeCanvasForProject,
+    applyExternalCanvas,
+    showToast,
+  ]);
 
   const reloadCanvasFromDisk = useCallback(
     async (options?: { confirm?: boolean; silent?: boolean }) => {
@@ -4521,11 +4678,36 @@ export default function Workspace() {
   const layoutMindMap = useCallback(
     (layout: MindLayout = mindLayout) => {
       if (guardLayout()) return;
-      if (visibleNodes.some((node) => node.type === 'group')) {
-        showToast(t('先解组，再整理成思维导图'));
-        return;
+      const groupIds = new Set(
+        visibleNodes
+          .filter((node) => node.type === 'group')
+          .map((node) => node.id),
+      );
+      if (groupIds.size > 0) {
+        if (
+          !window.confirm(
+            t(
+              '画布里有 {count} 个分组。整理成思维导图会自动解组并按连线重新排版，继续吗？',
+              { count: groupIds.size },
+            ),
+          )
+        ) {
+          return;
+        }
       }
-      const layoutNodes = visibleNodes.filter((node) => !node.parentId);
+      // 分组里的节点按绝对坐标参与排版；分组外框本身不再是树节点。
+      const layoutNodes = visibleNodes
+        .filter((node) => !groupIds.has(node.id))
+        .map((node) =>
+          node.parentId
+            ? ({
+                ...node,
+                parentId: undefined,
+                extent: undefined,
+                position: absolutePosition(node, nodeById),
+              } as AppNode)
+            : node,
+        );
       if (!layoutNodes.length) return;
       const idSet = new Set(layoutNodes.map((node) => node.id));
       const byId = new Map(layoutNodes.map((node) => [node.id, node]));
@@ -4740,14 +4922,24 @@ export default function Workspace() {
       }
 
       setNodes((current) =>
-        current.map((node) =>
-          positions.has(node.id)
-            ? { ...node, position: positions.get(node.id)! }
-            : node,
-        ),
+        current
+          .filter((node) => !groupIds.has(node.id))
+          .map((node) => {
+            const position = positions.get(node.id);
+            if (!position) return node;
+            const flat = node.parentId
+              ? ({ ...node, parentId: undefined, extent: undefined } as AppNode)
+              : node;
+            return { ...flat, position };
+          }),
       );
       setEdges((current) =>
-        current.map((edge) => withEdgeVisual(edge, edgeVisual)),
+        current
+          .filter(
+            (edge) =>
+              !groupIds.has(edge.source) && !groupIds.has(edge.target),
+          )
+          .map((edge) => withEdgeVisual(edge, edgeVisual)),
       );
       const label =
         translate(MIND_LAYOUTS.find((item) => item.id === layout)?.label ?? '思维导图');
@@ -5753,48 +5945,67 @@ export default function Workspace() {
           <span className="brand-name">{t('游戏手记')}</span>
         </div>
         <span className="topbar-divider" />
-        <span
-          className="project-name"
-          title={activeProject ? displayProjectName(activeProject) : undefined}
-        >
-          {activeProject ? displayProjectName(activeProject) : t('未命名工作区')}
-          {projects.length > 1 && (
-            <em className="project-count">+{projects.length - 1}</em>
-          )}
-        </span>
-        {activeProject && (
-          <div className="canvas-switcher">
-            <button
-              className={`canvas-switcher-button ${canvasMenuOpen ? 'active' : ''}`}
-              onClick={() => setCanvasMenuOpen((value) => !value)}
-              title={t('切换画布')}
-            >
-              <LayoutTemplate size={14} />
-              <span className="canvas-switcher-title">
-                {currentCanvasTitle}
-              </span>
-              <ChevronDown size={11} />
-            </button>
-            {canvasMenuOpen && (
-              <>
-                <div
-                  className="canvas-menu-backdrop"
-                  onClick={() => setCanvasMenuOpen(false)}
-                />
-                <CanvasSwitcherPopover
-                  tree={canvasTree}
-                  currentPath={canvasPath}
-                  currentTitle={currentCanvasTitle}
-                  dirtyPaths={canvasDirty}
-                  loading={canvasMetaLoading}
-                  onOpen={openCanvasByPath}
-                  onCreate={createCanvasFromList}
-                  onClose={() => setCanvasMenuOpen(false)}
-                />
-              </>
+        <div className="topbar-identity">
+          <button
+            className="ghost-button topbar-project-button"
+            onClick={() => setManagerOpen(true)}
+            title={
+              activeProject
+                ? t('项目管理：{name}', { name: displayProjectName(activeProject) })
+                : t('项目管理')
+            }
+          >
+            <FolderOpen size={14} />
+            <span className="button-label project-name">
+              {activeProject
+                ? displayProjectName(activeProject)
+                : t('未命名工作区')}
+            </span>
+            {projects.length > 1 && (
+              <em className="project-count">+{projects.length - 1}</em>
             )}
-          </div>
-        )}
+          </button>
+          {activeProject && (
+            <>
+              <span className="topbar-crumb-sep" aria-hidden>
+                /
+              </span>
+              <div className="canvas-switcher">
+                <button
+                  className={`ghost-button topbar-canvas-button ${
+                    canvasMenuOpen ? 'active' : ''
+                  }`}
+                  onClick={() => setCanvasMenuOpen((value) => !value)}
+                  title={t('切换画布')}
+                >
+                  <LayoutTemplate size={14} />
+                  <span className="canvas-switcher-title">
+                    {currentCanvasTitle}
+                  </span>
+                  <ChevronDown size={11} />
+                </button>
+                {canvasMenuOpen && (
+                  <>
+                    <div
+                      className="canvas-menu-backdrop"
+                      onClick={() => setCanvasMenuOpen(false)}
+                    />
+                    <CanvasSwitcherPopover
+                      tree={canvasTree}
+                      currentPath={canvasPath}
+                      currentTitle={currentCanvasTitle}
+                      dirtyPaths={canvasDirty}
+                      loading={canvasMetaLoading}
+                      onOpen={openCanvasByPath}
+                      onCreate={createCanvasFromList}
+                      onClose={() => setCanvasMenuOpen(false)}
+                    />
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
         {routeStack.length > 0 && (!activeProject || routeStack.length > 1) && (
           <nav className="canvas-crumbs" aria-label={t('画布路径')}>
             {routeStack.length > 1 && (
@@ -6124,7 +6335,7 @@ export default function Workspace() {
           title={t('项目资源')}
         >
           <FolderOpen size={15} />
-          <span className="button-label">{t('项目')}</span>
+          <span className="button-label">{t('资源')}</span>
         </button>
         <button
           className="ghost-button new-project-button"
@@ -7034,6 +7245,7 @@ export default function Workspace() {
           nodePacks={visibleProjectPacks}
           packsBusy={packsBusy}
           onRescanPacks={() => void rescanNodePacks()}
+          onRestoreCanvasSnapshot={() => void restoreLatestSnapshot()}
         />
       )}
 

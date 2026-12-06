@@ -425,6 +425,47 @@ export function AudioEditor({
             )}
           </div>
 
+          {selection && (
+            <div className="video-time-fields audio-time-fields">
+              <label>
+                <span>{t('入点（秒）')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={selection.end - 0.01}
+                  step={0.01}
+                  value={Math.round(selection.start * 100) / 100}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (!Number.isFinite(value)) return;
+                    applySelection(
+                      Math.max(0, Math.min(value, selection.end - 0.01)),
+                      selection.end,
+                    );
+                  }}
+                />
+              </label>
+              <label>
+                <span>{t('出点（秒）')}</span>
+                <input
+                  type="number"
+                  min={selection.start + 0.01}
+                  max={duration || 0}
+                  step={0.01}
+                  value={Math.round(selection.end * 100) / 100}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (!Number.isFinite(value)) return;
+                    applySelection(
+                      selection.start,
+                      Math.max(selection.start + 0.01, value),
+                    );
+                  }}
+                />
+              </label>
+            </div>
+          )}
+
           <p className="level-hint">
             {t(
               '声音文件不会被改写；保存后节点播放、循环和剪辑点都会按这里生效。',

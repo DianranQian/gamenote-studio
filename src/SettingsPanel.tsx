@@ -4,6 +4,7 @@ import {
   Download,
   FileJson,
   GitBranch,
+  History,
   Languages,
   ListOrdered,
   Lock,
@@ -67,6 +68,7 @@ type SettingsPanelProps = {
   nodePacks: LoadedNodePacks;
   packsBusy: boolean;
   onRescanPacks: () => void;
+  onRestoreCanvasSnapshot: () => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -143,6 +145,7 @@ export function SettingsPanel({
   nodePacks,
   packsBusy,
   onRescanPacks,
+  onRestoreCanvasSnapshot,
 }: SettingsPanelProps) {
   const { lang, setLang, t } = useI18n();
   const [appVersion, setAppVersion] = useState('');
@@ -478,6 +481,34 @@ export function SettingsPanel({
                 '大体量节点建议文件化，便于 AI 读写和版本管理；小节点可以在检查器里单独设为内联。媒体节点始终只引用项目里的原文件。',
               )}
             </p>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <History size={15} />
+              <div>
+                <strong>{t('版本历史')}</strong>
+                <small>
+                  {t('每次覆盖画布前保留最近 5 份快照。')}
+                </small>
+              </div>
+            </header>
+            <div className="setting-row">
+              <span className="setting-copy">
+                <strong>{t('恢复上一版')}</strong>
+                <small>
+                  {t(
+                    '快照在项目的 .gamenote/history/ 目录里，恢复前会先把当前画布另存一份。',
+                  )}
+                </small>
+              </span>
+              <button
+                className="ghost-button"
+                onClick={onRestoreCanvasSnapshot}
+              >
+                {t('恢复')}
+              </button>
+            </div>
           </section>
 
           <section className="setting-section">

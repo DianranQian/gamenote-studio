@@ -10,10 +10,14 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
+  Braces,
+  Copy,
   Download,
   FileSpreadsheet,
   Plus,
   Redo2,
+  Search,
   Table2,
   Trash2,
   Undo2,
@@ -119,6 +123,10 @@ export function DataTableEditor({
   const { draft, dirty, canUndo, canRedo, update, undo, redo } =
     useEditorDraft(initial);
   const [errors, setErrors] = useState<TableError[]>([]);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<{ column: number; dir: 'asc' | 'desc' } | null>(
+    null,
+  );
   const gridRef = useRef<HTMLDivElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -207,9 +215,158 @@ export function DataTableEditor({
     [change, rows],
   );
 
+  const visibleRows = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    const entries = rows.map((row, index) => ({ row, index }));
+    if (!keyword) return entries;
+    return entries.filter(({ row }) =>
+      row.some((cell) => cell.toLowerCase().includes(keyword)),
+    );
+  }, [query, rows]);
+
+  const duplicateRow = useCallback(
+    (index: number) => {
+      const next = [...rows];
+      next.splice(index + 1, 0, [...(rows[index] ?? [])]);
+      change({ rows: next });
+    },
+    [change, rows],
+  );
+
+  const sortByColumn = useCallback(
+    (index: number) => {
+      const dir =
+        sort?.column === index && sort.dir === 'asc' ? 'desc' : 'asc';
+      const next = [...rows].sort((a, b) => {
+        const left = (a[index] ?? '').trim();
+        const right = (b[index] ?? '').trim();
+        const leftNumber = Number(left);
+        const rightNumber = Number(right);
+        const bothNumeric =
+          left !== '' &&
+          right !== '' &&
+          Number.isFinite(leftNumber) &&
+          Number.isFinite(rightNumber);
+        const result = bothNumeric
+          ? leftNumber - rightNumber
+          : left.localeCompare(right, 'zh-Hans-CN', {
+              numeric: true,
+              sensitivity: 'base',
+            });
+        return dir === 'asc' ? result : -result;
+      });
+      change({ rows: next });
+      setSort({ column: index, dir });
+    },
+    [change, rows, sort],
+  );
+
   const importTable = useCallback(
     async (file: File) => {
       const text = await file.text();
+      const trimmed = text.trim();
+      const looksJson =
+        file.name.toLowerCase().endsWith('.json') ||
+        trimmed.startsWith('[') ||
+        trimmed.startsWith('{');
+
+      if (looksJson) {
+        try {
+          const parsed = JSON.parse(trimmed) as unknown;
+          if (Array.isArray(parsed)) {
+            if (
+              parsed.every(
+                (entry) =>
+                  entry &&
+                  typeof entry === 'object' &&
+                  !Array.isArray(entry),
+              )
+            ) {
+              const objects = parsed as Record<string, unknown>[];
+              const keys = Array.from(
+                new Set(objects.flatMap((entry) => Object.keys(entry))),
+              );
+              const nextColumns = keys.length
+                ? keys
+                : [t('第 {n} 列', { n: 1 })];
+              change({
+                columns: nextColumns,
+                rows: objects.map((entry) =>
+                  nextColumns.map((column) =>
+                    entry[column] === undefined || entry[column] === null
+                      ? ''
+                      : String(entry[column]),
+                  ),
+                ),
+              });
+              return;
+            }
+            if (parsed.every((entry) => Array.isArray(entry))) {
+              const grid = (parsed as unknown[][]).map((row) =>
+                row.map((cell) => String(cell ?? '').trim()),
+              );
+              if (!grid.length) {
+                setErrors([{ message: t('文件里没有可用数据') }]);
+                return;
+              }
+              const [header, ...body] = grid;
+              const width = Math.max(
+                1,
+                header.length,
+                ...body.map((row) => row.length),
+              );
+              const nextColumns = Array.from(
+                { length: width },
+                (_entry, index) =>
+                  header[index]?.trim() || t('第 {n} 列', { n: index + 1 }),
+              );
+              change({
+                columns: nextColumns,
+                rows: body.map((row) =>
+                  nextColumns.map((_column, index) => row[index] ?? ''),
+                ),
+              });
+              return;
+            }
+          }
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            Array.isArray((parsed as { columns?: unknown }).columns) &&
+            Array.isArray((parsed as { rows?: unknown }).rows)
+          ) {
+            const source = parsed as { columns: unknown[]; rows: unknown[][] };
+            const nextColumns = source.columns.map((column, index) =>
+              String(column ?? '') || t('第 {n} 列', { n: index + 1 }),
+            );
+            change({
+              columns: nextColumns,
+              rows: source.rows.map((row) =>
+                nextColumns.map((_column, index) => String(row[index] ?? '')),
+              ),
+            });
+            return;
+          }
+          setErrors([
+            {
+              message: t(
+                'JSON 需要是对象数组、二维数组，或 { columns, rows } 结构',
+              ),
+            },
+          ]);
+          return;
+        } catch (error) {
+          setErrors([
+            {
+              message: t('JSON 解析失败：{reason}', {
+                reason: error instanceof Error ? error.message : String(error),
+              }),
+            },
+          ]);
+          return;
+        }
+      }
+
       const parsed = Papa.parse<string[]>(text, {
         skipEmptyLines: 'greedy',
       });
@@ -248,28 +405,46 @@ export function DataTableEditor({
     [change],
   );
 
+  const download = useCallback((content: string, extension: string, mime: string) => {
+    const safe = (draft.title || t('数据表'))
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .trim();
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${safe || 'table'}.${extension}`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [draft.title]);
+
   const exportTable = useCallback(
     (delimiter: ',' | '\t') => {
       const content = Papa.unparse(
         { fields: columns, data: rows },
         { delimiter, newline: '\n' },
       );
-      const safe = (draft.title || t('数据表'))
-        .replace(/[\\/:*?"<>|]+/g, '-')
-        .trim();
-      const extension = delimiter === '\t' ? 'tsv' : 'csv';
-      const blob = new Blob([content], {
-        type: delimiter === '\t' ? 'text/tab-separated-values' : 'text/csv',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${safe || 'table'}.${extension}`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      download(
+        content,
+        delimiter === '\t' ? 'tsv' : 'csv',
+        delimiter === '\t' ? 'text/tab-separated-values' : 'text/csv',
+      );
     },
-    [columns, draft.title, rows],
+    [columns, download, rows],
   );
+
+  const exportJson = useCallback(() => {
+    const content = JSON.stringify(
+      rows.map((row) =>
+        Object.fromEntries(
+          columns.map((column, index) => [column, row[index] ?? '']),
+        ),
+      ),
+      null,
+      2,
+    );
+    download(content, 'json', 'application/json');
+  }, [columns, download, rows]);
 
   const onCellKeyDown = useCallback(
     (
@@ -381,6 +556,14 @@ export function DataTableEditor({
           />
         </label>
         <div className="data-table-toolbar-actions">
+          <label className="data-table-filter">
+            <Search size={12} />
+            <input
+              value={query}
+              placeholder={t('筛选行')}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
           <button
             type="button"
             className="data-table-tool"
@@ -431,10 +614,18 @@ export function DataTableEditor({
           >
             <FileSpreadsheet size={13} />
           </button>
+          <button
+            type="button"
+            className="data-table-tool"
+            onClick={exportJson}
+            title={t('导出 JSON')}
+          >
+            <Braces size={13} />
+          </button>
           <input
             ref={importRef}
             type="file"
-            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
+            accept=".csv,.tsv,.json,.txt,text/csv,text/tab-separated-values,application/json"
             hidden
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -493,6 +684,16 @@ export function DataTableEditor({
                     />
                     <button
                       type="button"
+                      className={`data-table-sort ${
+                        sort?.column === columnIndex ? 'active' : ''
+                      }`}
+                      onClick={() => sortByColumn(columnIndex)}
+                      title={t('按这一列排序')}
+                    >
+                      <ArrowUpDown size={10} />
+                    </button>
+                    <button
+                      type="button"
                       className="data-table-remove"
                       disabled={columns.length <= 1}
                       onClick={() => removeColumn(columnIndex)}
@@ -515,7 +716,7 @@ export function DataTableEditor({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, rowIndex) => (
+            {visibleRows.map(({ row, index: rowIndex }) => (
               <tr key={rowIndex}>
                 <th className="data-table-row-head">
                   <span>{rowIndex + 1}</span>
@@ -535,6 +736,13 @@ export function DataTableEditor({
                       title={t('下移这一行')}
                     >
                       <ArrowDown size={10} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => duplicateRow(rowIndex)}
+                      title={t('复制这一行')}
+                    >
+                      <Copy size={10} />
                     </button>
                     <button
                       type="button"
@@ -567,6 +775,9 @@ export function DataTableEditor({
         </table>
         {rows.length === 0 && (
           <p className="structured-empty">{t('还没有数据行')}</p>
+        )}
+        {rows.length > 0 && visibleRows.length === 0 && (
+          <p className="structured-empty">{t('没有匹配的行')}</p>
         )}
       </div>
     </EditorShell>

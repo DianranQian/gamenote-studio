@@ -152,13 +152,16 @@ button {
  * 全标签顶栏要接近 1900px；再晚收起会把项目名和画布名挤成「社…」。
  */
 @media (max-width: 1920px) {
-  .topbar .ghost-button:not(.project-button) {
+  .topbar
+    .ghost-button:not(.project-button):not(.topbar-project-button) {
     width: 34px;
     padding: 0;
     justify-content: center;
   }
 
-  .topbar .ghost-button:not(.project-button) .button-label {
+  .topbar
+    .ghost-button:not(.project-button):not(.topbar-project-button)
+    .button-label {
     display: none;
   }
 }
@@ -188,20 +191,46 @@ button {
   border-color: var(--accent);
 }
 
-.project-name {
+/* 左上身份区：项目与画布用和顶栏其他按钮一致的外观，不再单独做两种胶囊。 */
+.topbar-identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex: 0 1 auto;
-  min-width: 88px;
-  max-width: 180px;
+  min-width: 0;
+}
+
+.topbar-project-button,
+.topbar-canvas-button {
+  max-width: 200px;
+  min-width: 0;
+}
+
+.topbar-project-button .button-label,
+.topbar-canvas-button .canvas-switcher-title {
+  min-width: 0;
   overflow: hidden;
-  padding: 4px 12px;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 999px;
-  background: var(--panel-2);
-  color: var(--ink-soft);
-  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.topbar-canvas-button {
+  max-width: 210px;
+}
+
+/* 项目名是身份区里要优先保留的信息：窄屏也至少露出一段，而不是缩成图标。 */
+.topbar-project-button .project-name {
+  min-width: 88px;
+  max-width: 160px;
+}
+
+.topbar-crumb-sep {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: 12px;
+  opacity: 0.75;
+}
+
 
 /* 左侧身份区和右侧操作区之间始终留出一点空隙，避免挤在一起像同一条线。 */
 .topbar-spacer {
@@ -3119,29 +3148,6 @@ html[data-theme='dark'] .comment-node {
   align-items: center;
   flex: 0 1 auto;
   min-width: 0;
-}
-
-.canvas-switcher-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 200px;
-  min-width: 72px;
-  padding: 5px 10px;
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
-  background: rgba(var(--surface-1-rgb), 0.72);
-  color: var(--ink-soft);
-  font-family: var(--font-hand);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.canvas-switcher-button:hover,
-.canvas-switcher-button.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-deep);
 }
 
 .canvas-switcher-title {
@@ -11496,6 +11502,21 @@ html[data-theme='dark'] .export-preview {
   backdrop-filter: blur(4px);
 }
 
+.level-cursor-tip {
+  position: absolute;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(201, 122, 62, 0.92);
+  color: #fff9f0;
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 8px rgba(120, 70, 30, 0.25);
+}
+
 .level-size .level-tool {
   grid-column: 1 / -1;
   justify-content: center;
@@ -11698,4 +11719,86 @@ html[data-theme='dark'] .export-preview {
 
 .video-trim .image-slider {
   grid-template-columns: 42px minmax(0, 1fr) 44px;
+}
+
+/* 数据表：筛选与列排序 */
+.data-table-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+}
+
+.data-table-filter:focus-within {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.data-table-filter input {
+  width: 96px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.data-table-sort {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+.data-table-sort:hover,
+.data-table-sort.active {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+}
+
+/* 视频剪辑：帧步进与精确时间 */
+.audio-editor-time small {
+  color: var(--ink-faint);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.video-time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.video-time-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.video-time-fields input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }

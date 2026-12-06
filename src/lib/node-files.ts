@@ -10,7 +10,11 @@
 
 import type { AppNode, NodeKind } from '../types';
 import { createNode } from '../types';
-import { JSON_CONTENT_KINDS, MARKDOWN_BODY_KEY } from './node-defaults';
+import {
+  JSON_CONTENT_KINDS,
+  MARKDOWN_BODY_KEY,
+  NODE_LABELS,
+} from './node-defaults';
 
 export { JSON_CONTENT_KINDS, MARKDOWN_BODY_KEY };
 
@@ -66,7 +70,94 @@ export function contentPathFor(
   node: AppNode,
   format: NodeContentFormat,
 ): string {
-  return `nodes/${node.id}.${format}`;
+  const title = fileSafeTitle(titleForNode(node));
+  const short = shortNodeId(node.id);
+  return `nodes/${title}_${short}.${format}`;
+}
+
+const RESERVED_FILE_NAMES = new Set([
+  'con',
+  'prn',
+  'aux',
+  'nul',
+  'com1',
+  'com2',
+  'com3',
+  'com4',
+  'com5',
+  'com6',
+  'com7',
+  'com8',
+  'com9',
+  'lpt1',
+  'lpt2',
+  'lpt3',
+  'lpt4',
+  'lpt5',
+  'lpt6',
+  'lpt7',
+  'lpt8',
+  'lpt9',
+]);
+
+/** 文件名里的标题：把各系统不接受的字符换成空格，并限制长度。 */
+function fileSafeTitle(raw: string): string {
+  let title = Array.from(raw, (char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code < 32 || code === 127 ? ' ' : char;
+  })
+    .join('')
+    .replace(/[<>:"/\\|?*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    // Windows 不允许文件名以点或空格结尾。
+    .replace(/[. ]+$/g, '');
+  if (!title) return '';
+  if (title.length > 60) title = title.slice(0, 60).trim();
+  if (RESERVED_FILE_NAMES.has(title.toLowerCase())) title = `_${title}`;
+  return title;
+}
+
+function firstLine(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.split(/\r?\n/)[0]?.trim() ?? '';
+}
+
+function firstMarkdownHeading(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const match = value.match(/^\s{0,3}#{1,6}\s+(.+)$/m);
+  return match ? match[1].trim() : '';
+}
+
+/** 节点的展示名，用作内容文件名；没有标题时退回类型名。 */
+function titleForNode(node: AppNode): string {
+  const type = (node.type ?? 'text') as NodeKind;
+  const data = node.data as Record<string, unknown>;
+  let raw = '';
+  if (type === 'note' || type === 'comment') {
+    raw = firstLine(data.text);
+  } else if (type === 'markdown') {
+    raw = firstMarkdownHeading(data.source);
+  } else if (type === 'heading') {
+    raw = typeof data.text === 'string' ? data.text : '';
+  } else if (typeof data.title === 'string') {
+    raw = data.title;
+  } else if (typeof data.label === 'string') {
+    raw = data.label;
+  } else if (typeof data.name === 'string') {
+    raw = data.name;
+  }
+  return fileSafeTitle(raw) || NODE_LABELS[type] || 'node';
+}
+
+/** 稳定短 ID：同一个节点每次保存都得到同一段后缀，重名也不互相覆盖。 */
+function shortNodeId(id: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36).padStart(6, '0').slice(0, 6);
 }
 
 function ensureTrailingNewline(text: string): string {

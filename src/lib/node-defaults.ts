@@ -199,7 +199,8 @@ export function createNodeWith(
         type: 'text',
         position,
         style,
-        data: { title: t('新文本'), body: t('双击这里输入内容……') },
+        // 正文留空，由编辑器的 placeholder 提示；占位文字不能被当成内容计数或保存。
+        data: { title: t('新文本'), body: '' },
       };
     case 'note':
       return {

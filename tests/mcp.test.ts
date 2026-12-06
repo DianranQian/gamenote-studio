@@ -246,10 +246,6 @@ describe('MCP 服务读写项目文件', () => {
       fileBacked: true,
     })) as { node: { id: string; fileBacked?: boolean } };
 
-    const filePath = path.join(projectRoot, 'nodes', `${created.node.id}.md`);
-    const text = await readFile(filePath, 'utf8');
-    assert.match(text, /正文在 nodes\/ 里/);
-
     const raw = await readFile(
       path.join(projectRoot, 'canvas.gnote.json'),
       'utf8',
@@ -259,6 +255,13 @@ describe('MCP 服务读写项目文件', () => {
       (node: { id: string }) => node.id === created.node.id,
     );
     assert.ok(!JSON.stringify(stored).includes('正文在 nodes/ 里'));
+    const markerPath = stored.data.__content.path as string;
+    const fileName = path.basename(markerPath);
+    assert.match(fileName, /^文件化节点_[a-z0-9]{6}\.md$/);
+
+    const filePath = path.join(projectRoot, markerPath);
+    const text = await readFile(filePath, 'utf8');
+    assert.match(text, /正文在 nodes\/ 里/);
 
     const read = (await client.callTool('read_node', {
       nodeId: created.node.id,

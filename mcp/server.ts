@@ -27,7 +27,7 @@ import {
 } from '../src/lib/node-defaults.ts';
 
 const SERVER_NAME = 'gamenote-studio';
-const SERVER_VERSION = '0.1.0';
+const SERVER_VERSION = '0.1.1';
 const CANVAS_SUFFIX = '.gnote.json';
 const CANVAS_FORMAT = 'gamenote/canvas';
 const DEFAULT_CANVAS = 'canvas.gnote.json';
@@ -295,8 +295,45 @@ function bodyKeyFor(type: string): string {
   return MARKDOWN_BODY_KEY[type as keyof typeof MARKDOWN_BODY_KEY] ?? 'body';
 }
 
-function contentFilePath(type: string, id: string): string {
-  return `nodes/${id}.${contentFormat(type) ?? 'json'}`;
+const RESERVED_FILE_NAMES = new Set([
+  'con','prn','aux','nul','com1','com2','com3','com4','com5','com6','com7','com8','com9',
+  'lpt1','lpt2','lpt3','lpt4','lpt5','lpt6','lpt7','lpt8','lpt9',
+]);
+
+/** 与桌面端一致：标题里不能做文件名的字符换成空格，限制长度。 */
+function fileSafeTitle(raw: string): string {
+  let title = Array.from(raw, (char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code < 32 || code === 127 ? ' ' : char;
+  })
+    .join('')
+    .replace(/[<>:"/\\|?*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/g, '');
+  if (!title) return '';
+  if (title.length > 60) title = title.slice(0, 60).trim();
+  if (RESERVED_FILE_NAMES.has(title.toLowerCase())) title = `_${title}`;
+  return title;
+}
+
+/** 与桌面端一致的稳定短 ID，保证同名节点不互相覆盖。 */
+function shortNodeId(id: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36).padStart(6, '0').slice(0, 6);
+}
+
+function contentFilePath(
+  node: CanvasNode,
+  data: JsonObject,
+  format: 'md' | 'json',
+): string {
+  const title = fileSafeTitle(nodeTitle(node, data)) || 'node';
+  return `nodes/${title}_${shortNodeId(node.id)}.${format}`;
 }
 
 function assertWritableContentPath(root: string, relative: string): string {
@@ -469,11 +506,11 @@ async function setFileBacked(
     }
     const data = await hydrateData(root, node);
     const target = marker ?? {
-      path: contentFilePath(node.type, node.id),
+      path: contentFilePath(node, data, format),
       format,
     };
     if (target.format !== format) {
-      target.path = contentFilePath(node.type, node.id);
+      target.path = contentFilePath(node, data, format);
       target.format = format;
     }
     if (target.format === 'md') {

@@ -618,6 +618,8 @@ export function LevelEditor({
 
       const scale = zoom;
       const cam = camera;
+      const edgeX = (cellX: number) => Math.round(cam.x + cellX * scale);
+      const edgeY = (cellY: number) => Math.round(cam.y + cellY * scale);
       const startX = Math.floor(-cam.x / scale) - 1;
       const endX = Math.ceil((width - cam.x) / scale) + 1;
       const startY = Math.floor(-cam.y / scale) - 1;
@@ -640,32 +642,68 @@ export function LevelEditor({
           const roleName = roleForChar(char, layer.legend);
           if (!roleName) continue;
           ctx.fillStyle = roleColor(roleName);
+          // 用相邻边的差值画块，缩放后相邻块共享同一条边，不会出现缝隙。
+          const x0 = edgeX(cell.x);
+          const x1 = edgeX(cell.x + 1);
+          const y0 = edgeY(cell.y);
+          const y1 = edgeY(cell.y + 1);
           ctx.fillRect(
-            Math.round(cam.x + cell.x * scale),
-            Math.round(cam.y + cell.y * scale),
-            Math.ceil(scale) + 1,
-            Math.ceil(scale) + 1,
+            x0,
+            y0,
+            Math.max(1, x1 - x0),
+            Math.max(1, y1 - y0),
           );
         }
       }
       ctx.globalAlpha = 1;
 
-      if (scale >= 9) {
-        ctx.strokeStyle = 'rgba(120, 96, 68, 0.16)';
+      /*
+       * 网格按缩放分级：
+       * - 每 5 格一条主线，始终保留，负责对齐；
+       * - 非整数缩放下隐藏细线，避免摩尔纹；
+       * - 细线只在高缩放或接近 100% 时出现。
+       */
+      const majorStep = 5;
+      const fractional = Math.abs(scale - Math.round(scale));
+      const showMinor = scale >= 11 && fractional < 0.32;
+      const majorStartX = Math.ceil(startX / majorStep) * majorStep;
+      const majorStartY = Math.ceil(startY / majorStep) * majorStep;
+
+      if (showMinor) {
+        ctx.strokeStyle =
+          scale >= 24 ? 'rgba(120, 96, 68, 0.14)' : 'rgba(120, 96, 68, 0.09)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let x = startX; x <= endX; x += 1) {
-          const px = Math.round(cam.x + x * scale) + 0.5;
-          ctx.moveTo(px, Math.max(0, cam.y));
-          ctx.lineTo(px, Math.min(height, cam.y + (endY + 1) * scale));
+          if (x % majorStep === 0) continue;
+          const px = edgeX(x) + 0.5;
+          ctx.moveTo(px, 0);
+          ctx.lineTo(px, height);
         }
         for (let y = startY; y <= endY; y += 1) {
-          const py = Math.round(cam.y + y * scale) + 0.5;
-          ctx.moveTo(Math.max(0, cam.x), py);
-          ctx.lineTo(Math.min(width, cam.x + (endX + 1) * scale), py);
+          if (y % majorStep === 0) continue;
+          const py = edgeY(y) + 0.5;
+          ctx.moveTo(0, py);
+          ctx.lineTo(width, py);
         }
         ctx.stroke();
       }
+
+      ctx.strokeStyle =
+        scale >= 24 ? 'rgba(120, 96, 68, 0.30)' : 'rgba(120, 96, 68, 0.22)';
+      ctx.lineWidth = scale >= 24 ? 1.4 : 1.15;
+      ctx.beginPath();
+      for (let x = majorStartX; x <= endX; x += majorStep) {
+        const px = edgeX(x) + 0.5;
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, height);
+      }
+      for (let y = majorStartY; y <= endY; y += majorStep) {
+        const py = edgeY(y) + 0.5;
+        ctx.moveTo(0, py);
+        ctx.lineTo(width, py);
+      }
+      ctx.stroke();
 
       // 原点坐标轴，方便判断负坐标区域。
       ctx.strokeStyle = 'rgba(120, 96, 68, 0.42)';
@@ -682,31 +720,35 @@ export function LevelEditor({
         const maxX = Math.max(rectDraft.from.x, rectDraft.to.x);
         const minY = Math.min(rectDraft.from.y, rectDraft.to.y);
         const maxY = Math.max(rectDraft.from.y, rectDraft.to.y);
+        const x0 = edgeX(minX);
+        const x1 = edgeX(maxX + 1);
+        const y0 = edgeY(minY);
+        const y1 = edgeY(maxY + 1);
         ctx.fillStyle = 'rgba(232, 181, 106, 0.28)';
         ctx.strokeStyle = 'rgba(160, 110, 50, 0.8)';
         ctx.lineWidth = 1.5;
-        ctx.fillRect(
-          cam.x + minX * scale,
-          cam.y + minY * scale,
-          (maxX - minX + 1) * scale,
-          (maxY - minY + 1) * scale,
-        );
-        ctx.strokeRect(
-          cam.x + minX * scale,
-          cam.y + minY * scale,
-          (maxX - minX + 1) * scale,
-          (maxY - minY + 1) * scale,
-        );
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
       }
 
       if (hover) {
-        ctx.strokeStyle = 'rgba(201, 122, 62, 0.9)';
+        const x0 = edgeX(hover.x);
+        const x1 = edgeX(hover.x + 1);
+        const y0 = edgeY(hover.y);
+        const y1 = edgeY(hover.y + 1);
+        // 整行 / 整列淡淡铺一层，远看也能追踪鼠标落在哪一格。
+        ctx.fillStyle = 'rgba(201, 122, 62, 0.055)';
+        ctx.fillRect(0, y0, width, Math.max(1, y1 - y0));
+        ctx.fillRect(x0, 0, Math.max(1, x1 - x0), height);
+        ctx.fillStyle = 'rgba(201, 122, 62, 0.12)';
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+        ctx.strokeStyle = 'rgba(201, 122, 62, 0.92)';
         ctx.lineWidth = 2;
         ctx.strokeRect(
-          cam.x + hover.x * scale,
-          cam.y + hover.y * scale,
-          scale,
-          scale,
+          x0 + 1,
+          y0 + 1,
+          Math.max(1, x1 - x0 - 2),
+          Math.max(1, y1 - y0 - 2),
         );
       }
     };
@@ -1136,6 +1178,17 @@ export function LevelEditor({
           onContextMenu={(event) => event.preventDefault()}
         >
           <canvas ref={canvasRef} className="level-canvas" />
+          {hover && (
+            <div
+              className="level-cursor-tip"
+              style={{
+                left: camera.x + (hover.x + 1) * zoom + 6,
+                top: camera.y + hover.y * zoom,
+              }}
+            >
+              {hover.x}, {hover.y}
+            </div>
+          )}
           <div className="level-viewport-tip">
             {activeLayer?.locked
               ? t('当前图层已锁定')

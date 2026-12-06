@@ -55,6 +55,15 @@ const STRUCTURED_SHEET_TYPES = new Set([
 ]);
 
 /**
+ * 旧版把占位提示当成正文写进了文本节点，导致字数统计和保存都带上提示语。
+ * 载入时清掉它，交给编辑器原生 placeholder。
+ */
+const LEGACY_TEXT_PLACEHOLDERS = new Set([
+  '双击这里输入内容……',
+  'Double-click here to type…',
+]);
+
+/**
  * 把当前不认识的节点包成 missing 节点。
  *
  * 原始 type / data 完整放进 data.__missing，画布仍然能打开、拖动、保存；
@@ -128,6 +137,13 @@ export function migrateLegacyNodes(nodes: AppNode[]): AppNode[] {
     }
 
     const data = node.data as Record<string, unknown>;
+    if (
+      node.type === 'text' &&
+      typeof data.body === 'string' &&
+      LEGACY_TEXT_PLACEHOLDERS.has(data.body)
+    ) {
+      return { ...node, data: { ...data, body: '' } } as AppNode;
+    }
     let patch: Record<string, unknown> | null = null;
     const ensureArray = (key: string) => {
       if (Array.isArray(data[key])) return;

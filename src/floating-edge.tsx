@@ -1,11 +1,14 @@
 import {
   EdgeLabelRenderer,
   useInternalNode,
+  useNodesStore,
   type EdgeProps,
+  type InternalNode,
 } from '@xyflow/react';
 import { readEdgePair, readEdgeVisual } from './edge-style';
 
 type Point = { x: number; y: number };
+type Rect = { x: number; y: number; width: number; height: number };
 
 function centerOf(
   node: ReturnType<typeof useInternalNode> | undefined,
@@ -43,6 +46,72 @@ function borderPoint(
   return { x: center.x + dx * t, y: center.y + dy * t };
 }
 
+type NodeLookup = Map<string, InternalNode>;
+
+function pointInRect(point: Point, rect: Rect, pad = 0): boolean {
+  return (
+    point.x >= rect.x - pad &&
+    point.x <= rect.x + rect.width + pad &&
+    point.y >= rect.y - pad &&
+    point.y <= rect.y + rect.height + pad
+  );
+}
+
+/** 线段（起点在矩形内）第一次穿出矩形的点。 */
+function segmentExit(from: Point, to: Point, rect: Rect): Point | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  let best = Number.POSITIVE_INFINITY;
+  const consider = (t: number, x: number, y: number) => {
+    if (t < 0 || t > 1 || t >= best) return;
+    if (
+      x >= rect.x - 0.5 &&
+      x <= rect.x + rect.width + 0.5 &&
+      y >= rect.y - 0.5 &&
+      y <= rect.y + rect.height + 0.5
+    ) {
+      best = t;
+    }
+  };
+  if (dx !== 0) {
+    for (const edgeX of [rect.x, rect.x + rect.width]) {
+      const t = (edgeX - from.x) / dx;
+      consider(t, edgeX, from.y + dy * t);
+    }
+  }
+  if (dy !== 0) {
+    for (const edgeY of [rect.y, rect.y + rect.height]) {
+      const t = (edgeY - from.y) / dy;
+      consider(t, from.x + dx * t, edgeY);
+    }
+  }
+  if (!Number.isFinite(best)) return null;
+  return { x: from.x + dx * best, y: from.y + dy * best };
+}
+
+/**
+ * 分组的矩形范围：子节点连到组外时，把线裁剪到分组边框，
+ * 不让连线从内部卡片直接穿透虚线外框。
+ */
+function containerRect(
+  node: { parentId?: string } | undefined,
+  nodeLookup: NodeLookup,
+): Rect | null {
+  const parentId = node?.parentId;
+  if (!parentId) return null;
+  const parent = nodeLookup.get(parentId);
+  if (!parent || parent.type !== 'group') return null;
+  const width = parent.measured.width ?? 0;
+  const height = parent.measured.height ?? 0;
+  if (!width || !height) return null;
+  return {
+    x: parent.internals.positionAbsolute.x,
+    y: parent.internals.positionAbsolute.y,
+    width,
+    height,
+  };
+}
+
 export function FloatingEdge({
   id,
   source,
@@ -57,21 +126,39 @@ export function FloatingEdge({
 }: EdgeProps) {
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
+  const nodeLookup = useNodesStore((state) => state.nodeLookup);
   const sourceInfo = centerOf(sourceNode, { x: sourceX, y: sourceY });
   const targetInfo = centerOf(targetNode, { x: targetX, y: targetY });
 
-  const start = borderPoint(
+  let start = borderPoint(
     sourceInfo.center,
     sourceInfo.width,
     sourceInfo.height,
     targetInfo.center,
   );
-  const end = borderPoint(
+  let end = borderPoint(
     targetInfo.center,
     targetInfo.width,
     targetInfo.height,
     sourceInfo.center,
   );
+
+  /*
+   * 分组封装：子节点连到组外时，连线在分组虚线边框处截断，
+   * 视觉上从分组外框出发，而不是从内部卡片直接穿透出去。
+   */
+  const sameGroup =
+    !!sourceNode?.parentId && sourceNode.parentId === targetNode?.parentId;
+  if (!sameGroup) {
+    const sourceGroup = containerRect(sourceNode, nodeLookup);
+    if (sourceGroup && !pointInRect(targetInfo.center, sourceGroup)) {
+      start = segmentExit(start, targetInfo.center, sourceGroup) ?? start;
+    }
+    const targetGroup = containerRect(targetNode, nodeLookup);
+    if (targetGroup && !pointInRect(sourceInfo.center, targetGroup)) {
+      end = segmentExit(end, sourceInfo.center, targetGroup) ?? end;
+    }
+  }
 
   const visual = readEdgeVisual({ data });
   const pair = readEdgePair({ data });

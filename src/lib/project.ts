@@ -493,6 +493,135 @@ export async function readProjectText(entry: ProjectFile): Promise<string> {
   return file.text();
 }
 
+/** 按相对路径读取项目文件；不存在时返回 null。 */
+export async function readProjectPath(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<string | null> {
+  try {
+    const parts = path.split('/').filter(Boolean);
+    const name = parts.pop();
+    if (!name) return null;
+    let directory = root;
+    for (const part of parts) {
+      directory = await directory.getDirectoryHandle(part);
+    }
+    const handle = await directory.getFileHandle(name);
+    return await (await handle.getFile()).text();
+  } catch {
+    return null;
+  }
+}
+
+/** 删除项目里的一个文件；目录或文件不存在时安静返回。 */
+export async function removeProjectPath(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<void> {
+  try {
+    const parts = path.split('/').filter(Boolean);
+    const name = parts.pop();
+    if (!name) return;
+    let directory = root;
+    for (const part of parts) {
+      directory = await directory.getDirectoryHandle(part);
+    }
+    await directory.removeEntry(name);
+  } catch {
+    // 已经不存在就算了。
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 画布历史快照                                                         */
+/* ------------------------------------------------------------------ */
+
+/** 放在点目录里，项目扫描会忽略，不会混进资源列表。 */
+const HISTORY_ROOT = '.gamenote';
+const HISTORY_DIR = 'history';
+const HISTORY_LIMIT = 5;
+
+type IterableDirectory = FileSystemDirectoryHandle & {
+  entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
+};
+
+/**
+ * 覆盖画布之前，把磁盘上的旧版本留一份快照。
+ *
+ * - 目录用 `.gamenote/history/`，扫描项目时会跳过；
+ * - 只保留最近 5 份，避免无限增长；
+ * - 快照失败不阻塞正常保存。
+ */
+export async function snapshotProjectFile(
+  root: FileSystemDirectoryHandle,
+  path: string,
+  content: string,
+): Promise<void> {
+  if (!content.trim()) return;
+  try {
+    const base = (path.split('/').pop() ?? 'canvas').replace(
+      /\.[^.]+$/,
+      '',
+    );
+    const now = new Date();
+    const stamp = now
+      .toISOString()
+      .replace(/[:.]/g, '-')
+      .replace('T', '_')
+      .replace('Z', '');
+    const name = `${base}.${stamp}.json`;
+    await writeProjectFileAt(
+      root,
+      `${HISTORY_ROOT}/${HISTORY_DIR}/${name}`,
+      content,
+    );
+
+    const historyRoot = await root.getDirectoryHandle(HISTORY_ROOT);
+    const directory = await historyRoot.getDirectoryHandle(HISTORY_DIR);
+    const list: string[] = [];
+    for await (const [entryName] of (directory as IterableDirectory).entries()) {
+      if (entryName.startsWith(`${base}.`) && entryName.endsWith('.json')) {
+        list.push(entryName);
+      }
+    }
+    // ISO 时间戳排序就是时间顺序；超出的从最旧开始删。
+    list.sort();
+    for (const old of list.slice(0, Math.max(0, list.length - HISTORY_LIMIT))) {
+      await directory.removeEntry(old);
+    }
+  } catch {
+    // 没有历史目录、权限不足或浏览器不支持迭代都无所谓。
+  }
+}
+
+/** 读出某个画布最近一份快照，供「恢复上一版」使用。 */
+export async function readLatestSnapshot(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<string | null> {
+  try {
+    const base = (path.split('/').pop() ?? 'canvas').replace(
+      /\.[^.]+$/,
+      '',
+    );
+    const historyRoot = await root.getDirectoryHandle(HISTORY_ROOT);
+    const directory = await historyRoot.getDirectoryHandle(HISTORY_DIR);
+    const list: string[] = [];
+    for await (const [entryName] of (directory as IterableDirectory).entries()) {
+      if (entryName.startsWith(`${base}.`) && entryName.endsWith('.json')) {
+        list.push(entryName);
+      }
+    }
+    if (!list.length) return null;
+    list.sort();
+    const latest = list[list.length - 1];
+    const handle = await directory.getFileHandle(latest);
+    return await (await handle.getFile()).text();
+  } catch {
+    return null;
+  }
+}
+
 /** 文件时间戳：修改时间和大小一起用，避免同一毫秒内的写入漏判。 */
 export async function readProjectFileStamp(
   entry: ProjectFile,

@@ -10,12 +10,14 @@ import {
   ArrowDown,
   ArrowUp,
   FileDown,
+  FileText,
   FileUp,
   GripVertical,
   LayoutGrid,
   Plus,
   Redo2,
   Search,
+  Share2,
   Shapes,
   Trash2,
   Undo2,
@@ -23,7 +25,7 @@ import {
 import dagre from '@dagrejs/dagre';
 import YAML from 'yaml';
 import type { AiConfig } from './lib/ai';
-import type { GameBoardNode } from './types';
+import type { DiagramData, GameBoardNode, SheetData } from './types';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
 import { translate as t } from './lib/i18n';
@@ -366,6 +368,80 @@ export function StructuredEditor({
     );
   };
 
+  const exportMermaid = () => {
+    if (!spec?.dragItems) return;
+    const diagram = draft as unknown as DiagramData;
+    const ids = new Map(
+      diagram.items.map((item, index) => [item.id, `n${index}`]),
+    );
+    const clean = (value: string) =>
+      value.replace(/"/g, "'").replace(/\r?\n/g, ' ').trim() || t('未命名');
+    const lines = ['flowchart TB'];
+    for (const item of diagram.items) {
+      const id = ids.get(item.id)!;
+      const label = clean(item.label);
+      if (item.kind === 'start' || item.kind === 'end') {
+        lines.push(`  ${id}(["${label}"])`);
+      } else if (item.kind === 'decision') {
+        lines.push(`  ${id}{"${label}"}`);
+      } else {
+        lines.push(`  ${id}["${label}"]`);
+      }
+    }
+    for (const link of diagram.links ?? []) {
+      const from = ids.get(link.from);
+      const to = ids.get(link.to);
+      if (!from || !to) continue;
+      const label = link.label?.trim();
+      lines.push(
+        label
+          ? `  ${from} -->|${clean(label)}| ${to}`
+          : `  ${from} --> ${to}`,
+      );
+    }
+    const text = `${lines.join('\n')}\n`;
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${spec.title || 'diagram'}.mmd`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+  };
+
+  const exportMarkdown = () => {
+    if (spec?.itemsKey !== 'sections') return;
+    const sheet = draft as unknown as SheetData;
+    const lines: string[] = [`# ${sheet.title || t('未命名')}`, ''];
+    if (sheet.subtitle) lines.push(sheet.subtitle, '');
+    if (sheet.tags?.length) lines.push(`${t('标签')}：${sheet.tags.join('、')}`, '');
+    for (const section of sheet.sections ?? []) {
+      lines.push(`## ${section.label || t('未命名分区')}`, '');
+      if (section.body?.trim()) lines.push(section.body.trim(), '');
+      const rows = (section.rows ?? []).filter(
+        (row) => row.label.trim() || row.value.trim(),
+      );
+      if (rows.length) {
+        lines.push(`| ${t('字段')} | ${t('内容')} |`, '| --- | --- |');
+        for (const row of rows) {
+          lines.push(
+            `| ${row.label.replace(/\|/g, '\\|')} | ${row.value.replace(/\|/g, '\\|')} |`,
+          );
+        }
+        lines.push('');
+      }
+    }
+    const text = `${lines.join('\n').trimEnd()}\n`;
+    const blob = new Blob([text], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${sheet.title || spec.title || 'sheet'}.md`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <EditorShell
       title={spec.title}
@@ -568,6 +644,26 @@ export function StructuredEditor({
                 title={t('自动排布节点')}
               >
                 <LayoutGrid size={13} />
+              </button>
+            )}
+            {spec.dragItems && (
+              <button
+                type="button"
+                className="structured-icon-button"
+                onClick={exportMermaid}
+                title={t('导出 Mermaid 并复制到剪贴板')}
+              >
+                <Share2 size={13} />
+              </button>
+            )}
+            {spec.itemsKey === 'sections' && (
+              <button
+                type="button"
+                className="structured-icon-button"
+                onClick={exportMarkdown}
+                title={t('导出 Markdown 表格')}
+              >
+                <FileText size={13} />
               </button>
             )}
             <button

@@ -1438,11 +1438,14 @@ export const GroupNodeView = memo(function GroupNodeView({
         isVisible={selected}
         color="#b7a06e"
       />
+      {/* 分组自己也可以对外连线；内部卡片则只在组内连接。 */}
+      <Handle type="target" position={Position.Left} className="port group-port" />
       <div className="group-tag" onDoubleClick={rename} title={t('拖动移动分组 · 双击重命名')}>
         <Frame size={14} />
         <span>{data.label}</span>
       </div>
       <div className="group-body" />
+      <Handle type="source" position={Position.Right} className="port group-port" />
     </div>
   );
 });

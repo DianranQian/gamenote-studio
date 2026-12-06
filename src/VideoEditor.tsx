@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Film,
   FolderOpen,
   Pause,
@@ -71,8 +73,13 @@ export function VideoEditor({
   const seek = (time: number) => {
     const video = videoRef.current;
     if (!video) return;
-    video.currentTime = time;
-    setCurrent(time);
+    const next = Math.max(0, Math.min(time, duration || 0));
+    video.currentTime = next;
+    setCurrent(next);
+  };
+
+  const stepFrame = (delta: number) => {
+    seek(current + delta / 30);
   };
 
   const close = useCallback(() => {
@@ -191,7 +198,30 @@ export function VideoEditor({
             <div className="audio-editor-time">
               <strong>{formatTime(current)}</strong>
               <span>/ {formatTime(duration)}</span>
+              <small>
+                {t('第 {frame} 帧', {
+                  frame: Math.max(1, Math.round(current * 30)),
+                })}
+              </small>
             </div>
+            <button
+              type="button"
+              className="level-tool"
+              onClick={() => stepFrame(-1)}
+              disabled={!duration}
+              title={t('上一帧（1/30 秒）')}
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              type="button"
+              className="level-tool"
+              onClick={() => stepFrame(1)}
+              disabled={!duration}
+              title={t('下一帧（1/30 秒）')}
+            >
+              <ChevronRight size={14} />
+            </button>
             <button
               type="button"
               className={`level-tool ${loop ? 'active' : ''}`}
@@ -293,6 +323,42 @@ export function VideoEditor({
               />
               <span>{formatTime(effectiveEnd)}</span>
             </label>
+            <div className="video-time-fields">
+              <label>
+                <span>{t('入点（秒）')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={Math.max(0, effectiveEnd - 0.1)}
+                  step={0.01}
+                  value={Math.round(start * 100) / 100}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (!Number.isFinite(value)) return;
+                    setStart(Math.max(0, Math.min(value, effectiveEnd - 0.1)));
+                    seek(value);
+                    mark();
+                  }}
+                />
+              </label>
+              <label>
+                <span>{t('出点（秒）')}</span>
+                <input
+                  type="number"
+                  min={start + 0.1}
+                  max={duration || 0}
+                  step={0.01}
+                  value={Math.round(effectiveEnd * 100) / 100}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (!Number.isFinite(value)) return;
+                    setEnd(Math.max(start + 0.1, value));
+                    seek(value);
+                    mark();
+                  }}
+                />
+              </label>
+            </div>
           </div>
 
           <div className="audio-editor-selection">

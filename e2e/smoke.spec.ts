@@ -66,6 +66,9 @@ test.describe('项目与画布', () => {
     await created.dblclick();
     const editor = page.getByRole('dialog', { name: '文本编辑器' });
     await expect(editor).toBeVisible();
+    // 新文本节点的正文应为空，占位提示不能计进字数或被保存。
+    await expect(editor).toContainText('0 个字符');
+    await expect(editor.getByPlaceholder('写下正文……')).toHaveValue('');
 
     await editor.getByPlaceholder('标题').fill('测试文本节点');
     await editor.getByPlaceholder('写下正文……').fill('第一行正文\n第二行正文');
@@ -83,7 +86,10 @@ test.describe('项目与画布', () => {
         node.data?.title === '测试文本节点',
     );
     expect(saved).toBeTruthy();
-    // 文件化开启时正文在 nodes/<id>.md 里。
+    // 文件名要带节点标题和稳定短 ID，人类可以直接认出来。
+    const marker = (saved.data as { __content?: { path?: string } }).__content;
+    expect(marker?.path).toMatch(/^nodes\/测试文本节点_[a-z0-9]{6}\.md$/);
+    // 文件化开启时正文在 nodes/<title>_<id>.md 里。
     const data = await readNodeData(page, saved);
     expect(data.body).toBe('第一行正文\n第二行正文');
   });
