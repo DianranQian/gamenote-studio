@@ -146,7 +146,24 @@ test.describe('桌面菜单与文件关联', () => {
     expect(saved.some((name) => name.endsWith('.png'))).toBe(true);
   });
 
-  test('未知文件夹唤起的画布会提示先接入项目', async ({ page }) => {    await openSampleProject(page);
+  test('窄屏顶栏保留项目名和分组间隔', async ({ page }) => {
+    await openSampleProject(page);
+
+    for (const width of [1680, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const nameBox = await page.locator('.project-name').boundingBox();
+      expect(nameBox?.width ?? 0).toBeGreaterThanOrEqual(80);
+
+      const bar = await page.locator('.topbar').evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }));
+      expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth + 1);
+    }
+  });
+
+  test('未知文件夹唤起的画布会提示先接入项目', async ({ page }) => {
+    await openSampleProject(page);
 
     // 等生成画布时的提示条退场，避免它把后面的提示覆盖掉。
     await expect(page.locator('.toast')).toHaveCount(0);
