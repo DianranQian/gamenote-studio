@@ -6,6 +6,7 @@ export type NodeKind =
   | 'text'
   | 'note'
   | 'heading'
+  | 'comment'
   | 'image'
   | 'markdown'
   | 'model3d'
@@ -63,6 +64,15 @@ export type HeadingData = {
   tone?: HeadingTone;
   ref?: SourceRef;
 };
+export type CommentData = {
+  text: string;
+  author?: string;
+  /** ISO 时间；为空时表示还没有时间戳。 */
+  createdAt?: string;
+  resolved?: boolean;
+  accent?: string;
+  ref?: SourceRef;
+};
 export type ImageData = { src: string; alt: string; ref?: SourceRef };
 export type MarkdownData = { source: string; editing: boolean; ref?: SourceRef };
 export type SceneObjectKind = 'box' | 'cylinder' | 'cone' | 'sphere' | 'model';
@@ -92,10 +102,26 @@ export type Level3DData = {
   scene?: SceneObject[];
   ref?: SourceRef;
 };
+export type LevelLayer = {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  /** 0–1；渲染时乘到每个格子上。 */
+  opacity: number;
+  /** 这一层自己的字符 → 角色映射，允许每层用不同调色板。 */
+  legend: Record<string, string>;
+  /** 稀疏图块：`"x,y"` → 字符。支持负坐标，所以能无限扩展。 */
+  tiles: Record<string, string>;
+};
+
 export type Level2DData = {
   label: string;
+  /** 旧格式的字符网格；新编辑器会把它迁移成 layers，并在保存时同步一份。 */
   rows?: string[];
   legend?: Record<string, string>;
+  /** 新格式：多图层、稀疏图块、无限地图。 */
+  layers?: LevelLayer[];
   ref?: SourceRef;
 };
 export type SpriteClip = {
@@ -309,6 +335,7 @@ export type FormulaData = {
 export type TextNode = Node<TextData, 'text'>;
 export type NoteNode = Node<NoteData, 'note'>;
 export type HeadingNode = Node<HeadingData, 'heading'>;
+export type CommentNode = Node<CommentData, 'comment'>;
 export type ImageNode = Node<ImageData, 'image'>;
 export type MarkdownNode = Node<MarkdownData, 'markdown'>;
 export type Model3DNode = Node<Model3DData, 'model3d'>;
@@ -371,10 +398,28 @@ export type GameBoardNode =
   | DiagramNode
   | FormulaNode;
 
+/**
+ * 声明式节点包创建的节点。
+ *
+ * 画布类型统一是 `packnode`，真正的身份是 `packId + kind`。
+ * 这样未知包不会变成未知 React Flow 类型，数据也不会被丢掉。
+ */
+export type PackNodeData = {
+  packId: string;
+  kind: string;
+  schemaVersion?: number;
+  title?: string;
+  fields: Record<string, unknown>;
+  ref?: SourceRef;
+};
+
+export type PackNode = Node<PackNodeData, 'packnode'>;
+
 export type AppNode = (
   | TextNode
   | NoteNode
   | HeadingNode
+  | CommentNode
   | ImageNode
   | MarkdownNode
   | Model3DNode
@@ -387,6 +432,7 @@ export type AppNode = (
   | GroupNode
   | UiNode
   | GameBoardNode
+  | PackNode
 ) & {
   /** 单个节点的存储偏好；不填时跟随全局文件化开关。 */
   fileBacked?: boolean;

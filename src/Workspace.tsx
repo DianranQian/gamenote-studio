@@ -1,4 +1,5 @@
 import {
+  createElement,
   useCallback,
   useEffect,
   useMemo,
@@ -6,6 +7,7 @@ import {
   useState,
   type DragEvent as ReactDragEvent,
   type FormEvent,
+  type ComponentType,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
@@ -80,6 +82,9 @@ import {
   TOOL_SHORTCUTS,
 } from './node-catalog';
 import { NodeLibrary } from './NodeLibrary';
+import { PackNodeEditor } from './PackNodeEditor';
+import { NodePackProvider } from './node-pack-context';
+import { PackIcon } from './pack-icons';
 import { McpPanel, type McpSyncStatus } from './McpPanel';
 import { ProjectManager } from './ProjectManager';
 import { ProjectPanel } from './ProjectPanel';
@@ -211,6 +216,8 @@ import { SpriteEditor } from './SpriteEditor';
 import { MediaViewerContext } from './media-viewer-nav';
 import { UiEditorContext } from './ui-editor-nav';
 import { readImageFile, readSpriteFile, spritePatchFromSource } from './lib/image';
+import { sanitizeFileName } from './lib/export';
+import { ImageEditor } from './ImageEditor';
 import { mediaKindOfFile, readBinaryFile } from './lib/media';
 import {
   INITIAL_EDGES,
@@ -227,6 +234,15 @@ import {
   type VideoData,
 } from './types';
 import { translate, useI18n } from './lib/i18n';
+import {
+  EMPTY_NODE_PACKS,
+  createPackNode,
+  findPackNode,
+  loadProjectPacks,
+  packNodeKey,
+  packText,
+  type LoadedNodePacks,
+} from './lib/node-packs';
 import { translate as t } from './lib/i18n';
 import './styles.css';
 
@@ -532,7 +548,7 @@ function hydratePatch(payload: AssetPayload): Record<string, unknown> | null {
     case 'video':
       return { src: payload.src, name: payload.name };
     case 'level':
-      return { rows: payload.rows, legend: payload.legend };
+      return { rows: payload.rows, legend: payload.legend, layers: undefined };
     default:
       return null;
   }
@@ -940,6 +956,19 @@ function isTextWindowNode(node: AppNode): boolean {
   );
 }
 
+function ToolIcon({
+  icon,
+  packName,
+  size,
+}: {
+  icon?: ComponentType<{ size?: number }>;
+  packName?: string;
+  size: number;
+}) {
+  if (icon) return createElement(icon, { size });
+  return <PackIcon name={packName} size={size} />;
+}
+
 function editorWindowTitle(node: AppNode, _lang: string): string {
   const data = node.data as Record<string, unknown>;
   for (const key of ['title', 'label', 'name']) {
@@ -1147,6 +1176,40 @@ export default function Workspace() {
 
   const activeProject =
     projects.find((entry) => entry.id === activeProjectId) ?? null;
+  const [projectPacks, setProjectPacks] =
+    useState<LoadedNodePacks>(EMPTY_NODE_PACKS);
+  const [packsLoadedFor, setPacksLoadedFor] = useState('');
+  const [packReloadToken, setPackReloadToken] = useState(0);
+  const [activePack, setActivePack] = useState<{
+    packId: string;
+    kind: string;
+  } | null>(null);
+  const packProjectId = activeProject?.authorized ? activeProject.id : '';
+  const visibleProjectPacks = packProjectId
+    ? projectPacks
+    : EMPTY_NODE_PACKS;
+  const packsBusy = Boolean(packProjectId) && packsLoadedFor !== packProjectId;
+
+  // 节点包只从当前项目读取；换项目或手动重扫时更新，不联网。
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeProject || !activeProject.authorized) return;
+    void loadProjectPacks(activeProject.entries)
+      .then((next) => {
+        if (cancelled) return;
+        setProjectPacks(next);
+        setPacksLoadedFor(activeProject.id);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProjectPacks(EMPTY_NODE_PACKS);
+        setPacksLoadedFor(activeProject.id);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProject, packReloadToken]);
+
   const recentAt = useMemo(
     () => recentProjectMap(recentProjects),
     [recentProjects],
@@ -1397,8 +1460,20 @@ export default function Workspace() {
   const activeToolInfo = activeTool
     ? (NODE_BY_KIND.get(activeTool) ?? null)
     : null;
-  const ActiveToolIcon = activeToolInfo?.icon;
-  const activeToolSize = activeTool ? NODE_SIZE[activeTool] : null;
+  const activePackEntry = activePack
+    ? findPackNode(visibleProjectPacks.packs, activePack.packId, activePack.kind)
+    : null;
+  const activeToolSize = activeTool
+    ? NODE_SIZE[activeTool]
+    : activePackEntry
+      ? (activePackEntry.definition.size ?? { width: 360, height: 280 })
+      : null;
+  const activeToolLabel = activeToolInfo
+    ? t(activeToolInfo.label)
+    : activePackEntry
+      ? packText(activePackEntry.definition.name, lang) ||
+        activePackEntry.definition.kind
+      : '';
 
   useEffect(() => {
     // 首帧时检查器还没把画布挤窄，fitView 会算错；等布局稳定后再适配一次。
@@ -1534,6 +1609,26 @@ export default function Workspace() {
     setToast(message);
     window.setTimeout(() => setToast(''), 1600);
   }, []);
+
+  const rescanNodePacks = useCallback(async () => {
+    if (!activeProject) return;
+    setPacksLoadedFor('');
+    if (activeProject.handle) {
+      try {
+        const refreshed = withSampleAlias(
+          await scanProject(activeProject.handle, activeProject.id),
+        );
+        setProjects((current) =>
+          current.map((item) =>
+            item.id === refreshed.id ? refreshed : item,
+          ),
+        );
+      } catch {
+        showToast(t('重新扫描节点包失败'));
+      }
+    }
+    setPackReloadToken((value) => value + 1);
+  }, [activeProject, showToast]);
 
   // 布局锁定时，所有会改变节点位置、尺寸或数量的操作都走这里。
   const guardLayout = useCallback(() => {
@@ -1741,12 +1836,23 @@ export default function Workspace() {
         showToast(t('安装节点包后才能编辑这个节点'));
         return;
       }
+      if (node.type === 'packnode') {
+        const data = node.data as { packId?: string; kind?: string };
+        if (
+          !data.packId ||
+          !data.kind ||
+          !findPackNode(visibleProjectPacks.packs, data.packId, data.kind)
+        ) {
+          showToast(t('安装节点包后才能编辑这个节点'));
+          return;
+        }
+      }
       void (async () => {
         const proceed = await sourceCheckRef.current(id);
         if (proceed) actuallyOpenEditor(id);
       })();
     },
-    [nodes, showToast, actuallyOpenEditor],
+    [nodes, showToast, actuallyOpenEditor, visibleProjectPacks.packs],
   );
 
   const closeEditorWindow = useCallback(
@@ -2871,6 +2977,42 @@ export default function Workspace() {
     [setNodes, createSubCanvasAt, guardLayout],
   );
 
+  const addPackNodeAt = useCallback(
+    (
+      packId: string,
+      kind: string,
+      center: { x: number; y: number },
+    ) => {
+      if (guardLayout()) return;
+      const entry = findPackNode(visibleProjectPacks.packs, packId, kind);
+      if (!entry) {
+        showToast(t('找不到这个节点包，重新扫描后再试'));
+        return;
+      }
+      const size = entry.definition.size ?? { width: 360, height: 280 };
+      const node = createPackNode(
+        entry.pack,
+        entry.definition,
+        {
+          x: center.x - size.width / 2,
+          y: center.y - size.height / 2,
+        },
+        lang,
+      );
+      setNodes((current) => [
+        ...current.map((item) => ({ ...item, selected: false })),
+        { ...node, selected: true } as AppNode,
+      ]);
+    },
+    [
+      guardLayout,
+      lang,
+      visibleProjectPacks.packs,
+      setNodes,
+      showToast,
+    ],
+  );
+
   const pickNodeFromMenu = useCallback(
     (kind: NodeKind) => {
       if (!nodeMenu) return;
@@ -2883,9 +3025,19 @@ export default function Workspace() {
     [addNodeAt, nodeMenu],
   );
 
+  const pickPackFromMenu = useCallback(
+    (packId: string, kind: string) => {
+      if (!nodeMenu) return;
+      addPackNodeAt(packId, kind, nodeMenu.flow);
+      setNodeMenu(null);
+    },
+    [addPackNodeAt, nodeMenu],
+  );
+
   const chooseTool = useCallback((kind: NodeKind) => {
     setMode('select');
     setActiveTool((current) => (current === kind ? null : kind));
+    setActivePack(null);
     setConnectSourceId(null);
     setPointer(null);
     pressingRef.current = false;
@@ -2893,6 +3045,20 @@ export default function Workspace() {
     setRecentKinds((current) =>
       [kind, ...current.filter((item) => item !== kind)].slice(0, 6),
     );
+  }, []);
+
+  const choosePackTool = useCallback((packId: string, kind: string) => {
+    setMode('select');
+    setActiveTool(null);
+    setActivePack((current) =>
+      current?.packId === packId && current.kind === kind
+        ? null
+        : { packId, kind },
+    );
+    setConnectSourceId(null);
+    setPointer(null);
+    pressingRef.current = false;
+    setLibraryOpen(false);
   }, []);
 
   useEffect(() => {
@@ -2907,6 +3073,7 @@ export default function Workspace() {
       if (next === 'connect' && guardLayout()) return;
       setMode(next);
       setActiveTool(null);
+      setActivePack(null);
       setConnectSourceId(null);
       setPointer(null);
       pressingRef.current = false;
@@ -3226,6 +3393,7 @@ export default function Workspace() {
               label: payload.name,
               rows: payload.rows,
               legend: payload.legend,
+              layers: undefined,
             };
             break;
           case 'text':
@@ -3274,16 +3442,17 @@ export default function Workspace() {
   );
 
   useEffect(() => {
-    if (!activeTool) return;
+    if (!activeTool && !activePack) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setActiveTool(null);
+        setActivePack(null);
         setPointer(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeTool]);
+  }, [activePack, activeTool]);
 
   useEffect(() => {
     if (mode !== 'connect') return;
@@ -3348,15 +3517,20 @@ export default function Workspace() {
   };
 
   const handlePlaceUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!activeTool || !pressingRef.current) return;
+    if ((!activeTool && !activePack) || !pressingRef.current) return;
     pressingRef.current = false;
-    addNodeAt(
-      activeTool,
-      screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-    );
+    const point = screenToFlowPosition({
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (activeTool) addNodeAt(activeTool, point);
+    else if (activePack) {
+      addPackNodeAt(activePack.packId, activePack.kind, point);
+    }
     // 放完一个就回到「选择」状态，除非按住 Shift 连续放置。
     if (!event.shiftKey) {
       setActiveTool(null);
+      setActivePack(null);
       setPointer(null);
     }
   };
@@ -3367,7 +3541,7 @@ export default function Workspace() {
   };
 
   const handleCanvasDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
-    if (activeTool) return;
+    if (activeTool || activePack) return;
     if (guardLayout()) return;
     const target = event.target as HTMLElement;
     // 节点里的双击有自己的含义（编辑、播放、打开子画布），不要再生成便签。
@@ -3405,6 +3579,42 @@ export default function Workspace() {
       return null;
     },
     [projects, activeProject],
+  );
+
+  const saveEditedImage = useCallback(
+    async (_nodeId: string, blob: Blob, baseName: string) => {
+      const project = activeProject;
+      if (!project?.handle) return null;
+      const granted = await requestFolderPermission(project.handle, 'readwrite');
+      if (granted !== 'granted') {
+        showToast(t('没有写入项目文件夹的权限'));
+        return null;
+      }
+      const safe = sanitizeFileName(baseName, 'image');
+      const used = new Set(project.entries.map((entry) => entry.path));
+      let path = `assets/images/${safe}.png`;
+      let index = 2;
+      while (used.has(path)) {
+        path = `assets/images/${safe}-${index}.png`;
+        index += 1;
+      }
+      await writeProjectFileAt(project.handle, path, blob);
+      const refreshed = withSampleAlias(
+        await scanProject(project.handle, project.id),
+      );
+      setProjects((current) =>
+        current.map((entry) => (entry.id === project.id ? refreshed : entry)),
+      );
+      const entry = findProjectFile(refreshed.entries, path);
+      if (!entry) return { src: '', path, projectId: project.id };
+      const payload = await readAsset(entry, { rawImage: true });
+      return {
+        src: payload.kind === 'image' ? payload.src : '',
+        path,
+        projectId: project.id,
+      };
+    },
+    [activeProject, showToast, t],
   );
 
   const updateData = useCallback(
@@ -5512,6 +5722,13 @@ export default function Workspace() {
   );
 
   return (
+    <NodePackProvider
+      packs={visibleProjectPacks.packs}
+      issues={visibleProjectPacks.issues}
+      lock={visibleProjectPacks.lock}
+      hasPacksFolder={visibleProjectPacks.hasPacksFolder}
+      loading={packsBusy}
+    >
     <ProjectAssetContext.Provider value={resolveProjectAsset}>
     <EditorContext.Provider value={openEditorWindow}>
       <UiEditorContext.Provider value={openEditorWindow}>
@@ -6148,8 +6365,12 @@ export default function Workspace() {
         <NodeLibrary
           open={libraryOpen}
           activeKind={activeTool}
+          activePackKey={
+            activePack ? packNodeKey(activePack.packId, activePack.kind) : null
+          }
           recentKinds={recentKinds}
           onPick={chooseTool}
+          onPickPack={choosePackTool}
           onClose={() => setLibraryOpen(false)}
         />
 
@@ -6158,8 +6379,10 @@ export default function Workspace() {
           variant="popup"
           position={nodeMenu}
           activeKind={null}
+          activePackKey={null}
           recentKinds={recentKinds}
           onPick={pickNodeFromMenu}
+          onPickPack={pickPackFromMenu}
           onClose={() => setNodeMenu(null)}
         />
 
@@ -6269,7 +6492,7 @@ export default function Workspace() {
             zoomOnDoubleClick={false}
             proOptions={{ hideAttribution: true }}
             panOnDrag={mode === 'hand' ? true : [1]}
-            selectionOnDrag={mode === 'select' && !activeTool}
+            selectionOnDrag={mode === 'select' && !activeTool && !activePack}
             nodesDraggable={mode === 'select' && !layoutLocked}
             nodesConnectable={!layoutLocked}
             edgesReconnectable={!layoutLocked}
@@ -6527,38 +6750,48 @@ export default function Workspace() {
             </div>
           )}
 
-          {activeTool && activeToolSize && ActiveToolIcon && (
-            <div
-              className="placement-layer"
-              onPointerDown={handlePlaceDown}
-              onPointerMove={handlePlaceMove}
-              onPointerUp={handlePlaceUp}
-              onPointerLeave={handlePlaceLeave}
-              onContextMenu={(event) => event.preventDefault()}
-            >
-              <div className="placement-hint">
-                <ActiveToolIcon size={14} />
-                {t('点击画布放置{label} · 拖动可调整 · Esc 取消', {
-                  label: translate(activeToolInfo?.label ?? ''),
-                })}
-              </div>
-              {pointer && (
-                <div
-                  className="placement-preview"
-                  style={{
-                    left: pointer.x - (activeToolSize.width * zoom) / 2,
-                    top: pointer.y - (activeToolSize.height * zoom) / 2,
-                    width: activeToolSize.width * zoom,
-                    height: activeToolSize.height * zoom,
-                  }}
-                >
-                  <ActiveToolIcon size={22} />
-                  <span>{translate(activeToolInfo?.label ?? '')}</span>
-                  <small>{t('松手放置')}</small>
+          {(activeTool || activePack) &&
+            activeToolSize &&
+            (activeToolInfo || activePackEntry) && (
+              <div
+                className="placement-layer"
+                onPointerDown={handlePlaceDown}
+                onPointerMove={handlePlaceMove}
+                onPointerUp={handlePlaceUp}
+                onPointerLeave={handlePlaceLeave}
+                onContextMenu={(event) => event.preventDefault()}
+              >
+                <div className="placement-hint">
+                  <ToolIcon
+                    icon={activeToolInfo?.icon}
+                    packName={activePackEntry?.definition.icon}
+                    size={14}
+                  />
+                  {t('点击画布放置{label} · 拖动可调整 · Esc 取消', {
+                    label: activeToolLabel,
+                  })}
                 </div>
-              )}
-            </div>
-          )}
+                {pointer && (
+                  <div
+                    className="placement-preview"
+                    style={{
+                      left: pointer.x - (activeToolSize.width * zoom) / 2,
+                      top: pointer.y - (activeToolSize.height * zoom) / 2,
+                      width: activeToolSize.width * zoom,
+                      height: activeToolSize.height * zoom,
+                    }}
+                  >
+                    <ToolIcon
+                      icon={activeToolInfo?.icon}
+                      packName={activePackEntry?.definition.icon}
+                      size={22}
+                    />
+                    <span>{activeToolLabel}</span>
+                    <small>{t('松手放置')}</small>
+                  </div>
+                )}
+              </div>
+            )}
 
           {toast && <div className="toast">{toast}</div>}
         </main>
@@ -6796,6 +7029,9 @@ export default function Workspace() {
               return next;
             });
           }}
+          nodePacks={visibleProjectPacks}
+          packsBusy={packsBusy}
+          onRescanPacks={() => void rescanNodePacks()}
         />
       )}
 
@@ -6883,6 +7119,23 @@ export default function Workspace() {
                 onClose={() => closeEditorWindow(node.id)}
               />
             )}
+            {node.type === 'image' && (
+              <ImageEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+                onSaveAsset={saveEditedImage}
+              />
+            )}
+            {node.type === 'packnode' && (
+              <PackNodeEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
             {isStructuredWindowNode(node) && (
               <StructuredEditor
                 node={node as GameBoardNode}
@@ -6937,5 +7190,6 @@ export default function Workspace() {
       </UiEditorContext.Provider>
     </EditorContext.Provider>
     </ProjectAssetContext.Provider>
+    </NodePackProvider>
   );
 }

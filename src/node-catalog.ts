@@ -101,6 +101,16 @@ export const NODE_CATALOG: NodeCatalogItem[] = [
     accent: '#8b8378',
   },
   {
+    kind: 'comment',
+    label: '评论',
+    shortLabel: '评论',
+    description: '像对话气泡的评论、疑问和修改意见，可标记解决。',
+    category: 'basic',
+    icon: MessageSquare,
+    shortcut: '⇧C',
+    accent: '#7c9ec4',
+  },
+  {
     kind: 'markdown',
     label: 'Markdown',
     shortLabel: 'MD',

@@ -171,3 +171,205 @@ export function charForRole(
   const pool = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%&*+-?';
   return [...pool].find((char) => !legend[char]) ?? preferred;
 }
+
+/* ------------------------------------------------------------------ */
+/* 多图层 / 无限地图                                                    */
+/*                                                                     */
+/* 新格式用一个稀疏的 `"x,y"` → 字符表存图块，坐标可以是负数，          */
+/* 所以地图没有固定边界。旧 rows 会在打开时迁移成第 0 层。              */
+/* ------------------------------------------------------------------ */
+
+import type { LevelLayer } from '../types';
+
+export function cellKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+export function parseCellKey(key: string): { x: number; y: number } | null {
+  const [rawX, rawY] = key.split(',');
+  const x = Number(rawX);
+  const y = Number(rawY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x, y };
+}
+
+let layerCounter = 0;
+function layerUid(): string {
+  layerCounter += 1;
+  return `layer-${Date.now().toString(36)}-${layerCounter}`;
+}
+
+export function createLayer(
+  name: string,
+  legend: Record<string, string> = { '.': 'canvas', '#': 'frame', '=': 'panel' },
+): LevelLayer {
+  return {
+    id: layerUid(),
+    name,
+    visible: true,
+    locked: false,
+    opacity: 1,
+    legend: { ...legend },
+    tiles: {},
+  };
+}
+
+/** 旧 rows/legend → 新 layers；已经是新格式时返回 null。 */
+export function migrateLevelLayers(
+  rows: string[] | undefined,
+  legend: Record<string, string> | undefined,
+): LevelLayer[] | null {
+  if (!rows?.length) return null;
+  const layer = createLayer('地面', { ...(legend ?? {}) });
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x += 1) {
+      const char = row[x];
+      if (!char || char === ' ') continue;
+      layer.tiles[cellKey(x, y)] = char;
+    }
+  });
+  return [layer];
+}
+
+export type LayerBounds = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+export function layerBounds(layer: LevelLayer): LayerBounds | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let found = false;
+  for (const key of Object.keys(layer.tiles)) {
+    const cell = parseCellKey(key);
+    if (!cell) continue;
+    found = true;
+    if (cell.x < minX) minX = cell.x;
+    if (cell.y < minY) minY = cell.y;
+    if (cell.x > maxX) maxX = cell.x;
+    if (cell.y > maxY) maxY = cell.y;
+  }
+  return found ? { minX, minY, maxX, maxY } : null;
+}
+
+export function layersBounds(layers: LevelLayer[]): LayerBounds | null {
+  let result: LayerBounds | null = null;
+  for (const layer of layers) {
+    const bounds = layerBounds(layer);
+    if (!bounds) continue;
+    if (!result) {
+      result = { ...bounds };
+    } else {
+      result.minX = Math.min(result.minX, bounds.minX);
+      result.minY = Math.min(result.minY, bounds.minY);
+      result.maxX = Math.max(result.maxX, bounds.maxX);
+      result.maxY = Math.max(result.maxY, bounds.maxY);
+    }
+  }
+  return result;
+}
+
+/**
+ * 把所有可见图层压成一份 rows/legend，供卡片预览、节点摘要和旧导出格式使用。
+ * 以所有图层的并集为边界，空白补空格。
+ */
+export function flattenLayers(layers: LevelLayer[]): {
+  rows: string[];
+  legend: Record<string, string>;
+  bounds: LayerBounds | null;
+} {
+  const bounds = layersBounds(layers);
+  const legend: Record<string, string> = {};
+  if (!bounds) return { rows: [], legend, bounds };
+  const width = bounds.maxX - bounds.minX + 1;
+  const height = bounds.maxY - bounds.minY + 1;
+  const grid = Array.from({ length: height }, () => Array<string>(width).fill(' '));
+  for (const layer of layers) {
+    if (!layer.visible) continue;
+    Object.assign(legend, layer.legend);
+    for (const [key, char] of Object.entries(layer.tiles)) {
+      const cell = parseCellKey(key);
+      if (!cell) continue;
+      grid[cell.y - bounds.minY][cell.x - bounds.minX] = char;
+    }
+  }
+  return {
+    rows: grid.map((row) => row.join('')),
+    legend,
+    bounds,
+  };
+}
+
+/** 判断某个坐标是否落在图层里；用于填充时限制范围。 */
+export function layerHasTile(layer: LevelLayer, x: number, y: number): boolean {
+  return Object.hasOwn(layer.tiles, cellKey(x, y));
+}
+
+/**
+ * 有界四向填充：无限地图不能让一次填充铺满整个平面。
+ * 以当前图层已有图块的包围盒（或点击位置周围的默认区域）为上限。
+ */
+export function floodFillLayer(
+  layer: LevelLayer,
+  startX: number,
+  startY: number,
+  replacement: string,
+): Record<string, string> {
+  const bounds = layerBounds(layer);
+  const minX = Math.min(bounds?.minX ?? startX - 20, startX) - 12;
+  const minY = Math.min(bounds?.minY ?? startY - 12, startY) - 12;
+  const maxX = Math.max(bounds?.maxX ?? startX + 20, startX) + 12;
+  const maxY = Math.max(bounds?.maxY ?? startY + 12, startY) + 12;
+
+  const source = layer.tiles[cellKey(startX, startY)] ?? ' ';
+  if (source === replacement) return layer.tiles;
+  const next = { ...layer.tiles };
+  const stack: [number, number][] = [[startX, startY]];
+  let guard = 0;
+  while (stack.length > 0 && guard < 40000) {
+    guard += 1;
+    const [x, y] = stack.pop() as [number, number];
+    if (x < minX || y < minY || x > maxX || y > maxY) continue;
+    const key = cellKey(x, y);
+    if ((next[key] ?? ' ') !== source) continue;
+    if (replacement === ' ') delete next[key];
+    else next[key] = replacement;
+    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  return next;
+}
+
+/** Bresenham：画笔拖动时补齐两个采样点之间的格子，避免快速移动漏格。 */
+export function lineCells(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): { x: number; y: number }[] {
+  const cells: { x: number; y: number }[] = [];
+  let x0 = from.x;
+  let y0 = from.y;
+  const x1 = to.x;
+  const y1 = to.y;
+  const dx = Math.abs(x1 - x0);
+  const dy = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy;
+  for (;;) {
+    cells.push({ x: x0, y: y0 });
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) {
+      err -= dy;
+      x0 += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      y0 += sy;
+    }
+  }
+  return cells;
+}

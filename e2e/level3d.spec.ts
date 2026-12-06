@@ -26,9 +26,14 @@ test.describe('3D 关卡', () => {
     await expect(editor).toBeVisible();
     await expect(editor.locator('.scene-canvas')).toBeVisible();
 
-    // 原来的示例关卡有体块；再加一个圆柱。
+    // 原来的示例关卡有体块；点「放置圆柱」再点地面创建。
     const before = await editor.locator('.scene-object').count();
-    await editor.getByTitle('添加圆柱').click();
+    await editor.getByTitle('放置圆柱').click();
+    const sceneBox = await editor.locator('.scene-canvas').boundingBox();
+    await page.mouse.click(
+      sceneBox!.x + sceneBox!.width * 0.5,
+      sceneBox!.y + sceneBox!.height * 0.62,
+    );
     await expect(editor.locator('.scene-object')).toHaveCount(before + 1);
 
     // 改个名字，验证输入框写回节点。
@@ -88,6 +93,26 @@ test.describe('3D 关卡', () => {
     page.once('dialog', (dialog) => void dialog.accept());
     await editor.locator('input[type="file"]').nth(1).setInputFiles(file!);
     await expect(editor.locator('.scene-object')).toHaveCount(objectCount);
+  });
+
+  test('导出 GLB 模型文件', async ({ page }) => {
+    await openSampleProject(page);
+
+    const node = page.locator('.react-flow__node-level3d').first();
+    await node.dblclick();
+    const editor = page.getByRole('dialog', { name: '3D 关卡编辑器' });
+    await expect(editor).toBeVisible();
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      editor.getByTitle('导出 GLB 模型').click(),
+    ]);
+    const file = await download.path();
+    expect(file).toBeTruthy();
+    const name = download.suggestedFilename();
+    expect(name.endsWith('.glb')).toBe(true);
+    const head = readFileSync(file as string).subarray(0, 4).toString('ascii');
+    expect(head).toBe('glTF');
   });
 
   test('3D 关卡预览在视口外停止绘制', async ({ page }) => {

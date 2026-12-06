@@ -9,8 +9,14 @@
 import type { Edge } from '@xyflow/react';
 import type { AppNode } from '../types';
 import { MINIMAP_COLORS } from '../node-catalog';
-import { ROLE_COLORS, roleForChar } from './level';
+import { flattenLayers, ROLE_COLORS, roleForChar } from './level';
 import { translate } from './i18n';
+import {
+  packText,
+  renderPackMarkdown,
+  type PackLanguage,
+  type PackNodeDefinition,
+} from './node-packs';
 import { desktopSaveExport } from './desktop';
 import {
   nodeBodyText,
@@ -291,12 +297,19 @@ function renderLevelMap(
   box: { x: number; y: number; width: number; height: number },
 ): string {
   const data = node.data as Record<string, unknown>;
-  const rows = Array.isArray(data.rows)
-    ? data.rows.filter((row): row is string => typeof row === 'string')
-    : [];
+  const layers = Array.isArray(data.layers) ? data.layers : null;
+  const flat = layers
+    ? flattenLayers(layers as Parameters<typeof flattenLayers>[0])
+    : null;
+  const rows = flat
+    ? flat.rows
+    : Array.isArray(data.rows)
+      ? data.rows.filter((row): row is string => typeof row === 'string')
+      : [];
   if (!rows.length || box.width < 12 || box.height < 12) return '';
-  const legend =
-    data.legend && typeof data.legend === 'object'
+  const legend = flat
+    ? flat.legend
+    : data.legend && typeof data.legend === 'object'
       ? (data.legend as Record<string, string>)
       : {};
   const cols = Math.max(...rows.map((row) => row.length), 1);
@@ -847,20 +860,84 @@ function withoutInlineMedia(data: Record<string, unknown>): Record<string, unkno
  * - 其他结构化节点 → `.json`（完整 data，可被再次读取）
  * - 媒体 / 画布 / 分组 → `.md`，只写引用路径和说明
  */
-export function buildNodeExport(node: AppNode): NodeExport {
+export type PackLookup = (
+  packId: string,
+  kind: string,
+) => PackNodeDefinition | null;
+
+export function buildNodeExport(
+  node: AppNode,
+  lookupPack?: PackLookup,
+  lang: PackLanguage = 'zh',
+): NodeExport {
   const data = bag(node);
   const base = sanitizeFileName(nodeDisplayName(node), node.type ?? 'node');
   const type = node.type ?? 'text';
 
+  if (type === 'packnode') {
+    const packId = typeof data.packId === 'string' ? data.packId : '';
+    const kind = typeof data.kind === 'string' ? data.kind : '';
+    const definition =
+      packId && kind ? (lookupPack?.(packId, kind) ?? null) : null;
+    const markdown = definition
+      ? renderPackMarkdown(
+          definition,
+          nodeDisplayName(node),
+          (data.fields && typeof data.fields === 'object'
+            ? data.fields
+            : {}) as Record<string, unknown>,
+          lang,
+        )
+      : null;
+    if (markdown) {
+      return {
+        base,
+        ext: 'md',
+        text: `${markdown.trimEnd()}\n`,
+        mime: 'text/markdown;charset=utf-8',
+      };
+    }
+    const payload = {
+      format: 'gamenote/pack-node',
+      version: 1,
+      packId,
+      kind,
+      schemaVersion: data.schemaVersion,
+      name: nodeDisplayName(node),
+      fields: data.fields ?? {},
+      definition: definition
+        ? {
+            name: packText(definition.name, lang),
+            schemaVersion: definition.schemaVersion,
+          }
+        : undefined,
+    };
+    return {
+      base,
+      ext: 'json',
+      text: `${JSON.stringify(payload, null, 2)}\n`,
+      mime: 'application/json',
+    };
+  }
+
   if (type === 'level2d') {
-    const rows = stringsOf(data.rows);
+    const layers = Array.isArray(data.layers) ? data.layers : null;
+    const flat = layers
+      ? flattenLayers(layers as Parameters<typeof flattenLayers>[0])
+      : null;
+    const rows = flat ? flat.rows : stringsOf(data.rows);
+    const legend = flat
+      ? flat.legend
+      : data.legend && typeof data.legend === 'object'
+        ? data.legend
+        : {};
     const payload = {
       name: nodeDisplayName(node),
       width: rows[0]?.length ?? 0,
       height: rows.length,
-      legend:
-        data.legend && typeof data.legend === 'object' ? data.legend : {},
+      legend,
       rows,
+      ...(layers ? { format: 'gamenote/level2d', version: 2, layers } : {}),
     };
     return {
       base,
@@ -886,7 +963,13 @@ export function buildNodeExport(node: AppNode): NodeExport {
     };
   }
 
-  if (type === 'text' || type === 'note' || type === 'markdown' || type === 'heading') {
+  if (
+    type === 'text' ||
+    type === 'note' ||
+    type === 'comment' ||
+    type === 'markdown' ||
+    type === 'heading'
+  ) {
     return {
       base,
       ext: 'md',

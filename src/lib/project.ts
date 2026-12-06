@@ -461,7 +461,7 @@ export async function requestFolderPermission(
 export async function writeProjectFile(
   root: FileSystemDirectoryHandle,
   name: string,
-  content: string,
+  content: string | Blob,
 ): Promise<void> {
   const fileHandle = await root.getFileHandle(name, { create: true });
   const writable = await fileHandle.createWritable();
@@ -473,7 +473,7 @@ export async function writeProjectFile(
 export async function writeProjectFileAt(
   root: FileSystemDirectoryHandle,
   path: string,
-  content: string,
+  content: string | Blob,
 ): Promise<void> {
   const parts = path.split('/').filter(Boolean);
   const name = parts.pop();

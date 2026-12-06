@@ -242,14 +242,13 @@ test.describe('导出与分享', () => {
     const editor = page.getByRole('dialog', { name: '2D 关卡编辑器' });
     await expect(editor).toBeVisible();
 
-    // 先改一格，确保导出的是改动后的地图。
-    const noteCellsBefore = await editor.locator('.level-cell.role-note').count();
+    // 先涂一格事件，确保导出的是改动后的地图。
     await editor.locator('.level-palette-item', { hasText: '事件 / 记忆' }).click();
-    await editor.locator('.level-cell.role-canvas').first().click();
-    await expect(editor.locator('.level-cell.role-note')).toHaveCount(
-      noteCellsBefore + 1,
+    const viewport = await editor.locator('.level-viewport').boundingBox();
+    await page.mouse.click(
+      viewport!.x + viewport!.width * 0.5,
+      viewport!.y + viewport!.height * 0.5,
     );
-    const editedCells = await editor.locator('.level-cell.role-note').count();
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -258,29 +257,48 @@ test.describe('导出与分享', () => {
     const levelFile = await saveDownload(download, dir);
     const payload = JSON.parse(readFileSync(levelFile, 'utf8')) as {
       rows: string[];
+      layers: { tiles: Record<string, string> }[];
     };
     expect(payload.rows.length).toBeGreaterThan(0);
+    expect(payload.layers.length).toBeGreaterThan(0);
+    const eventCount = payload.layers.reduce(
+      (count, layer) =>
+        count + Object.values(layer.tiles).filter((char) => char === 'x').length,
+      0,
+    );
+    expect(eventCount).toBeGreaterThan(0);
 
-    // 涂回去，再用导出的文件导入，格子数应该回到导出时的样子。
+    // 清空当前图层，再用导出的文件导入，事件格子应该回来。
     page.once('dialog', (dialog) => void dialog.accept());
-    await editor.getByTitle('清空整张地图').click();
-    await expect(editor.locator('.level-cell.role-note')).toHaveCount(0);
+    await editor.getByTitle('清空当前图层').click();
 
-    // 清空后编辑器是「有改动」状态，导入会先问一次是否替换。
     page.once('dialog', (dialog) => void dialog.accept());
     await editor.locator('input[type="file"]').setInputFiles(levelFile);
-    await expect(editor.locator('.level-cell.role-note')).toHaveCount(
-      editedCells,
-    );
+    // 导入是异步读取文件，等编辑器处理完再保存。
+    await page.waitForTimeout(600);
 
     await editor.getByRole('button', { name: '保存关卡' }).click();
     await expect(editor).toHaveCount(0);
 
     await page.getByTitle('保存到项目文件夹').click();
+    await page.waitForTimeout(500);
     const raw = await readFixtureFile(page, 'canvas.gnote.json');
     const canvas = JSON.parse(raw as string);
     const level = findCanvasNode(canvas, 'level2d');
     const data = await readNodeData(page, level!);
+    // 导入后至少事件格子回来了；layers 是主数据，rows 是兼容预览。
     expect((data.rows as string[]).join('')).toContain('x');
+    const layers = data.layers as
+      | { tiles: Record<string, string> }[]
+      | undefined;
+    if (layers) {
+      const restored = layers.reduce(
+        (count, layer) =>
+          count +
+          Object.values(layer.tiles).filter((char) => char === 'x').length,
+        0,
+      );
+      expect(restored).toBe(eventCount);
+    }
   });
 });

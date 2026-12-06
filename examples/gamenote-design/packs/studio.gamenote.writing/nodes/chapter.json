@@ -1,0 +1,46 @@
+{
+  "kind": "chapter",
+  "name": {
+    "zh": "章节",
+    "en": "Chapter"
+  },
+  "domain": "writing",
+  "icon": "book-open",
+  "size": { "width": 360, "height": 280 },
+  "schemaVersion": 1,
+  "fields": [
+    {
+      "key": "summary",
+      "label": { "zh": "本章摘要", "en": "Summary" },
+      "type": "longtext",
+      "required": true
+    },
+    {
+      "key": "status",
+      "label": { "zh": "状态", "en": "Status" },
+      "type": "enum",
+      "options": [
+        { "value": "draft", "label": { "zh": "草稿", "en": "Draft" } },
+        { "value": "revised", "label": { "zh": "修订中", "en": "Revising" } },
+        { "value": "done", "label": { "zh": "定稿", "en": "Final" } }
+      ]
+    },
+    {
+      "key": "scenes",
+      "label": { "zh": "包含场景", "en": "Scenes" },
+      "type": "list",
+      "help": { "zh": "一行一个场景名。", "en": "One scene per line." }
+    },
+    {
+      "key": "notes",
+      "label": { "zh": "备注", "en": "Notes" },
+      "type": "text"
+    }
+  ],
+  "defaults": {
+    "status": "draft"
+  },
+  "export": {
+    "markdown": "## {{title}}\n\n- 状态：{{status}}\n- 场景：{{scenes}}\n- 备注：{{notes}}\n\n{{summary}}"
+  }
+}

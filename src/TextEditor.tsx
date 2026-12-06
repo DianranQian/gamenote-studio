@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bold,
+  Code2,
+  Columns2,
+  Eye,
   FileText,
   FolderOpen,
+  Italic,
+  Link2,
+  List,
+  Pencil,
+  Quote,
   StickyNote,
+  Table2,
   Type,
 } from 'lucide-react';
+import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { languages } from '@codemirror/language-data';
 import {
   NOTE_COLORS,
   type AppNode,
@@ -43,7 +56,9 @@ export function TextEditor({
   active = true,
 }: TextEditorProps) {
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const cmRef = useRef<ReactCodeMirrorRef>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [mdMode, setMdMode] = useState<'edit' | 'split' | 'preview'>('split');
   const isText = node.type === 'text';
   const isNote = node.type === 'note';
   const isMarkdown = node.type === 'markdown';
@@ -67,8 +82,9 @@ export function TextEditor({
 
   useEffect(() => {
     if (!active) return;
-    areaRef.current?.focus();
-  }, [active, node.id]);
+    if (isMarkdown) cmRef.current?.view?.focus();
+    else areaRef.current?.focus();
+  }, [active, isMarkdown, node.id]);
 
   const bodyKey = isText ? 'body' : isNote ? 'text' : 'source';
   const bodyValue = isText
@@ -106,6 +122,39 @@ export function TextEditor({
     }
     onClose();
   }, [draft, isMarkdown, isNote, isText, node.id, onChange, onClose]);
+
+  const insertMarkdown = useCallback(
+    (before: string, after = '', placeholder = '') => {
+      const view = cmRef.current?.view;
+      if (!view) return;
+      const { from, to } = view.state.selection.main;
+      const selected = view.state.sliceDoc(from, to) || placeholder;
+      const text = `${before}${selected}${after}`;
+      view.dispatch({
+        changes: { from, to, insert: text },
+        selection: {
+          anchor: from + before.length,
+          head: from + before.length + selected.length,
+        },
+      });
+      view.focus();
+    },
+    [],
+  );
+
+  const insertBlock = useCallback((text: string) => {
+    const view = cmRef.current?.view;
+    if (!view) return;
+    const { from } = view.state.selection.main;
+    const insert = view.state.doc.lineAt(from).number === 1 && from === 0
+      ? text
+      : `\n${text}`;
+    view.dispatch({
+      changes: { from, insert },
+      selection: { anchor: from + insert.length },
+    });
+    view.focus();
+  }, []);
 
   if (!isText && !isNote && !isMarkdown) return null;
 
@@ -210,20 +259,126 @@ export function TextEditor({
       )}
 
       {isMarkdown && (
-        <div className="editor-split">
-          <textarea
-            ref={areaRef}
-            className="editor-area editor-mono"
-            value={draft.source}
-            placeholder={t('# 标题……')}
-            onChange={(event) => update({ source: event.target.value })}
-          />
-          <div
-            className="editor-preview md-preview"
-            dangerouslySetInnerHTML={{
-              __html: renderMarkdown(draft.source),
-            }}
-          />
+        <div className={`markdown-editor is-${mdMode}`}>
+          <div className="markdown-toolbar">
+            <div className="markdown-tools">
+              <button
+                type="button"
+                title={t('标题')}
+                onClick={() => insertBlock('## ')}
+              >
+                H
+              </button>
+              <button
+                type="button"
+                title={t('粗体')}
+                onClick={() => insertMarkdown('**', '**', t('粗体'))}
+              >
+                <Bold size={14} />
+              </button>
+              <button
+                type="button"
+                title={t('斜体')}
+                onClick={() => insertMarkdown('*', '*', t('斜体'))}
+              >
+                <Italic size={14} />
+              </button>
+              <button
+                type="button"
+                title={t('列表')}
+                onClick={() => insertBlock('- ')}
+              >
+                <List size={14} />
+              </button>
+              <button
+                type="button"
+                title={t('引用')}
+                onClick={() => insertBlock('> ')}
+              >
+                <Quote size={14} />
+              </button>
+              <button
+                type="button"
+                title={t('代码块')}
+                onClick={() => insertBlock('```\n\n```')}
+              >
+                <Code2 size={14} />
+              </button>
+              <button
+                type="button"
+                title={t('链接')}
+                onClick={() => insertMarkdown('[', '](url)', t('链接文字'))}
+              >
+                <Link2 size={14} />
+              </button>
+              <button
+                type="button"
+                title={t('表格')}
+                onClick={() =>
+                  insertBlock('| 列 1 | 列 2 |\n| --- | --- |\n|  |  |')
+                }
+              >
+                <Table2 size={14} />
+              </button>
+            </div>
+            <div className="markdown-modes">
+              <button
+                type="button"
+                className={mdMode === 'edit' ? 'active' : ''}
+                title={t('仅编辑')}
+                onClick={() => setMdMode('edit')}
+              >
+                <Pencil size={13} />
+              </button>
+              <button
+                type="button"
+                className={mdMode === 'split' ? 'active' : ''}
+                title={t('编辑与预览')}
+                onClick={() => setMdMode('split')}
+              >
+                <Columns2 size={13} />
+              </button>
+              <button
+                type="button"
+                className={mdMode === 'preview' ? 'active' : ''}
+                title={t('仅预览')}
+                onClick={() => setMdMode('preview')}
+              >
+                <Eye size={13} />
+              </button>
+            </div>
+          </div>
+          <div className="markdown-work">
+            {mdMode !== 'preview' && (
+              <CodeMirror
+                ref={cmRef}
+                className="markdown-codemirror"
+                value={draft.source}
+                placeholder={t('# 标题……')}
+                extensions={[
+                  markdown({ base: markdownLanguage, codeLanguages: languages }),
+                ]}
+                basicSetup={{
+                  lineNumbers: false,
+                  foldGutter: false,
+                  highlightActiveLine: false,
+                  highlightActiveLineGutter: false,
+                  bracketMatching: true,
+                  closeBrackets: true,
+                  autocompletion: false,
+                }}
+                onChange={(value) => update({ source: value })}
+              />
+            )}
+            {mdMode !== 'edit' && (
+              <div
+                className="editor-preview md-preview"
+                dangerouslySetInnerHTML={{
+                  __html: renderMarkdown(draft.source),
+                }}
+              />
+            )}
+          </div>
         </div>
       )}
     </EditorShell>

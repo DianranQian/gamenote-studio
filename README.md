@@ -22,7 +22,7 @@ The look is a storybook notebook: cream paper, warm ink, honey / coral / leaf ac
 - **Multiple canvases**: `canvas.gnote.json` is the project overview, `canvases/*.gnote.json` are sibling canvases, and `canvases/<name>/` holds child canvases. The top-bar switcher and the canvas panel stay in sync; a canvas is saved before switching, and a failed write or conflict blocks the switch. Undo history is per canvas.
 - **Chinese / English**: switch in Settings; the node library, inspector, editors and hints follow immediately, and the choice is remembered locally.
 - **Three themes and two densities**: paper, dark and plain-light, plus comfortable / compact layouts.
-- **33 node types**: text, sticky note, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, flows, dialogue, skill trees, maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI wireframes and custom modules.
+- **34 node types**: text, sticky note, heading, comment, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, flows, dialogue, skill trees, maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI wireframes and custom modules.
 - **Edit every node by hand**: the 2D level editor has tile brushes, eraser, fill, palettes and row/column editing; the 3D level editor places blocks, imports GLB props, and supports move/rotate/scale, color and duplication; sprite nodes have a full-screen editor for clips, directions, timeline scrubbing and frame preview. 3D model nodes are preview-only and stay separate from editable 3D levels. AI is an optional accelerator, never a requirement.
 - **Two-way connections**: independent edges in each direction, each with its own label, plus a shared relation name in the middle.
 - **Full-screen editor windows**: the canvas handles preview and placement; click Edit to open a full-screen editor. The window bar switches between the canvas and open editors without losing drafts.
@@ -57,7 +57,7 @@ npm install
 npm run dev            # http://127.0.0.1:5173
 npm run build          # type-check + production build
 npm run test:mcp       # MCP server read/write tests (13)
-npm run test:e2e       # Playwright: smoke + headings + performance + 3D levels + export
+npm run test:e2e       # Playwright: smoke + headings + comments + images + 2D/3D levels + performance + export
 npm run desktop        # build, then open the Electron shell
 npm run desktop:dev    # run the Vite dev server, then open the Electron shell
 ```
@@ -233,7 +233,7 @@ Each node can choose “store content as a separate file” or “follow global�
 `examples/` contains two projects you can open directly:
 
 - `examples/gamenote-design/`: GameNote's own design project. Connecting it generates the “self-bootstrap design” overview, including a 168×24 sprite sheet (`assets/images/sprite-walk.png`, CC0 “Generic RPG Pack”; frame 0 idle, 1–6 run) and a 3D blockout (`levels/体块草图.g3d.json`).
-- The P2-4 desktop and P3 node-pack roadmap lives in [`examples/gamenote-design/docs/开发路线.md`](examples/gamenote-design/docs/开发路线.md); the node-pack product design is in [`examples/gamenote-design/docs/节点包.md`](examples/gamenote-design/docs/节点包.md). Both also appear as nodes on the self-bootstrap canvas.
+- The P2-4 desktop, P2-5 editor and P3 node-pack roadmap lives in [`examples/gamenote-design/docs/开发路线.md`](examples/gamenote-design/docs/开发路线.md); the node-pack product design is in [`examples/gamenote-design/docs/节点包.md`](examples/gamenote-design/docs/节点包.md). Both also appear as nodes on the self-bootstrap canvas.
 - `examples/game-design-sample/`: three child canvases covering object, structure and software design layers.
 
 Both folders can be connected with “Connect folder”, or opened by their `canvas.gnote.json`. Examples are read in place; the files are ordinary files you can edit with any tool.

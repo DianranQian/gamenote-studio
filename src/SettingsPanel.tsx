@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Boxes,
   Download,
   FileJson,
   GitBranch,
@@ -7,6 +8,7 @@ import {
   ListOrdered,
   Lock,
   Palette,
+  RefreshCw,
   Rows3,
   Settings2,
   Sparkles,
@@ -29,6 +31,10 @@ import {
   type UiTheme,
 } from './lib/ui-prefs';
 import { desktopAppInfo, desktopOpenExternal } from './lib/desktop';
+import {
+  packText,
+  type LoadedNodePacks,
+} from './lib/node-packs';
 import {
   DEFAULT_UPDATE_SOURCE,
   UPDATE_CHANNELS,
@@ -58,6 +64,9 @@ type SettingsPanelProps = {
   onChangeAiConfig: (patch: Partial<AiConfig>) => void;
   updatePrefs: UpdatePrefs;
   onChangeUpdatePrefs: (patch: Partial<UpdatePrefs>) => void;
+  nodePacks: LoadedNodePacks;
+  packsBusy: boolean;
+  onRescanPacks: () => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -131,6 +140,9 @@ export function SettingsPanel({
   onChangeAiConfig,
   updatePrefs,
   onChangeUpdatePrefs,
+  nodePacks,
+  packsBusy,
+  onRescanPacks,
 }: SettingsPanelProps) {
   const { lang, setLang, t } = useI18n();
   const [appVersion, setAppVersion] = useState('');
@@ -267,6 +279,88 @@ export function SettingsPanel({
                   {t(density.label)}
                 </button>
               ))}
+            </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Boxes size={15} />
+              <div>
+                <strong>{t('节点包')}</strong>
+                <small>
+                  {t('从项目 packs/ 文件夹读取声明式节点，不联网安装。')}
+                </small>
+              </div>
+            </header>
+
+            {nodePacks.packs.length === 0 ? (
+              <p className="setting-pack-empty">
+                {nodePacks.hasPacksFolder
+                  ? t('packs/ 里还没有可用的包。')
+                  : t('当前项目没有 packs/ 文件夹。')}
+              </p>
+            ) : (
+              <div className="setting-pack-list">
+                {nodePacks.packs.map((pack) => (
+                  <div className="setting-pack" key={pack.id}>
+                    <div className="setting-pack-head">
+                      <strong>{packText(pack.name, lang)}</strong>
+                      <em>v{pack.version}</em>
+                    </div>
+                    <small>
+                      {pack.id} ·{' '}
+                      {t('{count} 种节点', { count: pack.nodes.length })}
+                      {pack.author ? ` · ${pack.author}` : ''}
+                      {pack.license ? ` · ${pack.license}` : ''}
+                    </small>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {nodePacks.lock.missing.length > 0 && (
+              <p className="setting-pack-warning">
+                {t('缺少锁文件里的包：{list}', {
+                  list: nodePacks.lock.missing
+                    .map((entry) => entry.id)
+                    .join(', '),
+                })}
+              </p>
+            )}
+            {nodePacks.lock.mismatched.length > 0 && (
+              <p className="setting-pack-warning">
+                {t('锁文件记录的版本和实际不一致：{list}', {
+                  list: nodePacks.lock.mismatched
+                    .map((entry) => `${entry.id} ${entry.expected} → ${entry.actual}`)
+                    .join(', '),
+                })}
+              </p>
+            )}
+            {nodePacks.issues.length > 0 && (
+              <ul className="setting-pack-issues">
+                {nodePacks.issues.slice(0, 4).map((issue, index) => (
+                  <li
+                    className={issue.level === 'error' ? 'is-error' : ''}
+                    key={`${issue.dir}:${index}`}
+                  >
+                    <code>{issue.dir}</code> {issue.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="setting-row">
+              <button
+                className="ghost-button"
+                onClick={onRescanPacks}
+                disabled={packsBusy}
+              >
+                <RefreshCw
+                  size={14}
+                  className={packsBusy ? 'spin' : undefined}
+                />
+                {packsBusy ? t('正在扫描…') : t('重新扫描节点包')}
+              </button>
             </div>
           </section>
 

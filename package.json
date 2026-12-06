@@ -19,9 +19,13 @@
     "test": "npm run test:mcp"
   },
   "dependencies": {
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language-data": "^6.5.2",
     "@fontsource/zcool-kuaile": "^5.3.0",
     "@modelcontextprotocol/server": "^2.4.0",
+    "@uiw/react-codemirror": "^4.25.14",
     "@xyflow/react": "^13.0.3",
+    "cropperjs": "^1.6.2",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

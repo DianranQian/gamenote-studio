@@ -562,6 +562,7 @@ function applyTitle(node: CanvasNode, data: JsonObject, title: string): void {
       }
       break;
     case 'heading':
+    case 'comment':
       data.text = title;
       break;
     case 'image':

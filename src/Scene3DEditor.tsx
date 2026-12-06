@@ -7,18 +7,23 @@ import {
   Download,
   Focus,
   Grid3x3,
+  Home,
   Magnet,
   Maximize2,
   Move,
   Package,
+  RotateCcw,
   RotateCw,
   Trash2,
   Triangle,
   Upload,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type { AppNode, Level3DData, SceneObject, SceneObjectKind } from './types';
 import { useI18n } from './lib/i18n';
 import { EditorShell } from './EditorShell';
@@ -142,6 +147,7 @@ export function Scene3DEditor({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<TransformMode>('translate');
   const [snap, setSnap] = useState(true);
+  const [pendingKind, setPendingKind] = useState<SceneObjectKind | null>(null);
 
   const objectsRef = useRef(objects);
   objectsRef.current = objects;
@@ -150,10 +156,18 @@ export function Scene3DEditor({
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
+
+  useEffect(() => {
+    pendingKindRef.current = pendingKind;
+  }, [pendingKind]);
   const engineRef = useRef<Engine | null>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const modelFileRef = useRef<HTMLInputElement>(null);
   const sceneFileRef = useRef<HTMLInputElement>(null);
+  const pendingKindRef = useRef<SceneObjectKind | null>(null);
+  const placeAtRef = useRef<
+    (kind: SceneObjectKind, point: THREE.Vector3) => void
+  >(() => {});
 
   const dirty = useMemo(
     () => JSON.stringify(objects) !== initialKey || label !== (data.label || t('3D 关卡')),
@@ -231,6 +245,10 @@ export function Scene3DEditor({
     controls.target.set(0, 0.8, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.enablePan = true;
+    controls.screenSpacePanning = true;
     controls.maxPolarAngle = Math.PI / 2.02;
     controls.minDistance = 3;
     controls.maxDistance = 46;
@@ -274,6 +292,7 @@ export function Scene3DEditor({
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     let downX = 0;
     let downY = 0;
     let downAt = 0;
@@ -285,6 +304,8 @@ export function Scene3DEditor({
     };
 
     const onPointerUp = (event: PointerEvent) => {
+      // 变换控件偶尔会吞掉 pointerup；离开拖拽状态后一定恢复相机操作。
+      controls.enabled = true;
       if (performance.now() - downAt > 650) return;
       if (Math.hypot(event.clientX - downX, event.clientY - downY) > 5) return;
       if (transform.dragging) return;
@@ -292,6 +313,16 @@ export function Scene3DEditor({
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+
+      const kind = pendingKindRef.current;
+      if (kind) {
+        const point = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, point)) {
+          placeAtRef.current(kind, point);
+        }
+        return;
+      }
+
       const hits = raycaster.intersectObjects([...roots.values()], true);
       const hitId = hits[0]?.object.userData.sceneId as string | undefined;
       setSelectedId((current) => (hitId && current === hitId ? current : hitId ?? null));
@@ -395,20 +426,35 @@ export function Scene3DEditor({
     [deck],
   );
 
-  const addObject = useCallback(
-    (kind: SceneObjectKind) => {
+  const beginPlacement = useCallback((kind: SceneObjectKind) => {
+    setSelectedId(null);
+    setPendingKind((current) => (current === kind ? null : kind));
+  }, []);
+
+  const placeObjectAt = useCallback(
+    (kind: SceneObjectKind, point: THREE.Vector3) => {
       const engine = engineRef.current;
       if (!engine) return;
       const object = createSceneObject(kind, objectsRef.current.length);
+      object.position = [
+        round(Math.max(-15.5, Math.min(15.5, point.x))),
+        0.5,
+        round(Math.max(-15.5, Math.min(15.5, point.z))),
+      ];
       const root = sceneObjectRoot(object);
       engine.roots.set(object.id, root);
       engine.group.add(root);
       if (object.kind === 'model') void attachSceneModel(root, object);
       deck([...objectsRef.current, object]);
       setSelectedId(object.id);
+      setPendingKind(null);
     },
     [deck],
   );
+
+  useEffect(() => {
+    placeAtRef.current = placeObjectAt;
+  }, [placeObjectAt]);
 
   const deleteSelected = useCallback(() => {
     const engine = engineRef.current;
@@ -537,6 +583,42 @@ export function Scene3DEditor({
     engine.controls.update();
   }, []);
 
+  const orbitBy = useCallback((delta: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const offset = engine.camera.position
+      .clone()
+      .sub(engine.controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.theta += delta;
+    offset.setFromSpherical(spherical);
+    engine.camera.position.copy(engine.controls.target).add(offset);
+    engine.controls.update();
+  }, []);
+
+  const zoomBy = useCallback((factor: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const offset = engine.camera.position
+      .clone()
+      .sub(engine.controls.target);
+    const distance = Math.max(
+      engine.controls.minDistance,
+      Math.min(engine.controls.maxDistance, offset.length() * factor),
+    );
+    offset.setLength(distance);
+    engine.camera.position.copy(engine.controls.target).add(offset);
+    engine.controls.update();
+  }, []);
+
+  const resetCamera = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.controls.target.set(0, 0.8, 0);
+    engine.camera.position.set(9, 8, 11);
+    engine.controls.update();
+  }, []);
+
   /* ----------------------------- 导入 / 导出 ----------------------------- */
 
   const importModel = useCallback(
@@ -581,8 +663,40 @@ export function Scene3DEditor({
     void saveBlob(`${sanitizeFilename(label)}.g3d.json`, blob);
   }, [label, objects, t]);
 
+  const exportGlb = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.group.updateMatrixWorld(true);
+    const exporter = new GLTFExporter();
+    exporter.parse(
+      engine.group,
+      (result) => {
+        const blob =
+          result instanceof ArrayBuffer
+            ? new Blob([result], { type: 'model/gltf-binary' })
+            : new Blob([`${JSON.stringify(result, null, 2)}\n`], {
+                type: 'model/gltf+json',
+              });
+        void saveBlob(
+          `${sanitizeFilename(label)}${result instanceof ArrayBuffer ? '.glb' : '.gltf'}`,
+          blob,
+        );
+      },
+      (error) => {
+        window.alert(
+          error instanceof Error ? error.message : t('GLB 导出失败'),
+        );
+      },
+      { binary: true, onlyVisible: true },
+    );
+  }, [label, t]);
+
   const importScene = useCallback(
     async (file: File) => {
+      if (/\.(glb|gltf)$/i.test(file.name)) {
+        await importModel(file);
+        return;
+      }
       try {
         const parsed = JSON.parse(await file.text()) as
           | { name?: unknown; objects?: unknown }
@@ -613,7 +727,7 @@ export function Scene3DEditor({
         );
       }
     },
-    [rebuildScene, t],
+    [importModel, rebuildScene, t],
   );
 
   /* ----------------------------- 保存与快捷键 ----------------------------- */
@@ -649,6 +763,7 @@ export function Scene3DEditor({
       if (event.key.toLowerCase() === 'e') setMode('rotate');
       if (event.key.toLowerCase() === 'r') setMode('scale');
       if (event.key.toLowerCase() === 'f') focusSelected();
+      if (event.key === 'Escape') setPendingKind(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -690,7 +805,7 @@ export function Scene3DEditor({
             <button
               className="level-tool"
               onClick={() => sceneFileRef.current?.click()}
-              title={t('导入 .g3d.json')}
+              title={t('导入 .g3d.json / GLB / glTF')}
             >
               <Upload size={14} />
               {t('导入')}
@@ -702,6 +817,14 @@ export function Scene3DEditor({
             >
               <Download size={14} />
               {t('导出')}
+            </button>
+            <button
+              className="level-tool"
+              onClick={exportGlb}
+              title={t('导出 GLB 模型')}
+            >
+              <Package size={14} />
+              {t('GLB')}
             </button>
             <button
               className="level-tool"
@@ -722,9 +845,9 @@ export function Scene3DEditor({
               return (
                 <button
                   key={meta.kind}
-                  className="scene-add"
-                  onClick={() => addObject(meta.kind)}
-                  title={t('添加{label}', { label: t(meta.label) })}
+                  className={`scene-add ${pendingKind === meta.kind ? 'active' : ''}`}
+                  onClick={() => beginPlacement(meta.kind)}
+                  title={t('放置{label}', { label: t(meta.label) })}
                 >
                   <Icon size={15} />
                   <span>{t(meta.label)}</span>
@@ -788,6 +911,41 @@ export function Scene3DEditor({
             </button>
             <button className="level-tool" onClick={() => setCamera('front')}>
               {t('前视')}
+            </button>
+            <button
+              className="level-tool"
+              onClick={() => orbitBy(-Math.PI / 8)}
+              title={t('向左环绕')}
+            >
+              <RotateCcw size={14} />
+            </button>
+            <button
+              className="level-tool"
+              onClick={() => orbitBy(Math.PI / 8)}
+              title={t('向右环绕')}
+            >
+              <RotateCw size={14} />
+            </button>
+            <button
+              className="level-tool"
+              onClick={() => zoomBy(0.82)}
+              title={t('放大')}
+            >
+              <ZoomIn size={14} />
+            </button>
+            <button
+              className="level-tool"
+              onClick={() => zoomBy(1.22)}
+              title={t('缩小')}
+            >
+              <ZoomOut size={14} />
+            </button>
+            <button
+              className="level-tool"
+              onClick={resetCamera}
+              title={t('重置视角')}
+            >
+              <Home size={14} />
             </button>
           </div>
         </div>
@@ -908,18 +1066,27 @@ export function Scene3DEditor({
         </div>
 
         <p className="level-hint">
-          {t('拖动旋转视角 · 滚轮缩放 · 点击选择 · 拖拽轴变换')}
+          {pendingKind
+            ? t('在场景中点击地面放置物体 · Esc 取消')
+            : t('拖动旋转视角 · 滚轮缩放 · 右键平移 · 点击选择')}
         </p>
       </aside>
 
       <main className="scene-main">
-        <div ref={mountRef} className="scene-viewport" />
+        <div
+          ref={mountRef}
+          className={`scene-viewport ${pendingKind ? 'is-placing' : ''}`.trim()}
+        />
         <div className="scene-overlay">
           <span>
             <Grid3x3 size={12} />
             {t('{count} 个对象', { count: objects.length })}
           </span>
-          <span>{t('W 移动 · E 旋转 · R 缩放 · F 聚焦')}</span>
+          <span>
+            {pendingKind
+              ? t('点击地面放置 · Esc 取消')
+              : t('W 移动 · E 旋转 · R 缩放 · F 聚焦')}
+          </span>
         </div>
       </main>
 
@@ -937,7 +1104,7 @@ export function Scene3DEditor({
       <input
         ref={sceneFileRef}
         type="file"
-        accept=".json,.g3d.json,application/json"
+        accept=".json,.g3d.json,.glb,.gltf,application/json,model/gltf-binary,model/gltf+json"
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];

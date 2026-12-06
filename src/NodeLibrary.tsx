@@ -8,14 +8,19 @@ import {
 } from './node-catalog';
 import type { NodeKind } from './types';
 import { useI18n } from './lib/i18n';
+import { packText } from './lib/node-packs';
+import { useNodePacks } from './node-pack-store';
+import { resolvePackIcon } from './lib/pack-icons';
 
-type Filter = (typeof NODE_CATEGORIES)[number]['id'];
+type Filter = (typeof NODE_CATEGORIES)[number]['id'] | 'packs';
 
 type Props = {
   open: boolean;
   activeKind: NodeKind | null;
+  activePackKey: string | null;
   recentKinds: NodeKind[];
   onPick: (kind: NodeKind) => void;
+  onPickPack: (packId: string, kind: string) => void;
   onClose: () => void;
   /** docked 是左侧常驻面板；popup 是右键在画布上弹出的快速新建面板。 */
   variant?: 'docked' | 'popup';
@@ -25,13 +30,16 @@ type Props = {
 export function NodeLibrary({
   open,
   activeKind,
+  activePackKey,
   recentKinds,
   onPick,
+  onPickPack,
   onClose,
   variant = 'docked',
   position,
 }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { packs } = useNodePacks();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -65,6 +73,48 @@ export function NodeLibrary({
     );
   }, [filter, query, recentKinds, t]);
 
+  const packItems = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return packs.flatMap((pack) =>
+      pack.nodes.map((definition) => {
+        const name = packText(definition.name, lang) || definition.kind;
+        const description =
+          packText(pack.description, lang) ||
+          t('{count} 个字段', { count: definition.fields.length });
+        return {
+          key: `${pack.id}:${definition.kind}`,
+          packId: pack.id,
+          kind: definition.kind,
+          label: name,
+          description,
+          icon: resolvePackIcon(definition.icon),
+          accent: '#8b7cc4',
+          search: [
+            name,
+            definition.kind,
+            pack.id,
+            packText(pack.name, lang),
+            packText(pack.description, lang),
+            ...definition.fields.map((field) => packText(field.label, lang)),
+          ]
+            .join(' ')
+            .toLowerCase(),
+        };
+      }),
+    ).filter((item) => !keyword || item.search.includes(keyword));
+  }, [lang, packs, query, t]);
+
+  const tabs = useMemo(
+    () =>
+      packs.length > 0
+        ? [...NODE_CATEGORIES, { id: 'packs' as const, label: '节点包' }]
+        : NODE_CATEGORIES,
+    [packs.length],
+  );
+
+  const visiblePackItems =
+    filter === 'all' || filter === 'packs' ? packItems : [];
+
   if (!open) return null;
 
   const popup = variant === 'popup';
@@ -86,7 +136,7 @@ export function NodeLibrary({
         <div>
           <strong>{popup ? t('新建节点') : t('节点库')}</strong>
           <span>
-            {NODE_CATALOG.length} {t('种节点')}
+            {NODE_CATALOG.length + packItems.length} {t('种节点')}
           </span>
         </div>
         <button
@@ -119,7 +169,7 @@ export function NodeLibrary({
       </label>
 
       <div className="node-library-tabs" role="tablist">
-        {NODE_CATEGORIES.map((category) => (
+        {tabs.map((category) => (
           <button
             type="button"
             role="tab"
@@ -136,7 +186,7 @@ export function NodeLibrary({
       </div>
 
       <div className="node-library-list">
-        {items.length === 0 && (
+        {items.length === 0 && visiblePackItems.length === 0 && (
           <p className="node-library-empty">
             {t('没有匹配的节点，换个关键词试试。')}
           </p>
@@ -165,6 +215,37 @@ export function NodeLibrary({
                   <kbd>{item.shortcut}</kbd>
                 </strong>
                 <small>{t(item.description)}</small>
+              </span>
+            </button>
+          );
+        })}
+        {visiblePackItems.length > 0 && (
+          <div className="node-library-group">{t('节点包')}</div>
+        )}
+        {visiblePackItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              type="button"
+              key={item.key}
+              className={`node-library-item node-library-pack-item ${
+                activePackKey === item.key ? 'active' : ''
+              }`}
+              onClick={() => onPickPack(item.packId, item.kind)}
+              title={item.description}
+            >
+              <span
+                className="node-library-icon"
+                style={{ ['--node-accent' as string]: item.accent }}
+              >
+                <Icon size={17} />
+              </span>
+              <span className="node-library-text">
+                <strong>
+                  {item.label}
+                  <kbd>{t('包')}</kbd>
+                </strong>
+                <small>{item.description}</small>
               </span>
             </button>
           );

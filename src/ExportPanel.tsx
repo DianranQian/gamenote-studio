@@ -20,6 +20,8 @@ import {
   cachedProjectAsset,
 } from './project-assets';
 import { useI18n } from './lib/i18n';
+import { packNodeKey } from './lib/node-packs';
+import { useNodePacks } from './node-pack-store';
 import {
   loadExportPrefs,
   saveExportPrefs,
@@ -146,7 +148,13 @@ export function ExportPanel({
   onDone,
   onError,
 }: ExportPanelProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { byKey: packIndex } = useNodePacks();
+  const packLookup = useCallback(
+    (packId: string, kind: string) =>
+      packIndex.get(packNodeKey(packId, kind))?.definition ?? null,
+    [packIndex],
+  );
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const hasSelection = selectedIds.length > 0;
 
@@ -349,7 +357,7 @@ export function ExportPanel({
         case 'native': {
           // 每个节点一个文件，文件名带序号避免同名；全部塞进一个 ZIP。
           const built = scopedNodes.map((node, index) => {
-            const item = buildNodeExport(node);
+            const item = buildNodeExport(node, packLookup, lang);
             return {
               node,
               base: item.base,
@@ -438,9 +446,11 @@ export function ExportPanel({
     canvasPath,
     canvasPayload,
     format,
+    lang,
     onClose,
     onDone,
     onError,
+    packLookup,
     projectName,
     scale,
     scopedEdges,
@@ -455,10 +465,10 @@ export function ExportPanel({
   const footerExt = useMemo(() => {
     if (format !== 'native') return activeFormat?.ext ?? 'txt';
     if (scopedNodes.length === 1) {
-      return buildNodeExport(scopedNodes[0]).ext;
+      return buildNodeExport(scopedNodes[0], packLookup, lang).ext;
     }
     return 'zip';
-  }, [activeFormat, format, scopedNodes]);
+  }, [activeFormat, format, lang, packLookup, scopedNodes]);
 
   return (
     <div

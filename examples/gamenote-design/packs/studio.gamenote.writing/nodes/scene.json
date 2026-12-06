@@ -1,0 +1,66 @@
+{
+  "kind": "scene",
+  "name": {
+    "zh": "场景",
+    "en": "Scene"
+  },
+  "domain": "writing",
+  "icon": "clapperboard",
+  "size": { "width": 360, "height": 300 },
+  "schemaVersion": 1,
+  "fields": [
+    {
+      "key": "purpose",
+      "label": { "zh": "场景目的", "en": "Purpose" },
+      "type": "longtext",
+      "required": true,
+      "placeholder": {
+        "zh": "这个场景要推进什么？",
+        "en": "What should this scene move forward?"
+      }
+    },
+    {
+      "key": "location",
+      "label": { "zh": "地点", "en": "Location" },
+      "type": "text"
+    },
+    {
+      "key": "mood",
+      "label": { "zh": "情绪", "en": "Mood" },
+      "type": "enum",
+      "options": [
+        { "value": "calm", "label": { "zh": "平静", "en": "Calm" } },
+        { "value": "tense", "label": { "zh": "紧张", "en": "Tense" } },
+        { "value": "warm", "label": { "zh": "温暖", "en": "Warm" } },
+        { "value": "dark", "label": { "zh": "压抑", "en": "Dark" } }
+      ]
+    },
+    {
+      "key": "cast",
+      "label": { "zh": "出场角色", "en": "Cast" },
+      "type": "list",
+      "help": { "zh": "一行一个角色名。", "en": "One character per line." }
+    },
+    {
+      "key": "wordTarget",
+      "label": { "zh": "目标字数", "en": "Word target" },
+      "type": "number"
+    },
+    {
+      "key": "done",
+      "label": { "zh": "已完成", "en": "Done" },
+      "type": "boolean"
+    }
+  ],
+  "defaults": {
+    "mood": "calm",
+    "wordTarget": 800,
+    "done": false
+  },
+  "export": {
+    "markdown": "## {{title}}\n\n- 地点：{{location}}\n- 情绪：{{mood}}\n- 目标字数：{{wordTarget}}\n- 出场角色：{{cast}}\n\n{{purpose}}"
+  },
+  "ai": {
+    "prompt": "帮助作者补全场景目的、冲突和出场角色，不要直接改写已有设定。"
+  }
+}

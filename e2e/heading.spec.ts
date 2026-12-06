@@ -54,7 +54,7 @@ test.describe('标题文字', () => {
     await placeHeading(page);
 
     const heading = page.locator('.heading-node');
-    await expect(heading).toHaveClass(/is-dark/);
+    await expect(heading).toHaveClass(/is-light/);
     await expect(heading).toHaveClass(/align-left/);
     await expect(heading.locator('.heading-text')).toHaveText('分区标题');
 

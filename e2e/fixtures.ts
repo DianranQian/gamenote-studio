@@ -32,6 +32,10 @@ const TEXT_FILES = [
   'levels/工作台布局.glevel.json',
   'levels/体块草图.g3d.json',
   'assets/images/视觉语言.svg',
+  'packs/studio.gamenote.writing/pack.json',
+  'packs/studio.gamenote.writing/nodes/scene.json',
+  'packs/studio.gamenote.writing/nodes/chapter.json',
+  'packs.lock.json',
 ];
 
 const BINARY_FILES = [

@@ -8,6 +8,7 @@ export const BUILTIN_NODE_TYPES = [
   'text',
   'note',
   'heading',
+  'comment',
   'markdown',
   'image',
   'model3d',
@@ -40,6 +41,7 @@ export const BUILTIN_NODE_TYPES = [
   'userflow',
   'componenttree',
   'formula',
+  'packnode',
 ] as const;
 
 /** 未知节点的占位类型；只活在当前画布，写盘时会还原成原类型。 */

@@ -8,6 +8,7 @@ import {
   NODE_LABELS,
   type AppNode,
   type AudioData,
+  type CommentData,
   type GroupData,
   type HeadingData,
   type HeadingSize,
@@ -515,6 +516,45 @@ export function Inspector({
                   {t(
                     '标题文字不占卡片边框，适合压在图片或一组节点上方做分区说明；画布上双击即可直接改字。',
                   )}
+                </p>
+              </>
+            )}
+            {node.type === 'comment' && (
+              <>
+                <TextField
+                  label={t('评论')}
+                  value={(node.data as CommentData).text ?? ''}
+                  onChange={(value) => onData(node.id, { text: value })}
+                  multiline
+                />
+                <TextField
+                  label={t('作者')}
+                  value={(node.data as CommentData).author ?? ''}
+                  onChange={(value) => onData(node.id, { author: value })}
+                />
+                <div className="field">
+                  <span>{t('评论状态')}</span>
+                  <div className="segmented">
+                    <button
+                      className={`segmented-item ${
+                        !(node.data as CommentData).resolved ? 'active' : ''
+                      }`}
+                      onClick={() => onData(node.id, { resolved: false })}
+                    >
+                      {t('未解决')}
+                    </button>
+                    <button
+                      className={`segmented-item ${
+                        (node.data as CommentData).resolved ? 'active' : ''
+                      }`}
+                      onClick={() => onData(node.id, { resolved: true })}
+                    >
+                      {t('已解决')}
+                    </button>
+                  </div>
+                </div>
+                <p className="inspector-hint">
+                  {t('评论以对话气泡显示在画布上，双击气泡正文即可直接编辑。')}
                 </p>
               </>
             )}

@@ -98,14 +98,13 @@ test.describe('项目与画布', () => {
 
     const editor = page.getByRole('dialog', { name: '2D 关卡编辑器' });
     await expect(editor).toBeVisible();
-    await expect(editor.locator('.level-cell')).not.toHaveCount(0);
+    await expect(editor.locator('.level-viewport')).toBeVisible();
 
-    const noteCellsBefore = await editor.locator('.level-cell.role-note').count();
     await editor.locator('.level-palette-item', { hasText: '事件 / 记忆' }).click();
-    // 挑一个原本是空地的格子，避免涂在已经是事件的格子上白涂一次。
-    await editor.locator('.level-cell.role-canvas').first().click();
-    await expect(editor.locator('.level-cell.role-note')).toHaveCount(
-      noteCellsBefore + 1,
+    const viewport = await editor.locator('.level-viewport').boundingBox();
+    await page.mouse.click(
+      viewport!.x + viewport!.width * 0.5,
+      viewport!.y + viewport!.height * 0.5,
     );
 
     await editor.getByRole('button', { name: '保存关卡' }).click();
@@ -119,7 +118,9 @@ test.describe('项目与画布', () => {
     expect(level).toBeTruthy();
     // 结构化节点文件化后整份数据在 nodes/<id>.json。
     const data = await readNodeData(page, level!);
-    expect((data.rows as string[]).join('')).toContain('x');
+    const layers = data.layers as { tiles: Record<string, string> }[];
+    const painted = layers.flatMap((layer) => Object.values(layer.tiles));
+    expect(painted).toContain('x');
   });
 
   test('精灵动画节点显示动作并打开编辑器', async ({ page }) => {
@@ -239,8 +240,8 @@ test.describe('项目与画布', () => {
     await prompt.getByRole('button', { name: '重新载入' }).click();
     const editor = page.getByRole('dialog', { name: 'Markdown编辑器' });
     await expect(editor).toBeVisible();
-    await expect(editor.locator('textarea')).toHaveValue(
-      /外部工具改过的内容/,
+    await expect(editor.locator('.cm-content')).toContainText(
+      '外部工具改过的内容',
     );
     await editor.getByTitle('关闭编辑器').click();
   });

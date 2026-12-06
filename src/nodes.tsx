@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type CSSProperties,
 } from 'react';
 import {
   Handle,
@@ -38,6 +39,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
   AudioNode,
   CanvasNode,
+  CommentNode,
   GroupNode,
   HeadingNode,
   ImageNode,
@@ -46,6 +48,7 @@ import type {
   MarkdownNode,
   Model3DNode,
   NoteNode,
+  PackNodeData,
   Sprite2DNode,
   TextNode,
   UiNode,
@@ -83,7 +86,15 @@ import {
   WorldMapNodeView,
 } from './game-nodes';
 import { translate as t } from './lib/i18n';
+import { useI18n } from './lib/i18n';
 import { readMissingNodeMeta } from './lib/node-types';
+import {
+  packFieldDisplay,
+  packNodeKey,
+  packText,
+} from './lib/node-packs';
+import { useNodePacks } from './node-pack-store';
+import { PackIcon } from './pack-icons';
 import {
   formatTime,
   mediaKindOfFile,
@@ -341,6 +352,120 @@ export const HeadingNodeView = memo(function HeadingNodeView({
 });
 
 /* ------------------------------------------------------------------ */
+/* 评论                                                                 */
+/*                                                                     */
+/* 对话气泡外观的文本节点：作者、时间、解决状态都在卡片顶部，           */
+/* 双击气泡正文就地编辑，不抢标题节点的视觉层级。                       */
+/* ------------------------------------------------------------------ */
+
+export const CommentNodeView = memo(function CommentNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<CommentNode>) {
+  const { updateNodeData } = useReactFlow();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(data.text ?? '');
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!editing) setDraft(data.text ?? '');
+  }, [data.text, editing]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const area = areaRef.current;
+    if (!area) return;
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+  }, [editing]);
+
+  const commit = () => {
+    setEditing(false);
+    if (draft !== (data.text ?? '')) {
+      updateNodeData(id, {
+        ...data,
+        text: draft,
+        createdAt: data.createdAt ?? new Date().toISOString(),
+      });
+    }
+  };
+
+  const accent = data.accent ?? '#7c9ec4';
+  const author = data.author?.trim() || t('我');
+  const stamp = data.createdAt
+    ? new Date(data.createdAt).toLocaleDateString()
+    : '';
+
+  return (
+    <div
+      className={`node-card comment-node ${selected ? 'is-selected' : ''} ${
+        data.resolved ? 'is-resolved' : ''
+      }`}
+      style={{ '--comment-accent': accent } as CSSProperties}
+    >
+      <NodeResizer
+        minWidth={200}
+        minHeight={110}
+        isVisible={selected}
+        color={accent}
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="comment-head">
+        <span className="comment-avatar" aria-hidden>
+          {author.slice(0, 1)}
+        </span>
+        <span className="comment-author">{author}</span>
+        {stamp ? <span className="comment-time">{stamp}</span> : null}
+        <button
+          className="node-action nodrag comment-resolve"
+          onClick={() => updateNodeData(id, { ...data, resolved: !data.resolved })}
+          title={data.resolved ? t('重新打开评论') : t('标记为已解决')}
+        >
+          {data.resolved ? t('重开') : t('解决')}
+        </button>
+      </div>
+      {editing ? (
+        <textarea
+          ref={areaRef}
+          className="comment-input nodrag nowheel"
+          value={draft}
+          placeholder={t('写点评论…')}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setDraft(data.text ?? '');
+              setEditing(false);
+            }
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              commit();
+            }
+          }}
+        />
+      ) : (
+        <div
+          className="comment-body"
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+            setDraft(data.text ?? '');
+            setEditing(true);
+          }}
+          title={t('拖动移动 · 双击编辑评论')}
+        >
+          {data.text || t('双击写评论…')}
+        </div>
+      )}
+      <span className="comment-tail" aria-hidden />
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
 /* 图片                                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -350,9 +475,11 @@ export const ImageNodeView = memo(function ImageNodeView({
   selected,
 }: NodeProps<ImageNode>) {
   const { updateNodeData } = useReactFlow();
+  const openEditor = useEditor();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const chooseFile = () => fileRef.current?.click();
+  const editImage = () => openEditor(id);
   const clearImage = () =>
     updateNodeData(id, { ...data, src: '', alt: t('图片') });
 
@@ -373,7 +500,10 @@ export const ImageNodeView = memo(function ImageNodeView({
           </button>
         )}
       </div>
-      <div className="image-body" onDoubleClick={chooseFile}>
+      <div
+        className="image-body"
+        onDoubleClick={() => (data.src ? editImage() : chooseFile())}
+      >
         {data.src ? (
           <>
             <img
@@ -383,9 +513,16 @@ export const ImageNodeView = memo(function ImageNodeView({
               // 画布上可能有几十张图：异步解码 + 懒加载，滚到附近才真正取图。
               decoding="async"
               loading="lazy"
-              title={t('双击替换图片')}
+              title={t('双击编辑图片')}
             />
             <div className="image-actions">
+              <button
+                className="image-action nodrag"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={editImage}
+              >
+                {t('编辑图片')}
+              </button>
               <button
                 className="image-action nodrag"
                 onPointerDown={(event) => event.stopPropagation()}
@@ -1887,6 +2024,7 @@ export const Level2DNodeView = memo(function Level2DNodeView({
         label: parsed.label,
         rows: parsed.rows,
         legend: parsed.legend,
+        layers: undefined,
       });
     } catch {
       setError(t('读取地图文件失败'));
@@ -2178,11 +2316,116 @@ const MissingNodeView = memo(function MissingNodeView({
   );
 });
 
+const PackNodeView = memo(function PackNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps) {
+  const openEditor = useEditor();
+  const { lang } = useI18n();
+  const { byKey, loading } = useNodePacks();
+  const value = data as unknown as PackNodeData;
+  const entry =
+    value?.packId && value?.kind
+      ? byKey.get(packNodeKey(value.packId, value.kind))
+      : undefined;
+
+  if (!entry) {
+    return (
+      <div className={`missing-node ${selected ? 'selected' : ''}`}>
+        <header>
+          <Boxes size={14} />
+          <strong>{t('缺少节点包')}</strong>
+        </header>
+        <div className="missing-node-type">
+          {value?.packId ? `${value.packId}:${value.kind}` : 'packnode'}
+        </div>
+        <p>
+          {loading
+            ? t('正在读取节点包…')
+            : t(
+                '这个节点由尚未安装的节点包提供；数据已保留，安装后可以继续编辑。',
+              )}
+        </p>
+        <Handle type="target" position={Position.Left} className="port" />
+        <Handle type="source" position={Position.Right} className="port" />
+      </div>
+    );
+  }
+
+  const { pack, definition } = entry;
+  const fields = value.fields ?? {};
+  const title =
+    value.title?.trim() ||
+    packText(definition.name, lang) ||
+    definition.kind;
+  const rows = definition.fields.slice(0, 6).map((field) => ({
+    key: field.key,
+    label: packText(field.label, lang) || field.key,
+    value: packFieldDisplay(field, fields[field.key], lang),
+  }));
+
+  return (
+    <div
+      className={`pack-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        openEditor(id);
+      }}
+      title={t('拖动移动 · 双击打开编辑器')}
+    >
+      <NodeResizer
+        minWidth={240}
+        minHeight={160}
+        isVisible={selected}
+        color="#8b7cc4"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <header className="pack-node-head">
+        <span className="pack-node-icon">
+          <PackIcon name={definition.icon} size={14} />
+        </span>
+        <span className="pack-node-title">{title}</span>
+        <span className="pack-node-pack">
+          {packText(pack.name, lang) || pack.id}
+        </span>
+      </header>
+      <div className="pack-node-fields">
+        {rows.length === 0 ? (
+          <p className="pack-node-empty">
+            {t('这个节点还没有字段，双击打开编辑器。')}
+          </p>
+        ) : (
+          rows.map((row) => (
+            <div className="pack-node-row" key={row.key}>
+              <span>{row.label}</span>
+              <strong>{row.value}</strong>
+            </div>
+          ))
+        )}
+      </div>
+      <button
+        type="button"
+        className="node-action nodrag pack-node-edit"
+        onClick={(event) => {
+          event.stopPropagation();
+          openEditor(id);
+        }}
+      >
+        {t('编辑')}
+      </button>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
 export const nodeTypes = {
   missing: wrapNode(MissingNodeView),
+  packnode: wrapNode(PackNodeView),
   text: wrapNode(TextNodeView),
   note: wrapNode(NoteNodeView),
   heading: wrapNode(HeadingNodeView),
+  comment: wrapNode(CommentNodeView),
   image: wrapNode(ImageNodeView),
   markdown: wrapNode(MarkdownNodeView),
   model3d: wrapNode(Model3DNodeView),

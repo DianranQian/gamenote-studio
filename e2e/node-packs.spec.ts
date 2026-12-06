@@ -63,3 +63,62 @@ test.describe('节点包基础', () => {
     expect(future.data.packId).toBe('studio.example.future');
   });
 });
+
+test.describe('声明式节点包', () => {
+  test('示例包节点可以放置、编辑并保存回画布', async ({ page }) => {
+    await openSampleProject(page);
+
+    await page.getByTitle(/打开节点库/).first().click();
+    await page.getByRole('tab', { name: '节点包' }).click();
+    await page
+      .locator('.node-library-pack-item')
+      .filter({ has: page.locator('strong', { hasText: '场景' }) })
+      .first()
+      .click();
+    await expect(page.locator('.placement-layer')).toBeVisible();
+
+    const canvasBox = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.move(
+      canvasBox!.x + canvasBox!.width * 0.5,
+      canvasBox!.y + canvasBox!.height * 0.65,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+
+    const node = page.locator('.pack-node').first();
+    await expect(node).toBeVisible();
+    await expect(node).toContainText('场景');
+
+    await node.dblclick();
+    const editor = page.locator('.pack-editor');
+    await expect(editor).toBeVisible();
+    await editor.locator('[data-pack-field="purpose"]').fill('让主角第一次看见海。');
+    await editor.locator('[data-pack-field="location"]').fill('北岸灯塔');
+    await editor.locator('[data-pack-field="mood"]').selectOption('tense');
+    await editor
+      .locator('[data-pack-field="cast"]')
+      .fill('阿岚\n老周');
+    await editor.locator('[data-pack-field="wordTarget"]').fill('1200');
+    await editor.locator('[data-pack-field="done"]').check();
+    await editor.getByRole('button', { name: '保存' }).click();
+    await expect(editor).toHaveCount(0);
+
+    await page.getByTitle('保存到项目文件夹').click();
+    await expectCanvasSaved(page);
+
+    const after = JSON.parse(
+      (await readFixtureFile(page, 'canvas.gnote.json')) as string,
+    );
+    const saved = after.nodes.find(
+      (entry: { type?: string }) => entry.type === 'packnode',
+    );
+    expect(saved).toBeTruthy();
+    expect(saved.data.packId).toBe('studio.gamenote.writing');
+    expect(saved.data.kind).toBe('scene');
+    expect(saved.data.fields.purpose).toBe('让主角第一次看见海。');
+    expect(saved.data.fields.mood).toBe('tense');
+    expect(saved.data.fields.cast).toEqual(['阿岚', '老周']);
+    expect(saved.data.fields.wordTarget).toBe(1200);
+    expect(saved.data.fields.done).toBe(true);
+  });
+});

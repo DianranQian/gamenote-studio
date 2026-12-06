@@ -247,6 +247,7 @@ export function nodeBodyText(node: AppNode): string {
       return str(data.body);
     case 'note':
     case 'heading':
+    case 'comment':
       return str(data.text);
     case 'markdown':
       return stripMarkdown(str(data.source));

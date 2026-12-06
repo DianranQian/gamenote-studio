@@ -103,7 +103,7 @@ stdout 是 MCP 协议通道；日志只写 stderr。
 | `delete_node` | 删除节点与相连的线 |
 | `connect_nodes` | 连接两个节点 |
 | `search_nodes` | 跨画布搜索文字与类型 |
-| `list_node_types` | 列出 33 种节点、默认尺寸和完整示例数据 |
+| `list_node_types` | 列出 34 种节点、默认尺寸和完整示例数据 |
 | `create_canvas` | 新建一张画布 |
 
 结构化节点先调用 `list_node_types` 拿 `sampleData`，再把它改成需要的内容传给 `create_node`。

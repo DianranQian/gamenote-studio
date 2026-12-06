@@ -1,0 +1,18 @@
+{
+  "id": "studio.gamenote.writing",
+  "name": {
+    "zh": "写作节点包",
+    "en": "Writing Pack"
+  },
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "domains": ["writing", "narrative"],
+  "description": {
+    "zh": "场景、章节和叙事节奏。声明式字段，不执行代码。",
+    "en": "Scenes, chapters and narrative pacing. Declarative fields, no code."
+  },
+  "author": "GameNote Studio",
+  "license": "MIT",
+  "capabilities": [],
+  "nodeKinds": ["scene", "chapter"]
+}

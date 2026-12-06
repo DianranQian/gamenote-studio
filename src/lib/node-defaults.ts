@@ -21,6 +21,7 @@ export const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
   note: 'text',
   markdown: 'source',
   heading: 'text',
+  comment: 'text',
 };
 
 /** 整体数据放进 .json 的结构化节点。媒体和画布节点继续内联。 */
@@ -51,10 +52,11 @@ export const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'custom',
 ]);
 
-export const NODE_LABELS: Record<NodeKind | 'group', string> = {
+export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
   text: '文本',
   note: '便签',
   heading: '标题文字',
+  comment: '评论',
   image: '图片',
   markdown: 'Markdown',
   model3d: '3D 模型',
@@ -86,6 +88,7 @@ export const NODE_LABELS: Record<NodeKind | 'group', string> = {
   componenttree: '组件树',
   formula: '数值曲线',
   custom: '自定义模组',
+  packnode: '节点包节点',
   group: '分组',
 };
 
@@ -95,6 +98,7 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   text: { width: 340, height: 220 },
   note: { width: 260, height: 200 },
   heading: { width: 460, height: 104 },
+  comment: { width: 280, height: 150 },
   image: { width: 300, height: 240 },
   markdown: { width: 360, height: 260 },
   model3d: { width: 400, height: 320 },
@@ -211,7 +215,20 @@ export function createNodeWith(
         type: 'heading',
         position,
         style,
-        data: { text: t('分区标题'), size: 'l', align: 'left', tone: 'dark' },
+        data: { text: t('分区标题'), size: 'l', align: 'left', tone: 'light' },
+      };
+    case 'comment':
+      return {
+        id,
+        type: 'comment',
+        position,
+        style,
+        data: {
+          text: t('这里可以写评论、疑问或修改意见。'),
+          author: t('我'),
+          createdAt: new Date().toISOString(),
+          accent: '#7c9ec4',
+        },
       };
     case 'image':
       return {
