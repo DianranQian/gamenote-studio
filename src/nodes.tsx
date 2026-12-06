@@ -83,6 +83,7 @@ import {
   WorldMapNodeView,
 } from './game-nodes';
 import { translate as t } from './lib/i18n';
+import { readMissingNodeMeta } from './lib/node-types';
 import {
   formatTime,
   mediaKindOfFile,
@@ -2149,7 +2150,36 @@ function wrapNode<T>(component: ComponentType<T>) {
   return withNodeMeta(component as unknown as ComponentType<NodeProps>);
 }
 
+const MissingNodeView = memo(function MissingNodeView({
+  data,
+  selected,
+}: NodeProps) {
+  const meta = readMissingNodeMeta(data);
+  const label = meta
+    ? meta.packId
+      ? `${meta.packId}:${meta.kind ?? meta.type}`
+      : meta.type
+    : 'unknown';
+  const preview = meta ? JSON.stringify(meta.data, null, 2) : '';
+  return (
+    <div className={`missing-node ${selected ? 'selected' : ''}`}>
+      <header>
+        <Boxes size={14} />
+        <strong>{t('缺少节点包')}</strong>
+      </header>
+      <div className="missing-node-type">{label}</div>
+      <p>
+        {t(
+          '这个节点由尚未安装的节点包提供；数据已保留，安装后可以继续编辑。',
+        )}
+      </p>
+      <pre>{preview.slice(0, 360)}</pre>
+    </div>
+  );
+});
+
 export const nodeTypes = {
+  missing: wrapNode(MissingNodeView),
   text: wrapNode(TextNodeView),
   note: wrapNode(NoteNodeView),
   heading: wrapNode(HeadingNodeView),

@@ -10652,3 +10652,68 @@ html[data-theme='dark'] .export-preview {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* 未知节点：缺少节点包时仍保留数据，只显示只读说明。 */
+.missing-node {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px dashed #c08a72;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(207, 117, 94, 0.06) 0 8px,
+      transparent 8px 16px
+    ),
+    var(--surface-1);
+  color: var(--ink);
+}
+
+.missing-node.selected {
+  border-style: solid;
+  box-shadow: 0 0 0 2px rgba(207, 117, 94, 0.24);
+}
+
+.missing-node header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-family: var(--font-hand);
+  font-size: 13px;
+}
+
+.missing-node-type {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missing-node p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.missing-node pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.04);
+  color: var(--ink-faint);
+  font-size: 8px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

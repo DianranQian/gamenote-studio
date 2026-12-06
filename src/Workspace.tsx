@@ -1737,6 +1737,10 @@ export default function Workspace() {
         showToast(t('节点已锁定，先解锁再编辑'));
         return;
       }
+      if ((node.type as string) === 'missing') {
+        showToast(t('安装节点包后才能编辑这个节点'));
+        return;
+      }
       void (async () => {
         const proceed = await sourceCheckRef.current(id);
         if (proceed) actuallyOpenEditor(id);

@@ -8,6 +8,11 @@ import type { Edge } from '@xyflow/react';
 import type { AppNode } from '../types';
 import { hydrateNodeContents } from './node-files';
 import {
+  MISSING_NODE_TYPE,
+  isKnownNodeType,
+  readMissingNodeMeta,
+} from './node-types';
+import {
   readProjectText,
   type ProjectEntry,
   type ProjectFile,
@@ -50,11 +55,52 @@ const STRUCTURED_SHEET_TYPES = new Set([
 ]);
 
 /**
+ * 把当前不认识的节点包成 missing 节点。
+ *
+ * 原始 type / data 完整放进 data.__missing，画布仍然能打开、拖动、保存；
+ * 写回项目时由 restoreMissingNodes() 还原，不会因为“版本更新”丢节点。
+ */
+export function wrapMissingNode(node: AppNode): AppNode {
+  const raw = node.data as unknown as Record<string, unknown> | null;
+  return {
+    ...node,
+    type: MISSING_NODE_TYPE,
+    data: {
+      __missing: {
+        type: typeof node.type === 'string' && node.type ? node.type : 'unknown',
+        data: node.data,
+        packId: typeof raw?.packId === 'string' ? raw.packId : undefined,
+        kind: typeof raw?.kind === 'string' ? raw.kind : undefined,
+        schemaVersion:
+          typeof raw?.schemaVersion === 'number'
+            ? raw.schemaVersion
+            : undefined,
+      },
+    },
+  } as unknown as AppNode;
+}
+
+/** 写盘前把 missing 节点还原成原始类型和数据。 */
+export function restoreMissingNodes(nodes: AppNode[]): AppNode[] {
+  return nodes.map((node) => {
+    if ((node.type as string) !== MISSING_NODE_TYPE) return node;
+    const meta = readMissingNodeMeta(node.data);
+    if (!meta) return node;
+    return {
+      ...node,
+      type: meta.type,
+      data: meta.data as AppNode['data'],
+    } as AppNode;
+  });
+}
+
+/**
  * 旧版结构化节点可能缺字段。缺数组时补空数组，
  * 否则预览（例如 sections.slice）会在打开旧画布时直接报错。
  */
 export function migrateLegacyNodes(nodes: AppNode[]): AppNode[] {
   return nodes.map((node) => {
+    if (!isKnownNodeType(node.type)) return wrapMissingNode(node);
     if (node.type === 'model3d') {
       const data = node.data as {
         label?: string;
@@ -202,7 +248,7 @@ export function serializeCanvas(
     version: 1,
     title,
     updatedAt: new Date().toISOString(),
-    nodes: stripTransient(stripReferencedMedia(nodes)),
+    nodes: stripTransient(stripReferencedMedia(restoreMissingNodes(nodes))),
     edges: edges.map((edge) => ({ ...edge, selected: false })),
   };
   return `${JSON.stringify(document, null, 2)}\n`;

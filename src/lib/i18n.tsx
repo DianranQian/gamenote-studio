@@ -457,6 +457,11 @@ const EN: Record<string, string> = {
   '只跟进正式发布的版本': 'Only follow stable releases',
   '愿意更早试用新功能': 'Try new features earlier',
   '当前版本': 'Current version',
+  '缺少节点包': 'Missing node pack',
+  '这个节点由尚未安装的节点包提供；数据已保留，安装后可以继续编辑。':
+    'This node comes from a pack that is not installed. Its data is preserved and can be edited after installing the pack.',
+  '安装节点包后才能编辑这个节点':
+    'Install the node pack before editing this node.',
   '浏览器版': 'Browser build',
   '打开发布页': 'Open releases page',
   '决定节点内容写在画布文件里，还是独立成文件。':
