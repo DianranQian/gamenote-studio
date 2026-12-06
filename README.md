@@ -68,7 +68,7 @@ npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 - 第一次跑需要 `npx playwright install chromium`；本机已有缓存时会自动回退到缓存里的 Chromium（可用 `PLAYWRIGHT_CHROMIUM_PATH` 覆盖）。
 - 默认端口 5199，避免和正在跑的 dev server 抢 5173。
 - MCP 测试不依赖 SDK，直接 `node mcp/server.ts <临时项目>` 用 JSON-RPC 走 stdio，和真实客户端一致。
-- `e2e/performance.spec.ts` 会造一张 100 节点（90 便签 + 10 精灵）的画布：验证能打开、平移到空白处后不再渲染节点、保存后数据没被截断；另一条验证精灵动画滚出视口后停止绘制、滚回来继续。
+- `e2e/performance.spec.ts` 会造一张 100 节点（90 便签 + 10 精灵）的画布：验证能打开、平移到空白处后不再渲染节点、保存后数据没被截断；一条验证精灵动画滚出视口后停止绘制、滚回来继续；还有一条确认 100 节点时打开导出面板不卡死、Markdown 导出包含全部便签。
 - `e2e/level3d.spec.ts` 覆盖 3D 关卡的加体块、保存写盘、刷新恢复、`.g3d.json` 导出再导入，以及预览滚出视口后停止绘制（数 `drawElements`）。
 - `e2e/export.spec.ts` 真的把七种格式下载下来再读：PNG 看文件头、PDF 看 `%PDF-`、ZIP 看 `PK`，Markdown 检查标题 / 来源 / 连线，JSON 再写回画布确认能原样打开；节点原生格式还验了清单和每个文件对得上。
 

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   readFixtureFile,
@@ -106,6 +107,36 @@ function countDraws(page: Page): Promise<number> {
 }
 
 test.describe('大画布与渲染开销', () => {
+  test('100 个节点的画布也能正常导出', async ({ page }) => {
+    await openStressProject(page);
+    await expect(page.locator('.react-flow__node')).toHaveCount(100, {
+      timeout: 30_000,
+    });
+
+    // 预览要同步拼一整张 SVG：这里主要防「点开面板就卡死」。
+    const started = Date.now();
+    await page.getByTitle(/导出画布/).click();
+    await expect(page.locator('.export-panel')).toBeVisible();
+    await expect(page.locator('.export-preview img')).toBeVisible({
+      timeout: 20_000,
+    });
+    // 面板打开后仍能交互：换个格式，预览区跟着换成文档说明。
+    await page.locator('.export-format', { hasText: 'Markdown 文档' }).click();
+    await expect(page.locator('.export-preview img')).toHaveCount(0);
+    expect(Date.now() - started).toBeLessThan(20_000);
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30_000 }),
+      page.locator('.export-actions .primary-button').click(),
+    ]);
+    const file = await download.path();
+    expect(file).toBeTruthy();
+    const text = readFileSync(file as string, 'utf8');
+    expect(text).toContain('# 压力测试画布');
+    // 每个便签一个二级标题，90 张便签都要在。
+    expect(text.match(/^## /gm)?.length ?? 0).toBeGreaterThanOrEqual(90);
+  });
+
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       const target = window as unknown as { __draws: number };
