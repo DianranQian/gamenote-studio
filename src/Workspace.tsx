@@ -5250,10 +5250,6 @@ export default function Workspace() {
             <Sparkles size={14} />
           </span>
           <span className="brand-name">{t('游戏手记')}</span>
-          {/* 中文界面里英文副标题只占宽度，信息量已被中文名覆盖；英文界面才显示。 */}
-          {lang === 'en' && (
-            <small className="brand-en">Game &amp; Software Design</small>
-          )}
         </div>
         <span className="topbar-divider" />
         <span

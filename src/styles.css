@@ -141,15 +141,6 @@ button {
   font-size: 18px;
 }
 
-.brand-en {
-  color: var(--ink-faint);
-  font-family: var(--font-body);
-  font-size: 9.5px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  transform: translateY(1px);
-}
-
 /* 顶栏按钮不参与挤压：窄窗口下收起次要文字，只留图标和提示。 */
 .topbar .ghost-button {
   flex: none;
@@ -9711,10 +9702,6 @@ html[data-density='compact'] .brand-mark {
 
 html[data-density='compact'] .brand-name {
   font-size: 16px;
-}
-
-html[data-density='compact'] .brand-en {
-  font-size: 8.5px;
 }
 
 html[data-density='compact'] .ghost-button,
