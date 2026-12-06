@@ -49,6 +49,7 @@ type DesktopBridge = {
   onOpenProjectFile?: (
     callback: (request: DesktopOpenProjectFile) => void,
   ) => () => void;
+  rendererReady?: () => void;
   setMenuLanguage?: (language: Language) => void;
   saveExport?: (payload: {
     fileName: string;
@@ -88,6 +89,15 @@ export function onDesktopMenuCommand(
 export function syncDesktopMenuLanguage(language: Language): void {
   if (typeof window === 'undefined') return;
   window.gamenote?.setMenuLanguage?.(language);
+}
+
+/**
+ * 告诉桌面壳：页面已经装好事件监听，可以把启动参数里的画布路径发过来了。
+ * 必须在订阅之后调用，否则消息仍可能在 React 挂载前被丢掉。
+ */
+export function notifyDesktopReady(): void {
+  if (typeof window === 'undefined') return;
+  window.gamenote?.rendererReady?.();
 }
 
 /** 订阅系统用画布文件唤起应用的事件；Web 端返回空订阅。 */

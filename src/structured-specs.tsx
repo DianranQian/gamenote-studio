@@ -138,7 +138,9 @@ function flowSpec(data: StructuredData): StructuredSpec {
             </select>
           </StructuredField>
           <p className="structured-hint">
-            {t('开始 / 判断 / 结束会改变预览里的形状，箭头按条目顺序连接。')}
+            {t(
+              '开始 / 判断 / 结束会改变画布上的形状；在画布上拖动节点、从边缘圆点拉线，判断节点会自动分配「是 / 否」。',
+            )}
           </p>
         </>
       );
@@ -653,6 +655,8 @@ const SHEET_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: '步骤、预期结果、环境与优先级',
   },
   custom: { title: '自定义模组编辑器', subtitle: '自定义字段、分区与颜色' },
+  terrain: { title: '场地编辑器', subtitle: '环境、危险度、资源与关联关卡' },
+  building: { title: '建筑编辑器', subtitle: '建造成本、功能产出、驻守与前置' },
 };
 
 function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
@@ -1197,6 +1201,8 @@ export function buildStructuredSpec(
     case 'api':
     case 'testcase':
     case 'custom':
+    case 'terrain':
+    case 'building':
       return sheetSpec(type, data);
     default:
       return null;

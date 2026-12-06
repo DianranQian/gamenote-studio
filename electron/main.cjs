@@ -60,6 +60,8 @@ let staticServer = null;
 let menuLanguage = 'zh';
 /** 通过文件关联 / 命令行传入、等待渲染进程接手的画布路径。 */
 let pendingProjectFile = null;
+/** 渲染进程是否已经装好事件监听；没装好时先排队，不能直接丢消息。 */
+let rendererReady = false;
 
 /** 只认画布文件，避免把任意路径塞给渲染进程。 */
 function isCanvasFile(filePath) {
@@ -89,13 +91,20 @@ function sendProjectFile(target, filePath) {
   });
 }
 
-/** 记录待打开文件；窗口还没加载完时，等 did-finish-load 再发。 */
+/**
+ * 记录待打开文件。
+ *
+ * 页面还没准备好监听时只排队，等渲染进程发来 ready 再发；
+ * 否则启动参数会在 React 挂载前就被丢掉，表现就是“带路径启动没反应”。
+ */
 function openProjectFile(filePath) {
   if (!isCanvasFile(filePath)) return;
   const resolved = path.resolve(filePath);
-  pendingProjectFile = resolved;
   const target = BrowserWindow.getFocusedWindow() || mainWindow;
-  if (!target || target.isDestroyed() || target.webContents.isLoading()) return;
+  if (!rendererReady || !target || target.isDestroyed()) {
+    pendingProjectFile = resolved;
+    return;
+  }
   pendingProjectFile = null;
   sendProjectFile(target, resolved);
 }
@@ -532,8 +541,11 @@ function createWindow() {
   });
 
   // 首次启动带了画布文件时，等页面加载完成再交给渲染进程。
+  mainWindow.webContents.on('did-start-loading', () => {
+    // 刷新 / 重新加载后旧监听已经没了，等新页面重新报到。
+    rendererReady = false;
+  });
   mainWindow.webContents.on('did-finish-load', () => {
-    flushPendingProjectFile(mainWindow);
   });
 
   // 没有系统菜单也能打开开发者工具，方便以后排查。
@@ -590,6 +602,12 @@ if (!app.requestSingleInstanceLock()) {
     configureSession(session.defaultSession);
     buildApplicationMenu();
     saveExportHandlers();
+
+    ipcMain.on('gamenote:renderer-ready', (event) => {
+      rendererReady = true;
+      const target = BrowserWindow.fromWebContents(event.sender);
+      if (target) flushPendingProjectFile(target);
+    });
 
     ipcMain.on('gamenote:set-menu-language', (_event, language) => {
       const next = language === 'en' ? 'en' : 'zh';

@@ -34,6 +34,7 @@ import {
   WorldMapNodeView,
 } from './game-nodes';
 import { DiagramEditContext } from './diagram-edit-nav';
+import { FormulaCanvas } from './FormulaCanvas';
 import { translate as t } from './lib/i18n';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
@@ -283,6 +284,12 @@ export function BoardEditor({
       active={active}
     >
       <div className="board-editor-stage">
+        {draftNode.type === 'formula' ? (
+          <FormulaCanvas
+            data={draftData as unknown as FormulaData}
+            onChange={(patch) => updateDraft(node.id, patch)}
+          />
+        ) : (
         <DiagramEditContext.Provider
           value={{
             onMoveItem: (nodeId, itemId, x, y) => {
@@ -298,6 +305,7 @@ export function BoardEditor({
         >
           <BuildPreview node={draftNode} />
         </DiagramEditContext.Provider>
+        )}
       </div>
       <aside className="board-editor-controls">
         <div className="board-editor-history">

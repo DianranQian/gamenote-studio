@@ -27,9 +27,12 @@ import YAML from 'yaml';
 import type { AiConfig } from './lib/ai';
 import type {
   DiagramData,
+  FlowData,
   GameBoardNode,
   SheetData,
   SkillTreeData,
+  TimelineData,
+  WorldMapData,
 } from './types';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
@@ -37,6 +40,12 @@ import { translate as t } from './lib/i18n';
 import { AiDraftPanel } from './AiDraftPanel';
 import { BuildPreview } from './BoardEditor';
 import { SkillTreeCanvas } from './SkillTreeCanvas';
+import { FlowCanvas } from './FlowCanvas';
+import { DiagramCanvas } from './DiagramCanvas';
+import { TimelineCanvas } from './TimelineCanvas';
+import { TestCaseCanvas } from './TestCaseCanvas';
+import { WorldMapCanvas } from './WorldMapCanvas';
+import { CharacterCanvas } from './CharacterCanvas';
 import { DiagramEditContext } from './diagram-edit-nav';
 import { buildStructuredSpec } from './structured-specs';
 import type {
@@ -54,6 +63,17 @@ type StructuredEditorProps = {
 };
 
 const TEXT_ENTRY = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/** 这些结构化图在预览区改用可交互画布。 */
+const DIAGRAM_CANVAS_TYPES = new Set([
+  'loop',
+  'relationship',
+  'architecture',
+  'statemachine',
+  'erd',
+  'userflow',
+  'componenttree',
+]);
 
 export function StructuredEditor({
   node,
@@ -624,6 +644,39 @@ export function StructuredEditor({
         {draftNode.type === 'skilltree' ? (
           <SkillTreeCanvas
             data={draft as unknown as SkillTreeData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'flow' ? (
+          <FlowCanvas
+            data={draft as unknown as FlowData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'timeline' ? (
+          <TimelineCanvas
+            data={draft as unknown as TimelineData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'worldmap' ? (
+          <WorldMapCanvas
+            data={draft as unknown as WorldMapData}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'character' ? (
+          <CharacterCanvas
+            data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'testcase' ? (
+          <TestCaseCanvas
+            data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : DIAGRAM_CANVAS_TYPES.has(draftNode.type ?? '') ? (
+          <DiagramCanvas
+            data={draft as unknown as DiagramData}
+            nodeType={draftNode.type ?? ''}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : (

@@ -42,6 +42,8 @@ export const BUILTIN_NODE_TYPES = [
   'componenttree',
   'formula',
   'packnode',
+  'terrain',
+  'building',
 ] as const;
 
 /** 未知节点的占位类型；只活在当前画布，写盘时会还原成原类型。 */

@@ -490,8 +490,8 @@ export function SkillTreeCanvas({
     layout.get(id) ?? { x: PAD, y: PAD + HEADER, index: 0 };
 
   return (
-    <div className="skill-canvas">
-      <div className="skill-canvas-toolbar">
+    <div className="design-canvas">
+      <div className="design-canvas-toolbar">
         <button type="button" onClick={addSkill} title={t('添加技能')}>
           <Plus size={13} />
           {t('技能')}
@@ -508,7 +508,7 @@ export function SkillTreeCanvas({
         >
           <Minus size={13} />
         </button>
-        <span className="skill-canvas-divider" />
+        <span className="design-canvas-divider" />
         <button
           type="button"
           onClick={() =>
@@ -518,7 +518,7 @@ export function SkillTreeCanvas({
         >
           <ZoomOut size={13} />
         </button>
-        <span className="skill-zoom-value">{Math.round(view.scale * 100)}%</span>
+        <span className="design-zoom-value">{Math.round(view.scale * 100)}%</span>
         <button
           type="button"
           onClick={() =>
@@ -531,7 +531,7 @@ export function SkillTreeCanvas({
         <button type="button" onClick={fitView} title={t('适配视图')}>
           <Crosshair size={13} />
         </button>
-        <span className="skill-canvas-hint">
+        <span className="design-canvas-hint">
           <MousePointer2 size={11} />
           {t('空格 / 中键平移 · Ctrl+滚轮缩放 · 右侧圆点拖出前置线')}
         </span>
@@ -539,7 +539,7 @@ export function SkillTreeCanvas({
 
       <div
         ref={viewportRef}
-        className={`skill-canvas-viewport ${spaceHeld ? 'is-panning' : ''}`}
+        className={`design-canvas-viewport ${spaceHeld ? 'is-panning' : ''}`}
         onPointerDown={(event) => {
           if (event.button === 1 || spaceHeld) {
             startPan(event);
@@ -553,7 +553,7 @@ export function SkillTreeCanvas({
         }}
       >
         <div
-          className="skill-canvas-world"
+          className="design-canvas-world"
           style={{
             width: worldWidth,
             height: worldHeight,
@@ -685,7 +685,7 @@ export function SkillTreeCanvas({
           })}
         </div>
 
-        {notice && <div className="skill-canvas-notice">{notice}</div>}
+        {notice && <div className="design-canvas-notice">{notice}</div>}
       </div>
     </div>
   );

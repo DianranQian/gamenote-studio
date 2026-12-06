@@ -25,7 +25,7 @@ test.describe('技能树：无限层级画布', () => {
 
   test('平移缩放、增删层级、拖拽换层并建立前置连线', async ({ page }) => {
     const editor = await addSkillTree(page);
-    const viewport = editor.locator('.skill-canvas-viewport');
+    const viewport = editor.locator('.design-canvas-viewport');
     await expect(viewport).toBeVisible();
     await expect(editor.locator('.skill-node')).toHaveCount(5);
 
@@ -69,7 +69,7 @@ test.describe('技能树：无限层级画布', () => {
     await expect(editor.locator('.skill-link:not(.is-draft)')).toHaveCount(1);
 
     // 普通滚轮平移。
-    const world = editor.locator('.skill-canvas-world');
+    const world = editor.locator('.design-canvas-world');
     const beforePan = await world.evaluate((el) => el.style.transform);
     const viewBox = await viewport.boundingBox();
     await page.mouse.move(
@@ -89,7 +89,7 @@ test.describe('技能树：无限层级画布', () => {
     await expect
       .poll(() => world.evaluate((el) => el.style.transform))
       .not.toBe(beforeZoom);
-    await expect(editor.locator('.skill-zoom-value')).not.toHaveText('100%');
+    await expect(editor.locator('.design-zoom-value')).not.toHaveText('100%');
 
     // 增加一层：列数 +1；删掉又回到原来的列数。
     const columns = await editor.locator('.skill-column').count();

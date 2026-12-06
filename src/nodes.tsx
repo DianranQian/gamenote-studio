@@ -2602,6 +2602,8 @@ export const nodeTypes = {
   api: wrapNode(SheetNodeView),
   testcase: wrapNode(SheetNodeView),
   custom: wrapNode(SheetNodeView),
+  terrain: wrapNode(SheetNodeView),
+  building: wrapNode(SheetNodeView),
   loop: wrapNode(DiagramNodeView),
   relationship: wrapNode(DiagramNodeView),
   architecture: wrapNode(DiagramNodeView),

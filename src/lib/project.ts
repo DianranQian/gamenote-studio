@@ -611,11 +611,13 @@ export async function listHistoryFiles(
   }
 }
 
-/** 读出某个画布最近一份快照，供「恢复上一版」使用。 */
-export async function readLatestSnapshot(
+export type HistorySnapshot = { name: string; updatedAt: number };
+
+/** 列出某个画布的历史快照，最新的在前。 */
+export async function listHistorySnapshots(
   root: FileSystemDirectoryHandle,
   path: string,
-): Promise<string | null> {
+): Promise<HistorySnapshot[]> {
   try {
     const base = (path.split('/').pop() ?? 'canvas').replace(
       /\.[^.]+$/,
@@ -623,16 +625,38 @@ export async function readLatestSnapshot(
     );
     const historyRoot = await root.getDirectoryHandle(HISTORY_ROOT);
     const directory = await historyRoot.getDirectoryHandle(HISTORY_DIR);
-    const list: string[] = [];
+    const list: HistorySnapshot[] = [];
     for await (const [entryName] of (directory as IterableDirectory).entries()) {
-      if (entryName.startsWith(`${base}.`) && entryName.endsWith('.json')) {
-        list.push(entryName);
+      if (!entryName.startsWith(`${base}.`) || !entryName.endsWith('.json')) {
+        continue;
+      }
+      try {
+        const handle = await directory.getFileHandle(entryName);
+        const file = await handle.getFile();
+        list.push({ name: entryName, updatedAt: file.lastModified });
+      } catch {
+        // 单个快照读不到就跳过。
       }
     }
-    if (!list.length) return null;
-    list.sort();
-    const latest = list[list.length - 1];
-    const handle = await directory.getFileHandle(latest);
+    return list.sort((a, b) => b.name.localeCompare(a.name));
+  } catch {
+    return [];
+  }
+}
+
+/** 读取指定快照；不传名字时取最新一份。 */
+export async function readSnapshot(
+  root: FileSystemDirectoryHandle,
+  path: string,
+  name?: string,
+): Promise<string | null> {
+  try {
+    const snapshots = await listHistorySnapshots(root, path);
+    const target = name ?? snapshots[0]?.name;
+    if (!target) return null;
+    const historyRoot = await root.getDirectoryHandle(HISTORY_ROOT);
+    const directory = await historyRoot.getDirectoryHandle(HISTORY_DIR);
+    const handle = await directory.getFileHandle(target);
     return await (await handle.getFile()).text();
   } catch {
     return null;

@@ -37,7 +37,9 @@ export type NodeKind =
   | 'userflow'
   | 'componenttree'
   | 'formula'
-  | 'custom';
+  | 'custom'
+  | 'terrain'
+  | 'building';
 
 export type SourceRef = { projectId: string; path: string };
 
@@ -252,11 +254,22 @@ export type UiData = {
 
 export type FlowStepKind = 'start' | 'step' | 'decision' | 'end';
 
+export type FlowLink = {
+  to: string;
+  /** 分支文字，例如「是」「否」或「按下攻击键」。 */
+  label?: string;
+};
+
 export type FlowStep = {
   id: string;
   label: string;
   kind: FlowStepKind;
   note?: string;
+  /** 画布坐标；旧数据没有时按条目顺序纵向排布。 */
+  x?: number;
+  y?: number;
+  /** 手动连线；undefined 表示沿用旧版“连到下一条”的行为。 */
+  next?: FlowLink[];
 };
 
 export type FlowData = {
@@ -310,13 +323,30 @@ export type MapRegion = {
 export type WorldMapData = {
   title: string;
   regions: MapRegion[];
+  /** 自定义底图（data URL 或图片地址）。 */
+  mapImage?: string;
   ref?: SourceRef;
+};
+
+export type DataColumnType = 'text' | 'int' | 'float' | 'bool' | 'enum';
+
+/** 数据表的列设置；数组下标与 columns 对齐。 */
+export type DataColumnMeta = {
+  type?: DataColumnType;
+  enumValues?: string[];
+  /** 以 `=` 开头，用 `[列名]` 引用其它列。 */
+  formula?: string;
+  width?: number;
+  frozen?: boolean;
+  /** 导出 CSV / TSV / JSON 时跳过这一列。 */
+  hidden?: boolean;
 };
 
 export type DataTableData = {
   title: string;
   columns: string[];
   rows: string[][];
+  columnMeta?: DataColumnMeta[];
   ref?: SourceRef;
 };
 
@@ -327,12 +357,16 @@ export type TimelinePhase = {
   end: number;
   progress: number;
   tone?: string;
+  /** 前置阶段的 id，画布上会画依赖箭头。 */
+  deps?: string[];
 };
 
 export type TimelineData = {
   title: string;
   unit: string;
   phases: TimelinePhase[];
+  /** 时间轴起点（ISO 日期），用来画「今天」。 */
+  origin?: string;
   ref?: SourceRef;
 };
 
@@ -349,6 +383,15 @@ export type SheetSection = {
   body?: string;
 };
 
+export type TestCaseStatus = 'untested' | 'passed' | 'failed' | 'blocked';
+
+export type TestCaseStep = {
+  id: string;
+  action: string;
+  expected: string;
+  status?: 'pending' | 'passed' | 'failed';
+};
+
 export type SheetData = {
   title: string;
   subtitle: string;
@@ -357,6 +400,11 @@ export type SheetData = {
   /** 自定义模组显示的节点类型名称，例如「Boss 卡」「系统说明」。 */
   badge?: string;
   sections: SheetSection[];
+  /** 测试用例专用：可执行步骤、预期结果与整体状态。 */
+  steps?: TestCaseStep[];
+  status?: TestCaseStatus;
+  /** 角色卡专用：头像 / 立绘（data URL 或图片地址）。 */
+  avatar?: string;
   ref?: SourceRef;
 };
 
@@ -393,12 +441,25 @@ export type DiagramData = {
   ref?: SourceRef;
 };
 
+export type FormulaSeries = {
+  id: string;
+  name: string;
+  color: string;
+  values: number[];
+  expression?: string;
+  mode?: 'formula' | 'manual';
+};
+
 export type FormulaData = {
   title: string;
   formula: string;
   xLabel: string;
   yLabel: string;
   values: number[];
+  /** 额外对比曲线；values 是主曲线。 */
+  series?: FormulaSeries[];
+  /** 主曲线当前是公式生成还是手动采样。 */
+  mode?: 'formula' | 'manual';
   /** 可选：可直接求值的表达式（mathjs），例如 `x * (1 - x / 100)`。 */
   expression?: string;
   /** 采样区间；不填时按采样点数量自动铺 0–N。 */
@@ -435,6 +496,8 @@ export type UserStoryNode = Node<SheetData, 'userstory'>;
 export type ApiNode = Node<SheetData, 'api'>;
 export type TestCaseNode = Node<SheetData, 'testcase'>;
 export type CustomNode = Node<SheetData, 'custom'>;
+export type TerrainNode = Node<SheetData, 'terrain'>;
+export type BuildingNode = Node<SheetData, 'building'>;
 export type LoopNode = Node<DiagramData, 'loop'>;
 export type RelationshipNode = Node<DiagramData, 'relationship'>;
 export type ArchitectureNode = Node<DiagramData, 'architecture'>;
@@ -451,7 +514,9 @@ export type SheetNode =
   | UserStoryNode
   | ApiNode
   | TestCaseNode
-  | CustomNode;
+  | CustomNode
+  | TerrainNode
+  | BuildingNode;
 
 export type DiagramNode =
   | LoopNode

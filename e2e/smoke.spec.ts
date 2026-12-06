@@ -286,6 +286,34 @@ test.describe('项目与画布', () => {
     );
   });
 
+  test('启动时以磁盘画布为准，不用旧缓存覆盖 MCP 写入', async ({ page }) => {
+    await openSampleProject(page);
+    await expect(page.locator('.statusbar')).toContainText('16 个节点');
+
+    // 模拟 MCP 在应用之外重写了画布：只剩一个节点，标题也变了。
+    const raw = await readFixtureFile(page, 'canvas.gnote.json');
+    const canvas = JSON.parse(raw as string);
+    canvas.title = '外部智能体改过的画布';
+    canvas.nodes = [canvas.nodes[0]];
+    canvas.edges = [];
+    await writeFixtureFile(page, 'canvas.gnote.json', JSON.stringify(canvas));
+
+    // 重新打开应用：磁盘文件应该赢过 localStorage 里的 16 节点快照。
+    await page.reload();
+    await expect(page.locator('.react-flow__node')).toHaveCount(1, {
+      timeout: 20_000,
+    });
+    await expect(page.locator('.statusbar')).toContainText('1 个节点');
+
+    // 而且不能被内存里的旧状态反向写回去。
+    await page.waitForTimeout(1200);
+    const after = JSON.parse(
+      (await readFixtureFile(page, 'canvas.gnote.json')) as string,
+    );
+    expect(after.title).toBe('外部智能体改过的画布');
+    expect(after.nodes).toHaveLength(1);
+  });
+
   test('源文件被外部修改时弹出选择，而不是静默覆盖', async ({ page }) => {
     await openSampleProject(page);
 

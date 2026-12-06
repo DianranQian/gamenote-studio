@@ -321,6 +321,8 @@ export function nodeBodyText(node: AppNode): string {
     case 'api':
     case 'testcase':
     case 'custom':
+    case 'terrain':
+    case 'building':
       return sheetSummary(data);
     default:
       // 结构化图（循环 / 关系 / 架构 / 状态机 / ERD / 用户流程 / 组件树）。

@@ -50,6 +50,8 @@ export const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'componenttree',
   'formula',
   'custom',
+  'terrain',
+  'building',
 ]);
 
 export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
@@ -88,6 +90,8 @@ export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
   componenttree: '组件树',
   formula: '数值曲线',
   custom: '自定义模组',
+  terrain: '场地',
+  building: '建筑',
   packnode: '节点包节点',
   group: '分组',
 };
@@ -130,6 +134,8 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   componenttree: { width: 480, height: 350 },
   formula: { width: 450, height: 310 },
   custom: { width: 400, height: 340 },
+  terrain: { width: 460, height: 340 },
+  building: { width: 420, height: 300 },
 };
 
 function uid(prefix: string): string {
@@ -826,6 +832,55 @@ export function createNodeWith(
             { from: 2, to: 5 },
           ],
         ),
+      };
+    case 'terrain':
+      return {
+        id,
+        type: 'terrain',
+        position,
+        style,
+        data: {
+          title: '新手村',
+          subtitle: '场地 · 平原',
+          tags: ['安全区', '起始区域'],
+          accent: '#7d9d62',
+          badge: '场地',
+          sections: [
+            sheetSection('环境', [
+              ['氛围', '清晨薄雾'],
+              ['危险等级', '低'],
+              ['核心资源', '木材、草药'],
+            ]),
+            sheetSection('关联', [
+              ['2D 关卡', 'levels/新手村.glevel.json'],
+              ['包含建筑', '铁匠铺、旅店'],
+            ]),
+          ],
+        },
+      };
+    case 'building':
+      return {
+        id,
+        type: 'building',
+        position,
+        style,
+        data: {
+          title: '铁匠铺',
+          subtitle: '建筑 · Lv.1',
+          tags: ['可升级', '生产'],
+          accent: '#c9803a',
+          badge: '建筑',
+          sections: [
+            sheetSection('建造', [
+              ['成本', '木材 20 · 石料 10'],
+              ['前置', '新手村开放'],
+            ]),
+            sheetSection('功能', [
+              ['产出', '武器、护甲'],
+              ['驻守', '铁匠 1'],
+            ]),
+          ],
+        },
       };
     case 'formula':
       return {

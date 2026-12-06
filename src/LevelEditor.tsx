@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brush,
+  ChevronDown,
   Download,
   Eraser,
   Eye,
@@ -11,6 +12,8 @@ import {
   Layers,
   Lock,
   PaintBucket,
+  PanelLeft,
+  PanelRight,
   Pipette,
   Plus,
   Redo2,
@@ -153,6 +156,9 @@ export function LevelEditor({
     to: Cell;
   } | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [paletteOpen, setPaletteOpen] = useState(true);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -435,7 +441,7 @@ export function LevelEditor({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [active, fitView, redo, undo, zoomAt]);
+  }, [active, fitView, leftOpen, redo, rightOpen, undo, zoomAt]);
 
   const cellFromPointer = useCallback((event: React.PointerEvent): Cell | null => {
     const viewport = viewportRef.current;
@@ -854,6 +860,13 @@ export function LevelEditor({
     (count, layer) => count + Object.keys(layer.tiles).length,
     0,
   );
+  const activeRole =
+    LEVEL_ROLE_META.find((item) => item.role === role) ?? LEVEL_ROLE_META[0];
+  const activeChar = charForRole(role, legend);
+  const activeTileCount = activeLayer
+    ? Object.values(activeLayer.tiles).filter((char) => char === activeChar)
+        .length
+    : 0;
 
   return (
     <EditorShell
@@ -876,7 +889,7 @@ export function LevelEditor({
       footerHint={t('无限地图 · 多图层 · 滚轮缩放 · 中键或空格拖动')}
       dirty={dirty}
       active={active}
-      bodyClassName="level-editor-body"
+      bodyClassName="level-editor-body level-2d-body"
       onOpenAi={() => setAiOpen((value) => !value)}
       ai={
         aiOpen ? (
@@ -925,7 +938,7 @@ export function LevelEditor({
         ) : undefined
       }
     >
-      <aside className="level-editor-side">
+      <div className="level-topbar">
         <label className="level-name">
           <span>{t('关卡名称')}</span>
           <input
@@ -934,49 +947,7 @@ export function LevelEditor({
             placeholder={t('2D 关卡')}
           />
         </label>
-
-        <div className="level-tool-row level-tool-grid">
-          {tools.map((entry) => {
-            const Icon = entry.icon;
-            return (
-              <button
-                key={entry.id}
-                className={`level-tool ${tool === entry.id ? 'active' : ''}`}
-                onClick={() => setTool(entry.id)}
-                title={`${entry.label} (${entry.key})`}
-              >
-                <Icon size={14} />
-                {entry.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="level-tool-row level-history-row">
-          <button
-            className="level-tool"
-            onClick={undo}
-            disabled={past.length === 0}
-            title={t('撤销')}
-          >
-            <Undo2 size={14} />
-          </button>
-          <button
-            className="level-tool"
-            onClick={redo}
-            disabled={future.length === 0}
-            title={t('重做')}
-          >
-            <Redo2 size={14} />
-          </button>
-          <button
-            className="level-tool"
-            onClick={clearLayer}
-            title={t('清空当前图层')}
-          >
-            <Trash2 size={14} />
-            {t('清空')}
-          </button>
+        <div className="level-top-actions">
           <button
             className="level-tool"
             onClick={() => fileRef.current?.click()}
@@ -993,211 +964,324 @@ export function LevelEditor({
             <Download size={14} />
             {t('导出')}
           </button>
-        </div>
-
-        <div className="level-layers">
-          <div className="level-layers-head">
-            <span className="level-side-title">
-              <Layers size={12} /> {t('图层')}
-            </span>
-            <button
-              className="level-mini"
-              onClick={addLayer}
-              title={t('新建图层')}
-            >
-              <Plus size={13} />
-            </button>
-          </div>
-          <div className="level-layer-list">
-            {[...layers].reverse().map((layer) => {
-              const isActive = layer.id === activeLayerId;
-              return (
-                <div
-                  key={layer.id}
-                  className={`level-layer ${isActive ? 'active' : ''}`}
-                  onClick={() => setActiveLayerId(layer.id)}
-                >
-                  <button
-                    className="level-mini"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      updateLayer(layer.id, { visible: !layer.visible });
-                    }}
-                    title={layer.visible ? t('隐藏图层') : t('显示图层')}
-                  >
-                    {layer.visible ? <Eye size={13} /> : <EyeOff size={13} />}
-                  </button>
-                  <button
-                    className="level-mini"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      updateLayer(layer.id, { locked: !layer.locked });
-                    }}
-                    title={layer.locked ? t('解锁图层') : t('锁定图层')}
-                  >
-                    {layer.locked ? <Lock size={13} /> : <Unlock size={13} />}
-                  </button>
-                  <input
-                    className="level-layer-name"
-                    value={layer.name}
-                    onChange={(event) =>
-                      updateLayer(layer.id, { name: event.target.value })
-                    }
-                    onClick={(event) => event.stopPropagation()}
-                  />
-                  <div className="level-layer-actions">
-                    <button
-                      className="level-mini"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        moveLayer(layer.id, 1);
-                      }}
-                      title={t('上移图层')}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      className="level-mini"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        moveLayer(layer.id, -1);
-                      }}
-                      title={t('下移图层')}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      className="level-mini danger"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        removeLayer(layer.id);
-                      }}
-                      title={t('删除图层')}
-                      disabled={layers.length <= 1}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {activeLayer ? (
-            <label className="level-opacity">
-              <span>{t('不透明度')}</span>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                value={Math.round(activeLayer.opacity * 100)}
-                onChange={(event) =>
-                  updateLayer(activeLayer.id, {
-                    opacity: Number(event.target.value) / 100,
-                  })
-                }
-              />
-              <span>{Math.round(activeLayer.opacity * 100)}%</span>
-            </label>
-          ) : null}
-        </div>
-
-        <div className="level-palette">
-          <span className="level-side-title">{t('调色板')}</span>
-          {LEVEL_ROLE_META.map((item) => {
-            const active = role === item.role;
-            return (
-              <button
-                key={item.role}
-                className={`level-palette-item ${active ? 'active' : ''}`}
-                onClick={() => chooseRole(item.role)}
-              >
-                <span
-                  className="level-swatch"
-                  style={{ background: item.color }}
-                />
-                <span className="level-palette-label">{t(item.label)}</span>
-                <code>{charForRole(item.role, legend)}</code>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="level-size">
-          <span className="level-side-title">{t('地图范围')}</span>
-          <small>
-            {bounds
-              ? t('x {minX}…{maxX} · y {minY}…{maxY}', {
-                  minX: bounds.minX,
-                  maxX: bounds.maxX,
-                  minY: bounds.minY,
-                  maxY: bounds.maxY,
-                })
-              : t('还没有图块')}
-          </small>
-          <small>
-            {t('{count} 个图块 · {layers} 个图层', {
-              count: totalTiles,
-              layers: layers.length,
-            })}
-          </small>
-          <button className="level-tool" onClick={fitView}>
-            {t('适配视图 (0)')}
+          <button
+            className="level-tool"
+            onClick={clearLayer}
+            title={t('清空当前图层')}
+          >
+            <Trash2 size={14} />
+            {t('清空')}
+          </button>
+          <span className="level-top-divider" />
+          <button
+            className={`level-tool ${leftOpen ? 'active' : ''}`}
+            onClick={() => setLeftOpen((value) => !value)}
+            title={t('显示 / 隐藏左侧工具（Tab）')}
+          >
+            <PanelLeft size={14} />
+          </button>
+          <button
+            className={`level-tool ${rightOpen ? 'active' : ''}`}
+            onClick={() => setRightOpen((value) => !value)}
+            title={t('显示 / 隐藏右侧图层（Tab）')}
+          >
+            <PanelRight size={14} />
           </button>
         </div>
+      </div>
 
-        <p className="level-hint">
-          {t('滚轮缩放 · 空格 / 中键平移 · Alt 点击吸取角色')}
-        </p>
-      </aside>
-
-      <main className="level-editor-main">
-        <div className="level-grid-meta">
-          <span>
-            {hover
-              ? t('坐标 {x}, {y}', { x: hover.x, y: hover.y })
-              : t('把鼠标移到地图上查看坐标')}
-          </span>
-          <span>
-            {t('缩放 {zoom}%', { zoom: Math.round((zoom / 18) * 100) })} ·{' '}
-            {activeLayer?.name ?? t('没有图层')}
-          </span>
-        </div>
-        <div
-          className={`level-viewport tool-${tool} ${
-            spaceHeld || tool === 'pan' ? 'is-panning' : ''
-          } ${activeLayer?.locked ? 'is-locked' : ''}`}
-          ref={viewportRef}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endStroke}
-          onPointerCancel={endStroke}
-          onPointerLeave={() => {
-            paintingRef.current = false;
-            setHover(null);
-          }}
-          onContextMenu={(event) => event.preventDefault()}
-        >
-          <canvas ref={canvasRef} className="level-canvas" />
-          {hover && (
-            <div
-              className="level-cursor-tip"
-              style={{
-                left: camera.x + (hover.x + 1) * zoom + 6,
-                top: camera.y + hover.y * zoom,
-              }}
-            >
-              {hover.x}, {hover.y}
+      <div className="level-editor-columns">
+        {leftOpen && (
+          <aside className="level-editor-side level-side-left">
+            <div className="level-tool-row level-tool-grid">
+              {tools.map((entry) => {
+                const Icon = entry.icon;
+                return (
+                  <button
+                    key={entry.id}
+                    className={`level-tool ${tool === entry.id ? 'active' : ''}`}
+                    onClick={() => setTool(entry.id)}
+                    title={`${entry.label} (${entry.key})`}
+                  >
+                    <Icon size={14} />
+                    {entry.label}
+                  </button>
+                );
+              })}
             </div>
-          )}
-          <div className="level-viewport-tip">
-            {activeLayer?.locked
-              ? t('当前图层已锁定')
-              : rectDraft
-                ? t('松开完成矩形')
-                : t('拖动绘制 · Alt 吸取')}
+
+            <div className="level-tool-row level-history-row">
+              <button
+                className="level-tool"
+                onClick={undo}
+                disabled={past.length === 0}
+                title={t('撤销')}
+              >
+                <Undo2 size={14} />
+              </button>
+              <button
+                className="level-tool"
+                onClick={redo}
+                disabled={future.length === 0}
+                title={t('重做')}
+              >
+                <Redo2 size={14} />
+              </button>
+            </div>
+
+            <div className="level-palette">
+              <button
+                type="button"
+                className="level-palette-head"
+                onClick={() => setPaletteOpen((value) => !value)}
+              >
+                <span className="level-side-title">{t('调色板')}</span>
+                <ChevronDown
+                  size={13}
+                  className={paletteOpen ? '' : 'is-closed'}
+                />
+              </button>
+              {paletteOpen &&
+                LEVEL_ROLE_META.map((item) => {
+                  const active = role === item.role;
+                  return (
+                    <button
+                      key={item.role}
+                      className={`level-palette-item ${active ? 'active' : ''}`}
+                      onClick={() => chooseRole(item.role)}
+                    >
+                      <span
+                        className="level-swatch"
+                        style={{ background: item.color }}
+                      />
+                      <span className="level-palette-label">
+                        {t(item.label)}
+                      </span>
+                      <code>{charForRole(item.role, legend)}</code>
+                    </button>
+                  );
+                })}
+            </div>
+
+            <p className="level-hint">
+              {t('滚轮缩放 · 空格 / 中键平移 · Alt 点击吸取角色')}
+            </p>
+          </aside>
+        )}
+
+        <main className="level-editor-main">
+          <div className="level-grid-meta">
+            <span>
+              {hover
+                ? t('坐标 {x}, {y}', { x: hover.x, y: hover.y })
+                : t('把鼠标移到地图上查看坐标')}
+            </span>
+            <span>
+              {t('缩放 {zoom}%', { zoom: Math.round((zoom / 18) * 100) })} ·{' '}
+              {activeLayer?.name ?? t('没有图层')}
+            </span>
           </div>
-        </div>
-      </main>
+          <div
+            className={`level-viewport tool-${tool} ${
+              spaceHeld || tool === 'pan' ? 'is-panning' : ''
+            } ${activeLayer?.locked ? 'is-locked' : ''}`}
+            ref={viewportRef}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endStroke}
+            onPointerCancel={endStroke}
+            onPointerLeave={() => {
+              paintingRef.current = false;
+              setHover(null);
+            }}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <canvas ref={canvasRef} className="level-canvas" />
+            {hover && (
+              <div
+                className="level-cursor-tip"
+                style={{
+                  left: camera.x + (hover.x + 1) * zoom + 6,
+                  top: camera.y + hover.y * zoom,
+                }}
+              >
+                {hover.x}, {hover.y}
+              </div>
+            )}
+            <div className="level-viewport-tip">
+              {activeLayer?.locked
+                ? t('当前图层已锁定')
+                : rectDraft
+                  ? t('松开完成矩形')
+                  : t('拖动绘制 · Alt 吸取')}
+            </div>
+          </div>
+        </main>
+
+        {rightOpen && (
+          <aside className="level-editor-side level-side-right">
+            <div className="level-layers">
+              <div className="level-layers-head">
+                <span className="level-side-title">
+                  <Layers size={12} /> {t('图层')}
+                </span>
+                <button
+                  className="level-mini"
+                  onClick={addLayer}
+                  title={t('新建图层')}
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+              <div className="level-layer-list">
+                {[...layers].reverse().map((layer) => {
+                  const isActive = layer.id === activeLayerId;
+                  return (
+                    <div
+                      key={layer.id}
+                      className={`level-layer ${isActive ? 'active' : ''}`}
+                      onClick={() => setActiveLayerId(layer.id)}
+                    >
+                      <button
+                        className="level-mini"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          updateLayer(layer.id, {
+                            visible: !layer.visible,
+                          });
+                        }}
+                        title={
+                          layer.visible ? t('隐藏图层') : t('显示图层')
+                        }
+                      >
+                        {layer.visible ? (
+                          <Eye size={13} />
+                        ) : (
+                          <EyeOff size={13} />
+                        )}
+                      </button>
+                      <button
+                        className="level-mini"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          updateLayer(layer.id, { locked: !layer.locked });
+                        }}
+                        title={
+                          layer.locked ? t('解锁图层') : t('锁定图层')
+                        }
+                      >
+                        {layer.locked ? (
+                          <Lock size={13} />
+                        ) : (
+                          <Unlock size={13} />
+                        )}
+                      </button>
+                      <input
+                        className="level-layer-name"
+                        value={layer.name}
+                        onChange={(event) =>
+                          updateLayer(layer.id, {
+                            name: event.target.value,
+                          })
+                        }
+                        onClick={(event) => event.stopPropagation()}
+                      />
+                      <div className="level-layer-actions">
+                        <button
+                          className="level-mini"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            moveLayer(layer.id, 1);
+                          }}
+                          title={t('上移图层')}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          className="level-mini"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            moveLayer(layer.id, -1);
+                          }}
+                          title={t('下移图层')}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          className="level-mini danger"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            removeLayer(layer.id);
+                          }}
+                          title={t('删除图层')}
+                          disabled={layers.length <= 1}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {activeLayer ? (
+                <label className="level-opacity">
+                  <span>{t('不透明度')}</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    value={Math.round(activeLayer.opacity * 100)}
+                    onChange={(event) =>
+                      updateLayer(activeLayer.id, {
+                        opacity: Number(event.target.value) / 100,
+                      })
+                    }
+                  />
+                  <span>{Math.round(activeLayer.opacity * 100)}%</span>
+                </label>
+              ) : null}
+            </div>
+
+            <div className="level-inspector">
+              <span className="level-side-title">{t('当前图块')}</span>
+              <div className="level-inspector-row">
+                <span
+                  className="level-swatch"
+                  style={{ background: activeRole?.color }}
+                />
+                <strong>{t(activeRole?.label ?? '')}</strong>
+                <code>{activeChar}</code>
+              </div>
+              <small>
+                {t('当前图层已用 {count} 个', { count: activeTileCount })}
+              </small>
+            </div>
+
+            <div className="level-size">
+              <span className="level-side-title">{t('地图范围')}</span>
+              <small>
+                {bounds
+                  ? t('x {minX}…{maxX} · y {minY}…{maxY}', {
+                      minX: bounds.minX,
+                      maxX: bounds.maxX,
+                      minY: bounds.minY,
+                      maxY: bounds.maxY,
+                    })
+                  : t('还没有图块')}
+              </small>
+              <small>
+                {t('{count} 个图块 · {layers} 个图层', {
+                  count: totalTiles,
+                  layers: layers.length,
+                })}
+              </small>
+              <button className="level-tool" onClick={fitView}>
+                {t('适配视图 (0)')}
+              </button>
+            </div>
+          </aside>
+        )}
+      </div>
       <input
         ref={fileRef}
         type="file"

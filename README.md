@@ -22,8 +22,9 @@ The look is a storybook notebook: cream paper, warm ink, honey / coral / leaf ac
 - **Multiple canvases**: `canvas.gnote.json` is the project overview, `canvases/*.gnote.json` are sibling canvases, and `canvases/<name>/` holds child canvases. The top-bar switcher and the canvas panel stay in sync; a canvas is saved before switching, and a failed write or conflict blocks the switch. Undo history is per canvas.
 - **Chinese / English**: switch in Settings; the node library, inspector, editors and hints follow immediately, and the choice is remembered locally.
 - **Three themes and two densities**: paper, dark and plain-light, plus comfortable / compact layouts.
-- **35 node types**: text, sticky note, heading, comment, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, flows, dialogue, skill trees (an infinite pan / zoom canvas with drag-to-retier and prerequisite arrows), maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI layouts and custom modules.
-- **Edit every node by hand**: the 2D level editor is an infinite map with pan and zoom, layers, brush / eraser / fill / rectangle / eyedropper and per-layer opacity; the 3D level editor orbits, pans and zooms, places blocks by clicking the ground, imports GLB props and exports `.glb`; the image editor crops, rotates, flips and adjusts brightness/contrast, saving as a new asset by default; Markdown uses CodeMirror with syntax highlighting, a toolbar and edit / split / preview modes; sprites have a full-screen timeline; audio and video have waveform / trim editors with in-out points, looping and speed; data tables filter, sort, duplicate rows and import/export CSV / TSV / JSON; formulas evaluate mathjs expressions into sampled curves; structured nodes import and export YAML, sheet nodes export Markdown tables, and relationship diagrams auto-layout with dagre and export Mermaid; the comment node is an editable speech bubble; the UI layout designer edits a real element tree with dragging, resizing, nesting, auto layout, alignment and reusable component presets. 3D model nodes are preview-only and stay separate from editable 3D levels. AI is an optional accelerator, never a requirement.
+- **37 node types**: text, sticky note, heading, comment, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, terrains, buildings, flows, dialogue, skill trees (an infinite pan / zoom canvas with drag-to-retier and prerequisite arrows), maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI layouts and custom modules.
+- **Edit every node by hand**: the 2D level editor is an infinite map with pan and zoom, drawing tools and palette on the left, layers and map info on the right (collapsible with Tab), brush / eraser / fill / rectangle / eyedropper and per-layer opacity; the 3D level editor orbits, pans and zooms, places blocks by clicking the ground, imports GLB props and exports `.glb`; the image editor crops, rotates, flips and adjusts brightness/contrast, saving as a new asset by default; Markdown uses CodeMirror with syntax highlighting, a toolbar and edit / split / preview modes; sprites have a full-screen timeline; audio and video have waveform / trim editors with in-out points, looping and speed; data tables filter, sort, duplicate rows and import/export CSV / TSV / JSON; formulas evaluate mathjs expressions into sampled curves; structured nodes import and export YAML, sheet nodes export Markdown tables, and relationship diagrams auto-layout with dagre and export Mermaid; flows and state machines are interactive canvases with draggable nodes, orthogonal / curved arrows and port-to-port connections; the comment node is an editable speech bubble; the UI layout designer edits a real element tree with dragging, resizing, nesting, auto layout, alignment and reusable component presets. 3D model nodes are preview-only and stay separate from editable 3D levels. AI is an optional accelerator, never a requirement.
+- **Canvas-style editors**: skill trees, flows, state machines / relationship diagrams, timelines, UI layouts, world maps, formula curves and test cases open as interactive canvases: pan / zoom, drag nodes or bars, port-to-port connections, alignment guides, auto arrange and inline editing. The world map also accepts a custom base image; the data table has typed columns, formula columns and Excel paste; character cards are edited directly on the card (double-click any value) with an avatar slot.
 - **Two-way connections**: independent edges in each direction, each with its own label, plus a shared relation name in the middle.
 - **Full-screen editor windows**: the canvas handles preview and placement; click Edit to open a full-screen editor. The window bar switches between the canvas and open editors without losing drafts.
 - **Inspector**: edit properties for nodes, groups, edges and edge segments separately.
@@ -33,7 +34,7 @@ The look is a storybook notebook: cream paper, warm ink, honey / coral / leaf ac
 - **Crash recovery**: changes land in the local cache with a recovery marker. After a refresh or unexpected exit, the next launch offers “Recovered unsaved canvas changes” with Save to project / Keep locally / Discard and reload from disk. A previous cache version is also kept every minute.
 - **Export and share**: export the whole canvas or a selection as PNG / PDF / SVG / Markdown / canvas JSON / ZIP. “Native node format” writes each node in its own shape (`.md`, `.glevel.json`, `.g3d.json`, `.json`) with a manifest. Exports are generated locally and never uploaded or written back to the project; the desktop build uses a native save dialog and remembers the last folder.
 - **Local-first**: read project folders in place without copying or modifying the project; the workspace autosaves locally.
-- **Desktop builds**: Electron packages for Linux AppImage / deb and Windows installer / portable ZIP, with native File / Edit / View menus, recent projects, system-provided `*.gnote.json` paths and update preferences.
+- **Desktop builds**: Electron packages for Linux AppImage / deb and Windows installer / portable ZIP, with native File / Edit / View menus, recent projects, system-provided `*.gnote.json` paths (opening a canvas path directly) and update preferences.
 
 ## Quick start
 
@@ -91,21 +92,21 @@ npm run desktop:build
 
 Linux artifacts land in `release/`:
 
-- `GameNote-Studio-0.1.3-x86_64.AppImage`: single file, run directly.
-- `GameNote-Studio-0.1.3-amd64.deb`: Debian / Ubuntu installer.
+- `GameNote-Studio-0.1.4-x86_64.AppImage`: single file, run directly.
+- `GameNote-Studio-0.1.4-amd64.deb`: Debian / Ubuntu installer.
 - `linux-unpacked/gamenote-studio`: unpacked directory build for debugging.
 
 AppImage needs the executable bit on first run:
 
 ```bash
-chmod +x release/GameNote-Studio-0.1.3-x86_64.AppImage
-./release/GameNote-Studio-0.1.3-x86_64.AppImage
+chmod +x release/GameNote-Studio-0.1.4-x86_64.AppImage
+./release/GameNote-Studio-0.1.4-x86_64.AppImage
 ```
 
 Without FUSE:
 
 ```bash
-./release/GameNote-Studio-0.1.3-x86_64.AppImage --appimage-extract-and-run
+./release/GameNote-Studio-0.1.4-x86_64.AppImage --appimage-extract-and-run
 ```
 
 ### Windows
@@ -126,8 +127,8 @@ npm run desktop:build:win
 
 Artifacts:
 
-- `GameNote-Studio-Setup-0.1.3-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
-- `GameNote-Studio-0.1.3-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
+- `GameNote-Studio-Setup-0.1.4-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
+- `GameNote-Studio-0.1.4-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
 
 The installers are not code-signed yet, so Windows may show “Windows protected your PC”. Choose More info → Run anyway.
 
@@ -248,7 +249,7 @@ The repo includes a local MCP server so Claude Desktop, Cursor, VS Code and othe
 npm run mcp -- /path/to/project
 ```
 
-It only touches `canvas.gnote.json`, `canvases/*.gnote.json` and `nodes/*.md|json`, and supports listing canvases, reading / writing nodes, creating / updating / deleting nodes, connections, search and sample data for all 35 node types. See [`mcp/README.md`](mcp/README.md) for full configuration.
+It only touches `canvas.gnote.json`, `canvases/*.gnote.json` and `nodes/*.md|json`, and supports listing canvases, reading / writing nodes, creating / updating / deleting nodes, connections, search and sample data for all 37 node types. See [`mcp/README.md`](mcp/README.md) for full configuration.
 
 ## Support
 

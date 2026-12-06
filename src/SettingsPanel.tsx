@@ -68,7 +68,10 @@ type SettingsPanelProps = {
   nodePacks: LoadedNodePacks;
   packsBusy: boolean;
   onRescanPacks: () => void;
-  onRestoreCanvasSnapshot: () => void;
+  historySnapshots: { name: string; updatedAt: number }[];
+  historyLoading: boolean;
+  onRefreshHistory: () => void;
+  onRestoreCanvasSnapshot: (name: string) => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -145,6 +148,9 @@ export function SettingsPanel({
   nodePacks,
   packsBusy,
   onRescanPacks,
+  historySnapshots,
+  historyLoading,
+  onRefreshHistory,
   onRestoreCanvasSnapshot,
 }: SettingsPanelProps) {
   const { lang, setLang, t } = useI18n();
@@ -495,7 +501,7 @@ export function SettingsPanel({
             </header>
             <div className="setting-row">
               <span className="setting-copy">
-                <strong>{t('恢复上一版')}</strong>
+                <strong>{t('历史版本')}</strong>
                 <small>
                   {t(
                     '快照在项目的 .gamenote/history/ 目录里，恢复前会先把当前画布另存一份。',
@@ -504,11 +510,42 @@ export function SettingsPanel({
               </span>
               <button
                 className="ghost-button"
-                onClick={onRestoreCanvasSnapshot}
+                onClick={onRefreshHistory}
+                disabled={historyLoading}
               >
-                {t('恢复')}
+                <RefreshCw
+                  size={13}
+                  className={historyLoading ? 'spin' : undefined}
+                />
+                {t('刷新')}
               </button>
             </div>
+            {historyLoading ? (
+              <p className="setting-note">{t('正在读取历史版本…')}</p>
+            ) : historySnapshots.length === 0 ? (
+              <p className="setting-note">{t('还没有可恢复的历史版本。')}</p>
+            ) : (
+              <div className="history-list">
+                {historySnapshots.map((snapshot, index) => (
+                  <div className="history-row" key={snapshot.name}>
+                    <span className="history-copy">
+                      <strong>
+                        {index === 0
+                          ? t('最新版本')
+                          : new Date(snapshot.updatedAt).toLocaleString()}
+                      </strong>
+                      <small>{snapshot.name}</small>
+                    </span>
+                    <button
+                      className="ghost-button small"
+                      onClick={() => onRestoreCanvasSnapshot(snapshot.name)}
+                    >
+                      {t('恢复')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="setting-section">

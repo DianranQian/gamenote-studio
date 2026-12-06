@@ -52,6 +52,8 @@ const STRUCTURED_SHEET_TYPES = new Set([
   'api',
   'testcase',
   'custom',
+  'terrain',
+  'building',
 ]);
 
 /**

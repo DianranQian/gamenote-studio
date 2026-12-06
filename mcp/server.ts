@@ -27,7 +27,7 @@ import {
 } from '../src/lib/node-defaults.ts';
 
 const SERVER_NAME = 'gamenote-studio';
-const SERVER_VERSION = '0.1.3';
+const SERVER_VERSION = '0.1.4';
 const CANVAS_SUFFIX = '.gnote.json';
 const CANVAS_FORMAT = 'gamenote/canvas';
 const DEFAULT_CANVAS = 'canvas.gnote.json';

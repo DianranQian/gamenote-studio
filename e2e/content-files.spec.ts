@@ -60,7 +60,9 @@ test.describe('节点内容文件命名', () => {
     page.on('dialog', (dialog) => void dialog.accept());
     await page.getByTitle('打开设置').click();
     const settings = page.getByRole('dialog', { name: '设置' });
-    await settings.getByRole('button', { name: '恢复' }).click();
+    const historyRow = settings.locator('.history-row').first();
+    await expect(historyRow).toBeVisible();
+    await historyRow.getByRole('button', { name: '恢复' }).click();
     await expect(page.locator('.react-flow__node').last()).toContainText(
       '世界生成设计',
     );

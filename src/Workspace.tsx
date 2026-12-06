@@ -114,7 +114,8 @@ import {
   readAsset,
   readProjectPath,
   removeProjectPath,
-  readLatestSnapshot,
+  readSnapshot,
+  listHistorySnapshots,
   listHistoryFiles,
   writeProjectFile,
   writeProjectFileAt,
@@ -147,6 +148,7 @@ import {
   type UpdatePrefs,
 } from './lib/update-prefs';
 import {
+  notifyDesktopReady,
   onDesktopMenuCommand,
   onDesktopOpenProjectFile,
   syncDesktopMenuLanguage,
@@ -994,6 +996,8 @@ const STRUCTURED_WINDOW_TYPES = new Set([
   'api',
   'testcase',
   'custom',
+  'terrain',
+  'building',
 ]);
 
 function isStructuredWindowNode(node: AppNode): boolean {
@@ -1066,6 +1070,10 @@ export default function Workspace() {
   );
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [historySnapshots, setHistorySnapshots] = useState<
+    { name: string; updatedAt: number }[]
+  >([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [uiTheme, setUiTheme] = useState<UiTheme>(loadUiTheme);
   const [uiDensity, setUiDensity] = useState<UiDensity>(loadUiDensity);
@@ -2128,7 +2136,12 @@ export default function Workspace() {
   const saveCanvasToProject = useCallback(
     async (
       target?: GameProject,
-      options?: { silent?: boolean; checkDisk?: boolean },
+      options?: {
+        silent?: boolean;
+        checkDisk?: boolean;
+        /** 用户明确选择「保留我的改动」时跳过磁盘比对。 */
+        overwrite?: boolean;
+      },
     ) => {
       const project = target ?? activeProject;
       if (!project) {
@@ -2140,7 +2153,8 @@ export default function Workspace() {
       setProjectBusy(true);
       try {
         // 写盘前先看磁盘有没有新改动；有就停下来让用户选，绝不静默覆盖。
-        if ((options?.checkDisk || options?.silent) && canvasEntry) {
+        // 用户已经在冲突提示里选了「保留我的改动」时才允许强制覆盖。
+        if (canvasEntry && !options?.overwrite) {
           const diskStamp = await readDiskStamp(canvasEntry);
           if (diskStamp) {
             const formatted = formatStamp(diskStamp);
@@ -2305,6 +2319,28 @@ export default function Workspace() {
       rememberCanvasMeta,
     ],
   );
+
+  /** 设置里的历史版本列表：打开设置时读一次当前画布的快照。 */
+  const refreshHistorySnapshots = useCallback(async () => {
+    const project = activeProject;
+    if (!project?.handle) {
+      setHistorySnapshots([]);
+      return;
+    }
+    setHistoryLoading(true);
+    try {
+      setHistorySnapshots(
+        await listHistorySnapshots(project.handle, canvasPath),
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [activeProject, canvasPath]);
+
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true);
+    void refreshHistorySnapshots();
+  }, [refreshHistorySnapshots]);
 
   const flushCurrentCanvas = useCallback(async (): Promise<boolean> => {
     if (!activeProject?.handle || !canvasEntry) return true;
@@ -2479,14 +2515,14 @@ export default function Workspace() {
     showToast(t('已清理 {count} 个未使用文件', { count: removed }));
   }, [activeProject, orphanScan, setProjects, showToast]);
 
-  /** 从 .gamenote/history/ 恢复当前画布的上一版。 */
-  const restoreLatestSnapshot = useCallback(async () => {
+  /** 从 .gamenote/history/ 恢复当前画布的某一版；不传名字时取最新。 */
+  const restoreLatestSnapshot = useCallback(async (name?: string) => {
     const project = activeProject;
     if (!project?.handle) {
       showToast(t('先接入一个项目文件夹'));
       return;
     }
-    const text = await readLatestSnapshot(project.handle, canvasPath);
+    const text = await readSnapshot(project.handle, canvasPath, name);
     if (!text) {
       showToast(t('还没有可恢复的历史版本'));
       return;
@@ -2620,8 +2656,9 @@ export default function Workspace() {
   }, [activeProjectId, canvasPath, canvasEntry]);
 
   // 外部智能体改了 canvas.gnote.json：没有本地改动就自动载入，有改动就先冲突提示。
+  // 这里始终轮询外部改动；「实时同步」开关只控制本地改动是否自动写回。
   useEffect(() => {
-    if (!activeProject || !mcpAutoSync || !canvasEntry) return;
+    if (!activeProject || !canvasEntry) return;
 
     let cancelled = false;
     let timer = 0;
@@ -2689,7 +2726,6 @@ export default function Workspace() {
     activeProject,
     canvasEntry,
     canvasPath,
-    mcpAutoSync,
     applyExternalCanvas,
     readCanvasContentFile,
     showToast,
@@ -3077,7 +3113,14 @@ export default function Workspace() {
       };
 
       const snapshot = readProjectWorkspace(project.id);
-      if (snapshot) {
+      const pendingRecovery = readRecovery(project.id);
+      /*
+       * 磁盘文件是权威数据源：
+       * - 只有存在「未保存改动」的恢复标记时，才先回到本机缓存让用户决定；
+       * - 否则即使 localStorage 里有旧快照，也先读磁盘，
+       *   避免内存里的空画布反过来覆盖 MCP 刚写入的文件。
+       */
+      if (snapshot && pendingRecovery) {
         const routes = snapshot.routes.filter(
           (route) => route.projectId === project.id,
         );
@@ -3096,7 +3139,6 @@ export default function Workspace() {
         return;
       }
 
-      // 本地没有快照时，优先读项目文件夹里的画布文件。
       const canvasEntry = findCanvasFile(project.entries);
       if (canvasEntry) {
         try {
@@ -3122,6 +3164,8 @@ export default function Workspace() {
             const nextEdges = document.edges.map((edge) =>
               withEdgeVisual(edge, edgeVisual),
             );
+            const stamp = await readDiskStamp(canvasEntry);
+            if (stamp) canvasStampRef.current = formatStamp(stamp);
             commit(
               nextNodes,
               nextEdges,
@@ -3145,6 +3189,26 @@ export default function Workspace() {
         } catch {
           // 读文件失败就退回空白画布，不让切换卡住。
         }
+      }
+
+      // 磁盘上没有画布时，才退回本机快照。
+      if (snapshot) {
+        const routes = snapshot.routes.filter(
+          (route) => route.projectId === project.id,
+        );
+        const route = routes[routes.length - 1];
+        commit(
+          snapshot.nodes,
+          snapshot.edges,
+          routes,
+          route?.path ?? CANVAS_FILE,
+          route?.title ?? t('项目总览'),
+        );
+        if (!options?.silent) {
+          showToast(t('已切换到「{name}」', { name: displayProjectName(project) }));
+        }
+        reveal();
+        return;
       }
 
       commit([], [], [], '', '');
@@ -3554,6 +3618,86 @@ export default function Workspace() {
       cancelled = true;
     };
   }, []);
+
+  /**
+   * 启动时以磁盘画布为准。
+   *
+   * localStorage 只是缓存：如果上次退出后 MCP（或别的工具）改了项目里的
+   * canvas.gnote.json，不能拿旧缓存甚至空白画布把它盖回去。
+   * 有恢复标记时例外，先让用户在恢复横幅里决定。
+   */
+  const startupReconciledRef = useRef(false);
+  useEffect(() => {
+    if (startupReconciledRef.current || !projects.length) return;
+    const id = localStorage.getItem(ACTIVE_PROJECT_KEY);
+    const project = projects.find((entry) => entry.id === id) ?? projects[0];
+    if (!project?.handle) return;
+    startupReconciledRef.current = true;
+    if (readRecovery(project.id)) return;
+    const entry = findCanvasFile(project.entries);
+    if (!entry) return;
+
+    void (async () => {
+      try {
+        const document = await readCanvasFile(entry, project.id, async (path) => {
+          const file = findProjectFile(project.entries, path);
+          if (!file) return null;
+          try {
+            return await readProjectText(file);
+          } catch {
+            return null;
+          }
+        });
+        if (!document) return;
+        const nextNodes = migrateLegacyNodes(document.nodes).map((node) => ({
+          ...node,
+          selected: false,
+        }));
+        const nextEdges = document.edges.map((edge) => ({
+          ...edge,
+          selected: false,
+        }));
+        const route: CanvasRoute = {
+          projectId: project.id,
+          path: entry.path,
+          title: document.title,
+        };
+        suppressDirtyRef.current = true;
+        resetCanvasHistory(nextNodes, nextEdges);
+        setNodes(nextNodes);
+        setEdges(nextEdges);
+        setRouteStack([route]);
+        setActiveProjectId(project.id);
+        localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
+        setCanvasDirtyFlag(entry.path, false);
+        setSaveTarget('canvas');
+        setIsSaved(true);
+        const stamp = await readDiskStamp(entry);
+        if (stamp) canvasStampRef.current = formatStamp(stamp);
+        rememberCanvasMeta({
+          path: entry.path,
+          title: document.title,
+          nodeCount: nextNodes.length,
+          edgeCount: nextEdges.length,
+          updatedAt: document.updatedAt,
+        });
+        try {
+          writeWorkspaceCache(nextNodes, nextEdges, [route], project.id);
+        } catch {
+          // 缓存写不进去不影响磁盘内容。
+        }
+      } catch {
+        // 磁盘读不到就保持本机缓存，不阻塞启动。
+      }
+    })();
+  }, [
+    projects,
+    resetCanvasHistory,
+    setCanvasDirtyFlag,
+    rememberCanvasMeta,
+    setNodes,
+    setEdges,
+  ]);
 
   const addProject = useCallback(async () => {
     setProjectBusy(true);
@@ -6075,7 +6219,7 @@ export default function Workspace() {
           setInspectorOpen((value) => !value);
           break;
         case 'view:settings':
-          setSettingsOpen(true);
+          openSettings();
           break;
         case 'view:zoom-in':
           if (!editorOpen) void zoomIn({ duration: 160 });
@@ -6137,13 +6281,14 @@ export default function Workspace() {
     };
   });
 
-  useEffect(
-    () =>
-      onDesktopOpenProjectFile((request) =>
-        desktopOpenFileHandlerRef.current(request),
-      ),
-    [],
-  );
+  useEffect(() => {
+    const unsubscribe = onDesktopOpenProjectFile((request) =>
+      desktopOpenFileHandlerRef.current(request),
+    );
+    // 订阅之后再报到，桌面壳才会把启动参数里的画布路径发过来。
+    notifyDesktopReady();
+    return unsubscribe;
+  }, []);
 
   return (
     <NodePackProvider
@@ -6643,7 +6788,7 @@ export default function Workspace() {
         <span className="topbar-divider" />
         <button
           className="ghost-button"
-          onClick={() => setSettingsOpen(true)}
+          onClick={openSettings}
           title={t('打开设置')}
         >
           <SlidersHorizontal size={14} />
@@ -7685,7 +7830,10 @@ export default function Workspace() {
           nodePacks={visibleProjectPacks}
           packsBusy={packsBusy}
           onRescanPacks={() => void rescanNodePacks()}
-          onRestoreCanvasSnapshot={() => void restoreLatestSnapshot()}
+          historySnapshots={historySnapshots}
+          historyLoading={historyLoading}
+          onRefreshHistory={() => void refreshHistorySnapshots()}
+          onRestoreCanvasSnapshot={(name) => void restoreLatestSnapshot(name)}
         />
       )}
 
@@ -7694,7 +7842,7 @@ export default function Workspace() {
           node={selectedNode}
           config={aiConfig}
           onClose={() => setAiOpen(false)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
           onApply={applyAiProposal}
         />
       )}
@@ -7725,7 +7873,10 @@ export default function Workspace() {
             setMcpPending(null);
             setMcpStatus('idle');
             if (activeProject) {
-              void saveCanvasToProject(activeProject, { silent: true });
+              void saveCanvasToProject(activeProject, {
+                silent: true,
+                overwrite: true,
+              });
             }
           }}
           onClose={() => setMcpOpen(false)}

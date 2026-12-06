@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('gamenote', {
     ipcRenderer.on('gamenote:menu-command', listener);
     return () => ipcRenderer.removeListener('gamenote:menu-command', listener);
   },
+  rendererReady() {
+    ipcRenderer.send('gamenote:renderer-ready');
+  },
   onOpenProjectFile(callback) {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, request) => callback(request);
