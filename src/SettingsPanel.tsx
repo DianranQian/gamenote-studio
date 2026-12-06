@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Download,
   FileJson,
   GitBranch,
   Languages,
@@ -27,6 +28,12 @@ import {
   type UiDensity,
   type UiTheme,
 } from './lib/ui-prefs';
+import { desktopAppInfo, desktopOpenExternal } from './lib/desktop';
+import {
+  DEFAULT_UPDATE_SOURCE,
+  UPDATE_CHANNELS,
+  type UpdatePrefs,
+} from './lib/update-prefs';
 
 type SettingsPanelProps = {
   onClose: () => void;
@@ -49,6 +56,8 @@ type SettingsPanelProps = {
   onChangeUiDensity: (density: UiDensity) => void;
   aiConfig: AiConfig;
   onChangeAiConfig: (patch: Partial<AiConfig>) => void;
+  updatePrefs: UpdatePrefs;
+  onChangeUpdatePrefs: (patch: Partial<UpdatePrefs>) => void;
 };
 
 const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
@@ -120,8 +129,11 @@ export function SettingsPanel({
   onChangeUiDensity,
   aiConfig,
   onChangeAiConfig,
+  updatePrefs,
+  onChangeUpdatePrefs,
 }: SettingsPanelProps) {
   const { lang, setLang, t } = useI18n();
+  const [appVersion, setAppVersion] = useState('');
   const [testState, setTestState] = useState<{
     status: 'idle' | 'testing' | 'ok' | 'error';
     message?: string;
@@ -135,6 +147,16 @@ export function SettingsPanel({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void desktopAppInfo().then((info) => {
+      if (!cancelled && info) setAppVersion(info.version);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div
@@ -245,6 +267,86 @@ export function SettingsPanel({
                   {t(density.label)}
                 </button>
               ))}
+            </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Download size={15} />
+              <div>
+                <strong>{t('桌面与更新')}</strong>
+                <small>
+                  {t('先保存开关与发布源；真正的安装器更新后续接入。')}
+                </small>
+              </div>
+            </header>
+
+            <Toggle
+              checked={updatePrefs.autoCheck}
+              onChange={(value) =>
+                onChangeUpdatePrefs({ autoCheck: value })
+              }
+              label={t('自动检查更新')}
+              hint={t('保留给安装器更新；目前只记住偏好，不会联网检查。')}
+            />
+
+            <label className="setting-field">
+              <span>{t('更新通道')}</span>
+              <div className="setting-segment">
+                {UPDATE_CHANNELS.map((channel) => (
+                  <button
+                    key={channel.id}
+                    className={
+                      updatePrefs.channel === channel.id ? 'active' : ''
+                    }
+                    onClick={() =>
+                      onChangeUpdatePrefs({ channel: channel.id })
+                    }
+                    title={t(channel.hint)}
+                  >
+                    {t(channel.label)}
+                  </button>
+                ))}
+              </div>
+            </label>
+
+            <label className="setting-field">
+              <span>
+                {t('发布源')}
+                <em className="setting-inline-hint">
+                  {t('默认 GitHub Releases')}
+                </em>
+              </span>
+              <input
+                className="setting-input"
+                value={updatePrefs.source}
+                spellCheck={false}
+                onChange={(event) =>
+                  onChangeUpdatePrefs({ source: event.target.value })
+                }
+              />
+            </label>
+
+            <div className="setting-row">
+              <span className="setting-copy">
+                <strong>{t('当前版本')}</strong>
+                <small>
+                  {appVersion ? `v${appVersion}` : t('浏览器版')}
+                </small>
+              </span>
+              <button
+                className="ghost-button"
+                onClick={() => {
+                  const url = /^https?:\/\//i.test(updatePrefs.source)
+                    ? updatePrefs.source
+                    : DEFAULT_UPDATE_SOURCE;
+                  void desktopOpenExternal(url).then((opened) => {
+                    if (!opened) window.open(url, '_blank', 'noopener');
+                  });
+                }}
+              >
+                {t('打开发布页')}
+              </button>
             </div>
           </section>
 

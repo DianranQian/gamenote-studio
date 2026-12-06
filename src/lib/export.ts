@@ -11,6 +11,7 @@ import type { AppNode } from '../types';
 import { MINIMAP_COLORS } from '../node-catalog';
 import { ROLE_COLORS, roleForChar } from './level';
 import { translate } from './i18n';
+import { desktopSaveExport } from './desktop';
 import {
   nodeBodyText,
   nodeDisplayName,
@@ -68,6 +69,33 @@ export function downloadText(
   mime = 'text/plain;charset=utf-8',
 ): void {
   downloadBlob(fileName, new Blob([text], { type: mime }));
+}
+
+/**
+ * 保存导出文件。
+ *
+ * 桌面端走原生保存对话框，并记住上次目录；Web 端退回浏览器下载。
+ * 返回 false 表示用户在对话框里取消了，调用方不要提示“已导出”。
+ */
+export async function saveBlob(
+  fileName: string,
+  blob: Blob,
+): Promise<boolean> {
+  const result = await desktopSaveExport(fileName, blob);
+  if (result) {
+    if (result.error) throw new Error(result.error);
+    return !result.canceled;
+  }
+  downloadBlob(fileName, blob);
+  return true;
+}
+
+export async function saveText(
+  fileName: string,
+  text: string,
+  mime = 'text/plain;charset=utf-8',
+): Promise<boolean> {
+  return saveBlob(fileName, new Blob([text], { type: mime }));
 }
 
 /* ------------------------------------------------------------------ */

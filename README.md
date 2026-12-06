@@ -1,84 +1,86 @@
-# 游戏手记 · GameNote Studio
+# GameNote Studio · 游戏手记
 
-本地优先的游戏 / 软件设计工作台。用一张无限画布把角色、任务、流程、数值、架构、界面和参考素材放在一起，所有资源都留在你自己的项目文件夹里。
+[中文](README.zh-CN.md) · [English](README.md)
 
-**GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one infinite canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds. The interface switches between Chinese and English from Settings.
+A local-first design workspace for games and software. One infinite canvas holds characters, quests, systems, numbers, architecture, UI and reference assets together — and every file stays in your own project folder.
 
-界面是童话手账风：奶油纸张、暖色墨水、蜂蜜 / 珊瑚 / 叶子三种强调色、虚线接缝和不规则卡片。设置里另有深色和素白两套主题，以及会收窄侧栏的紧凑密度。
+**GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds. The interface switches between Chinese and English from Settings.
 
-![游戏手记主界面](docs/screenshots/hero.jpg)
+The look is a storybook notebook: cream paper, warm ink, honey / coral / leaf accents, dashed seams and slightly irregular cards. Settings also include dark and plain-light themes, plus a compact density that narrows the side panels.
 
-| 纸墨 | 深色 | 素白 |
+![GameNote Studio canvas](docs/screenshots/hero.jpg)
+
+| Paper | Dark | Plain |
 | --- | --- | --- |
-| ![纸墨主题](docs/screenshots/hero.jpg) | ![深色主题](docs/screenshots/theme-dark.jpg) | ![素白主题](docs/screenshots/theme-light.jpg) |
+| ![Paper theme](docs/screenshots/hero.jpg) | ![Dark theme](docs/screenshots/theme-dark.jpg) | ![Plain theme](docs/screenshots/theme-light.jpg) |
 
-## 功能
+## Features
 
-- **无限画布**：自由拖动、缩放、框选、打组、对齐吸附、图层前后顺序。
-- **多项目隔离**：每个接入的文件夹就是一个独立项目，各自拥有自己的画布，切换项目不会串图；项目之间在资源面板里有明确分界。
-- **新建项目**：顶栏「新建项目」选一个父文件夹，自动创建同名子文件夹、空白 `canvas.gnote.json` 和 `README.md`；已有工程仍然可以原地接入，不会被复制。
-- **多画布**：`canvas.gnote.json` 是项目总览，`canvases/*.gnote.json` 是平级画布，`canvases/<name>/` 放子画布；顶栏切换器和左侧独立的画布面板同步，切换前先保存，写盘失败或冲突就不切走，撤销历史按画布隔离。
-- **中英双语**：在设置里切换中文 / English，立即生效并记住选择；节点库、检查器、编辑器与操作提示都会跟随。
-- **三套主题与界面密度**：纸墨、深色、素白三套色调；舒适 / 紧凑两档密度，紧凑模式会收窄顶栏、工具栏和侧栏，给画布留出更多空间。
-- **33 种节点**：文本、便签、Markdown、图片、精灵动画、3D 模型、2D 关卡、3D 关卡、音频、视频、画布，以及角色、任务、物品、流程、对话、技能树、地图、数据表、时间线、用户故事、架构、状态机、API、ERD、用户流程、组件树、测试用例、UI 布局和自定义模组。
-- **手动编辑每个节点**：2D 关卡有瓦片画笔、橡皮、填充、调色板和增删行列；3D 关卡可以在网格里摆放体块、导入 GLB 道具、移动旋转缩放、换颜色和复制删除；精灵图节点有全屏编辑器，可以拆多个动作 / 方向、拖时间轴和逐帧预览。3D 模型节点只做 GLB / glTF 预览，和可编辑的 3D 关卡分开。AI 只是加速器，不是前置条件。
-- **双向连线**：支持两条独立方向的线，各自写方向文字，中间再写共享关系名。
-- **全屏编辑器窗口**：画布只负责预览和摆位；点「编辑」进入全屏编辑器，顶部窗口条可以在画布和已打开的编辑器之间切换，切回画布不会丢草稿。
-- **检查器**：节点、分组、连线、线段的属性都可以单独编辑。
-- **内容文件化**：开启后节点正文写入 `nodes/*.md` / `nodes/*.json`，画布文件只保留布局、连线和引用；可以全局开关，也可以单节点覆盖。
-- **外部修改保护**：打开编辑器前比对来源文件时间戳；有变化时让你选择「重新载入 / 保留当前内容 / 导出为新文件」，检查器里也能随时重新读取。保存状态会区分「已保存到画布」「已写入内容文件」「仅存在本机缓存」，不会静默覆盖外部修改。
-- **导出与分享**：顶栏「导出」（`Ctrl/Cmd + Shift + E`）可以把整张画布或选中的一部分导出成 PNG / PDF / SVG / Markdown / 画布 JSON / ZIP；「节点原生格式」会按节点各自的样子落盘（文本 `.md`、2D 关卡 `.glevel.json`、3D 关卡 `.g3d.json`、其余 `.json`）并附一份清单。导出只在本机生成文件，不上传、不改项目。
-- **本地优先**：接入项目文件夹后原地读取，不复制、不改动工程；工作区自动保存到本机。
-- **桌面版**：Electron 打包，支持 Linux AppImage / deb 与 Windows 安装版 / 免安装版，行为和浏览器版一致。
+- **Infinite canvas**: drag, zoom, marquee-select, group, snap-align and reorder layers.
+- **Project isolation**: every folder you connect is its own project with its own canvases and local cache; switching projects never mixes nodes.
+- **New projects**: pick a parent folder, and GameNote creates a name-matched child folder with an empty `canvas.gnote.json` and a `README.md`. Existing projects can be connected in place without copying.
+- **Multiple canvases**: `canvas.gnote.json` is the project overview, `canvases/*.gnote.json` are sibling canvases, and `canvases/<name>/` holds child canvases. The top-bar switcher and the canvas panel stay in sync; a canvas is saved before switching, and a failed write or conflict blocks the switch. Undo history is per canvas.
+- **Chinese / English**: switch in Settings; the node library, inspector, editors and hints follow immediately, and the choice is remembered locally.
+- **Three themes and two densities**: paper, dark and plain-light, plus comfortable / compact layouts.
+- **33 node types**: text, sticky note, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, flows, dialogue, skill trees, maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI wireframes and custom modules.
+- **Edit every node by hand**: the 2D level editor has tile brushes, eraser, fill, palettes and row/column editing; the 3D level editor places blocks, imports GLB props, and supports move/rotate/scale, color and duplication; sprite nodes have a full-screen editor for clips, directions, timeline scrubbing and frame preview. 3D model nodes are preview-only and stay separate from editable 3D levels. AI is an optional accelerator, never a requirement.
+- **Two-way connections**: independent edges in each direction, each with its own label, plus a shared relation name in the middle.
+- **Full-screen editor windows**: the canvas handles preview and placement; click Edit to open a full-screen editor. The window bar switches between the canvas and open editors without losing drafts.
+- **Inspector**: edit properties for nodes, groups, edges and edge segments separately.
+- **Content files**: when enabled, node bodies are written to `nodes/*.md` / `nodes/*.json`, while the canvas file keeps only layout, connections and references. Toggle globally or per node.
+- **External-change protection**: compare source timestamps before opening an editor. If a file changed, choose Reload / Keep current / Export as a new file; the inspector can also re-read the source at any time. Save status distinguishes “saved to canvas”, “written to content file” and “local cache only”, and never silently overwrites external edits.
+- **Crash recovery**: changes land in the local cache with a recovery marker. After a refresh or unexpected exit, the next launch offers “Recovered unsaved canvas changes” with Save to project / Keep locally / Discard and reload from disk. A previous cache version is also kept every minute.
+- **Export and share**: export the whole canvas or a selection as PNG / PDF / SVG / Markdown / canvas JSON / ZIP. “Native node format” writes each node in its own shape (`.md`, `.glevel.json`, `.g3d.json`, `.json`) with a manifest. Exports are generated locally and never uploaded or written back to the project; the desktop build uses a native save dialog and remembers the last folder.
+- **Local-first**: read project folders in place without copying or modifying the project; the workspace autosaves locally.
+- **Desktop builds**: Electron packages for Linux AppImage / deb and Windows installer / portable ZIP, with native File / Edit / View menus, recent projects, system-provided `*.gnote.json` paths and update preferences.
 
-## 快速上手
+## Quick start
 
-这是一份最短使用说明。界面上的「设置」是滑杆图标，不是项目管理。
+Settings is the slider icon in the top bar, not the project manager.
 
-1. **新建 / 打开项目**：顶栏「新建项目」选父文件夹，会创建同名子文件夹和空白画布；或者顶栏「项目」→「添加已有文件夹」，接入现成的游戏工程或素材文件夹。应用只读取原文件，不复制资源。
-2. **切换语言**：顶栏「设置」→「界面语言」→ 点「中文」或「English」。切换会立即生效，并保存在本机 `localStorage`，不会写进项目文件。
-3. **切换主题 / 密度**：同一个设置面板里，「界面主题」可选纸墨、深色、素白；「界面密度」可选舒适 / 紧凑。紧凑模式会收窄顶栏、工具栏和侧栏，给画布更多空间。
-4. **放置节点**：在画布空白处点右键，会就地弹出新建节点面板，点选后直接放在右键位置；也可以从左侧「节点库」选节点再到画布上点击。快捷键：`2` 2D 关卡、`3` 3D 模型、`O` 3D 关卡、`S` 精灵动画。
-5. **编辑节点**：双击节点正文，或点节点头部的「编辑」，进入全屏编辑器；顶部窗口条可以切回画布，再点编辑器标签继续编辑，草稿会保留。选中后也可以在右侧检查器里改属性。拖节点边缘可以改尺寸。
-6. **保存**：`Ctrl/Cmd + S` 保存到项目文件夹；画布写在 `canvas.gnote.json`，文件化节点写在 `nodes/`。右下角会显示「已保存到画布」「已写入内容文件」或「仅存在本机缓存」。如果来源文件被外部改过，重新打开节点时会先让你决定怎么处理。
-7. **导出**：顶栏「导出」或 `Ctrl/Cmd + Shift + E`。先选范围（整张画布 / 选中部分），再选格式：PNG（1×–3×）、PDF（单页 A4 宽度）、SVG、Markdown、画布 JSON、ZIP，或「节点原生格式」。导出配色（纸墨 / 深色 / 素白）独立于界面主题，左侧能直接看到预览。
-8. **标题文字**：`Shift + H` 或节点库里的「标题文字」，放一块压在节点和图片上的分区标题。它没有卡片边框，只有一层半透明底色，默认深色底配浅色大字。双击直接在画布上改字（`Enter` 换行，`Esc` 取消，点空白提交），不弹编辑器；字号、底色和对齐在右侧检查器里调。双击它不会顺手新建便签。
-9. **AI 是可选加速器**：设置 → AI 助手，可以接本地 Ollama 或 OpenAI 兼容接口。AI 只把提案放进编辑器草稿，点保存才写回节点；不配置 AI 也能完整手动编辑。
+1. **Create / open a project**: click New project in the top bar and choose a parent folder, or open Project → Add existing folder to connect a game project or asset folder. Files are read in place, never copied.
+2. **Switch language**: Settings → Interface language → 中文 or English. The change applies immediately and is stored in local `localStorage`, not in project files.
+3. **Switch theme / density**: Settings → Interface theme (paper / dark / plain) and Interface density (comfortable / compact).
+4. **Place nodes**: right-click empty canvas to open the node picker at that position, or choose a node from the left library and click the canvas. Shortcuts: `2` 2D level, `3` 3D model, `O` 3D level, `S` sprite.
+5. **Edit nodes**: double-click a node body or click Edit in its header. The window bar switches back to the canvas and back to the editor; drafts are kept.
+6. **Save**: `Ctrl/Cmd + S` saves to the project folder. The canvas goes to `canvas.gnote.json`; file-backed node content goes to `nodes/`. The status bar shows “saved to canvas”, “written to content file” or “local cache only”. If a source file changed externally, reopening the node asks what to do first.
+7. **Export**: the Export button or `Ctrl/Cmd + Shift + E`. Choose the scope (whole canvas / selection) and format: PNG (1×–3×), PDF (single A4-width page), SVG, Markdown, canvas JSON, ZIP, or native node formats. The export palette is independent of the UI theme, with a live preview.
+8. **Heading text**: `Shift + H` or the Heading node places a section title above nodes and images. It has no card border, just a translucent wash; double-click to edit in place (`Enter` for a new line, `Esc` to cancel, click empty space to commit). Size, background and alignment live in the inspector.
+9. **AI is optional**: Settings → AI assistant connects to a local Ollama or OpenAI-compatible endpoint. AI only writes proposals into the editor draft; nothing is written back until you save. Everything remains fully editable without AI.
 
-语言、主题、密度、AI Key 都是本机偏好；项目文件里只保存画布和节点内容。
+Language, theme, density and AI keys are local preferences. Project files contain only canvas and node content.
 
-## 开发
+## Development
 
 ```bash
 npm install
 npm run dev            # http://127.0.0.1:5173
-npm run build          # 类型检查 + 生产构建
-npm run test:mcp       # MCP 服务读写测试（13 条）
-npm run test:e2e       # Playwright：冒烟 + 标题文字 + 性能 + 3D 关卡 + 导出
-npm run desktop        # 构建后直接用 Electron 打开
-npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
+npm run build          # type-check + production build
+npm run test:mcp       # MCP server read/write tests (13)
+npm run test:e2e       # Playwright: smoke + headings + performance + 3D levels + export
+npm run desktop        # build, then open the Electron shell
+npm run desktop:dev    # run the Vite dev server, then open the Electron shell
 ```
 
-要求 Node 20+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
+Node 20+ is required. The browser build is best in Chrome / Edge because project folder access uses the File System Access API.
 
-### 端到端测试怎么跑起来的
+### How the end-to-end tests work
 
-无头浏览器没有系统文件夹选择器，`e2e/fixtures.ts` 会把 `examples/gamenote-design` 里的真实文件写进 OPFS，再把 `window.showDirectoryPicker` 换成直接返回这个目录。应用代码零改动，测试走的还是真实的文件句柄。
+Headless browsers have no system folder picker, so `e2e/fixtures.ts` writes the real files from `examples/gamenote-design` into OPFS and replaces `window.showDirectoryPicker` with a function that returns that directory. Application code is unchanged; tests still go through real file handles.
 
-- 第一次跑需要 `npx playwright install chromium`；本机已有缓存时会自动回退到缓存里的 Chromium（可用 `PLAYWRIGHT_CHROMIUM_PATH` 覆盖）。
-- 默认端口 5199，避免和正在跑的 dev server 抢 5173。
-- MCP 测试不依赖 SDK，直接 `node mcp/server.ts <临时项目>` 用 JSON-RPC 走 stdio，和真实客户端一致。
-- `e2e/performance.spec.ts` 会造一张 100 节点（90 便签 + 10 精灵）的画布：验证能打开、平移到空白处后不再渲染节点、保存后数据没被截断；一条验证精灵动画滚出视口后停止绘制、滚回来继续；还有一条确认 100 节点时打开导出面板不卡死、Markdown 导出包含全部便签。
-- `e2e/level3d.spec.ts` 覆盖 3D 关卡的加体块、保存写盘、刷新恢复、`.g3d.json` 导出再导入，以及预览滚出视口后停止绘制（数 `drawElements`）。
-- `e2e/export.spec.ts` 真的把七种格式下载下来再读：PNG 看文件头、PDF 看 `%PDF-`、ZIP 看 `PK`，Markdown 检查标题 / 来源 / 连线，JSON 再写回画布确认能原样打开；节点原生格式还验了清单和每个文件对得上。
+- The first run may need `npx playwright install chromium`; an existing cached Chromium is used automatically (override with `PLAYWRIGHT_CHROMIUM_PATH`).
+- The default port is 5199 so it does not fight a dev server on 5173.
+- MCP tests do not use an SDK: they run `node mcp/server.ts <temp project>` and speak JSON-RPC over stdio, like a real client.
+- `e2e/performance.spec.ts` builds a 100-node canvas (90 notes + 10 sprites) and checks opening, culling after panning away, uncorrupted saves, sprite animation stopping off-screen and resuming, and the export panel staying responsive.
+- `e2e/export.spec.ts` downloads all seven formats and inspects them: PNG header, `%PDF-`, `PK`, Markdown title / source / connections, and JSON round-trip back into a canvas; native format checks the manifest against every file.
 
-## 打包桌面版
+## Desktop builds
 
 ```bash
 npm run desktop:build
 ```
 
-国内网络如果卡在 Electron 下载，可以走镜像：
+If Electron downloads stall in mainland China, use a mirror:
 
 ```bash
 ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
@@ -86,20 +88,20 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 npm run desktop:build
 ```
 
-Linux 产物在 `release/`：
+Linux artifacts land in `release/`:
 
-- `GameNote-Studio-0.1.0-x86_64.AppImage`：单文件，直接运行。
-- `GameNote-Studio-0.1.0-amd64.deb`：Debian / Ubuntu 安装包。
-- `linux-unpacked/gamenote-studio`：免安装的目录版，适合快速排查。
+- `GameNote-Studio-0.1.0-x86_64.AppImage`: single file, run directly.
+- `GameNote-Studio-0.1.0-amd64.deb`: Debian / Ubuntu installer.
+- `linux-unpacked/gamenote-studio`: unpacked directory build for debugging.
 
-AppImage 第一次运行前需要加执行权限：
+AppImage needs the executable bit on first run:
 
 ```bash
 chmod +x release/GameNote-Studio-0.1.0-x86_64.AppImage
 ./release/GameNote-Studio-0.1.0-x86_64.AppImage
 ```
 
-如果系统没有 FUSE，可以用：
+Without FUSE:
 
 ```bash
 ./release/GameNote-Studio-0.1.0-x86_64.AppImage --appimage-extract-and-run
@@ -107,13 +109,13 @@ chmod +x release/GameNote-Studio-0.1.0-x86_64.AppImage
 
 ### Windows
 
-在 Linux 上交叉打包 Windows（需要 Wine），或者在 Windows 上直接运行：
+Cross-build from Linux (Wine may be required), or build on Windows:
 
 ```bash
 npm run desktop:build:win
 ```
 
-镜像下载：
+With the mirror:
 
 ```bash
 ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
@@ -121,150 +123,143 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 npm run desktop:build:win
 ```
 
-产物：
+Artifacts:
 
-- `GameNote-Studio-Setup-0.1.0-x64.exe`：安装版，可以改安装目录，创建桌面和开始菜单快捷方式。
-- `GameNote-Studio-0.1.0-x64.zip`：免安装版，解压后运行 `GameNoteStudio.exe`。
+- `GameNote-Studio-Setup-0.1.0-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
+- `GameNote-Studio-0.1.0-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
 
-安装包目前没有代码签名，Windows 第一次运行可能提示“Windows 已保护你的电脑”。点“更多信息”→“仍要运行”即可。
+The installers are not code-signed yet, so Windows may show “Windows protected your PC”. Choose More info → Run anyway.
 
-桌面版内部用 `127.0.0.1:47831` 加载本地资源，端口固定是为了让 IndexedDB 里记住的文件夹句柄在下次启动时还能恢复。只监听本机，不对外网开放。
+The desktop shell serves the built app from `127.0.0.1:47831`. The fixed port keeps folder handles stored in IndexedDB recoverable after a restart. It listens on localhost only.
 
-## 手动编辑节点
+## Manual editing
 
-双击节点正文、点节点头部的「编辑」，或在检查器里点对应入口，就能直接编辑。手动编辑和 AI 提案走同一条保存管线，最终都写回节点数据。
+Double-click a node body, click Edit in its header, or use the inspector to start editing. Manual edits and AI proposals share the same save pipeline.
 
-**全屏窗口**
+**Full-screen window**
 
-![全屏编辑器窗口](docs/screenshots/editor-window.jpg)
+![Full-screen editor window](docs/screenshots/editor-window.jpg)
 
-- 画布和编辑器是两种窗口：画布用节点预览快速浏览，真正编辑时进入全屏。
-- 顶部窗口条显示「画布」和所有已打开的编辑器；切换窗口不会丢掉编辑器里的草稿。
-- 关闭编辑器窗口会回到上一个窗口或画布。
+- Canvas and editor are separate windows: the canvas previews, the full-screen editor edits.
+- The window bar shows Canvas plus every open editor; switching does not drop drafts.
+- Closing an editor returns to the previous window or the canvas.
 
-**2D 关卡**
+**2D levels**
 
-![2D 关卡编辑器](docs/screenshots/level-editor.jpg)
+![2D level editor](docs/screenshots/level-editor.jpg)
 
-- 瓦片网格：拖动涂格子，Alt + 点击吸取角色。
-- 调色板：地面、平台、水域 / 信息、墙体、植被、重点 / 出生点、事件 / 记忆。
-- 工具：画笔、橡皮、填充、内部撤销 / 重做、清空。
-- 地图尺寸可改宽高；可以导出 `.glevel.json`，也可以直接写回 `level2d` 节点。
-- 节点数据保持 `{ label, rows, legend, ref }`，旧地图不需要迁移。
+- Tile grid: drag to paint, Alt-click to pick a character.
+- Palettes: ground, platform, water / info, wall, vegetation, accent / spawn, event / memory.
+- Tools: brush, eraser, fill, internal undo / redo, clear.
+- Change map width and height; export `.glevel.json` or write directly back to the `level2d` node.
+- Node data stays `{ label, rows, legend, ref }`, so old maps need no migration.
 
-**3D 关卡**
+**3D levels**
 
-![3D 关卡编辑器](docs/screenshots/scene-editor.jpg)
+![3D level editor](docs/screenshots/scene-editor.jpg)
 
-- 和「3D 模型」是两个节点：3D 模型只预览 GLB / glTF；3D 关卡是可编辑的体块场景。
-- 在设计阶段摆体块：方块、圆柱、圆锥、球体。
-- 拖拽轴移动 / 旋转 / 缩放，也可以在选中对象面板里直接输入位置、旋转、缩放数值。
-- 可以导入 `.glb` / `.gltf` 作为道具，对象列表支持选中和重命名。
-- 支持 0.5 格吸附、顶视 / 前视 / 45° 相机和聚焦；选中、复制、删除、换颜色和清空都可用。
-- 场景默认保存在节点里的 `scene` 数组；`.g3d.json` 只用于显式导入 / 导出。
-- 没有体块的空关卡也可以先创建，再双击进入编辑。
-- 旧版存在 `model3d.scene` 里的体块，打开时会自动迁移成 3D 关卡节点。
-- 这是 blockout（体块草图），不是建模、地形或物理系统。
+- Separate from 3D model nodes: models only preview GLB / glTF; 3D levels are editable blockouts.
+- Place boxes, cylinders, cones and spheres during design.
+- Move / rotate / scale with gizmos or type exact transform values.
+- Import `.glb` / `.gltf` props; select and rename objects in the list.
+- 0.5-grid snapping, top / front / 45° cameras, focus, duplicate, delete, recolor and clear.
+- Scenes live in the node's `scene` array; `.g3d.json` is only for explicit import / export.
+- Empty 3D levels can be created first and opened later.
+- Old `model3d.scene` blocks migrate automatically into 3D level nodes.
+- This is blockout, not modelling, terrain or physics.
 
-**2D 精灵动画**
+**Sprite animation**
 
-![精灵动画编辑器](docs/screenshots/sprite-editor.jpg)
+![Sprite editor](docs/screenshots/sprite-editor.jpg)
 
-- 节点上保留播放 / 暂停和换图，真正切帧、拆动作时点「编辑」进入全屏精灵编辑器。
-- 从「资源库」把项目里的 PNG 拖到精灵节点上，默认只存 `ref` 引用，不把 base64 复制进画布；节点和编辑器按需读取原文件。
-- 图集按「列数 × 行数」切分；导入图片后会按列数和当前行数自动算单帧宽高。引用方式和切帧参数见 [`docs/sprite-assets.md`](docs/sprite-assets.md)。
-- 一个动作取图集同一行的一段连续帧，可以建多个动作；多方向按行拆，例如「行走 · 下 / 左 / 右 / 上」。
-- 时间轴可以拖动、逐帧点选和前后切帧；空格播放 / 暂停，← → 切帧。
-- 每个动作单独设置起始帧、帧数、FPS 和循环；检查器里可以快速切换节点当前播放的动作。
-- 旧节点只有 `frames / fps / loop` 时，会自动折算成一个「默认动作」，不需要手动迁移。
-- 像素图用最近邻缩放，不会糊；动画在画布节点和编辑器里保持同一套动作数据。
+- The node keeps play / pause and image swapping; click Edit for the full-screen sprite editor.
+- Drag a PNG from the project library onto a sprite node. By default only a `ref` is stored, never base64 in the canvas; the node and editor read the original file on demand.
+- Sheets are split by columns × rows; after import, frame size is derived from columns and the current row count. See [`docs/sprite-assets.md`](docs/sprite-assets.md).
+- An animation takes a contiguous run of frames from one sheet row; multiple clips and directions are supported, e.g. Walk · down / left / right / up.
+- Scrub or click the timeline, step frames, play / pause with Space, step with ← →.
+- Each clip has start frame, frame count, FPS and loop; the inspector can switch the node's active clip.
+- Old nodes with only `frames / fps / loop` automatically become a “default” clip.
+- Nearest-neighbour scaling keeps pixels crisp; the canvas node and editor share the same clip data.
 
-![精灵动画与 3D 关卡节点](docs/screenshots/sprite-level3d.jpg)
+![Sprite and 3D level nodes](docs/screenshots/sprite-level3d.jpg)
 
-**结构化节点**
+**Structured nodes**
 
-![结构化节点编辑器](docs/screenshots/structured-editor.jpg)
+![Structured node editor](docs/screenshots/structured-editor.jpg)
 
-- 流程、对话、技能树、世界地图、时间线、循环 / 关系 / 架构 / 状态机 / ERD / 用户流程 / 组件树、角色卡、任务卡、物品卡、用户故事、API、测试用例和自定义模组，共用同一套三栏编辑器。
-- 左侧是条目列表：可以搜索、拖拽排序、用 `Alt + ↑↓` 调整顺序、`Delete` 删除；中间的预览会随修改实时更新，右侧只显示当前条目的字段。
-- 新增、删除和排序都进入编辑器草稿；`Ctrl/Cmd + Z` / `Ctrl/Cmd + Y` 只撤销编辑器里的修改，保存后才写回画布。
-- 保存前会校验必填、数值范围和引用关系；出错时点错误项会跳到具体条目和字段，不会只弹一个笼统的“保存失败”。
-- 数据表仍是专用表格编辑器，数值曲线仍是曲线编辑器；其余结构化节点都不再各写一套弹窗。
-- 旧画布缺字段时会在读取时补空数组，打开不会白屏。
+- Flows, dialogue, skill trees, world maps, timelines, loops / relations / architecture / state machines / ERDs / user flows / component trees, character / quest / item cards, user stories, APIs, test cases and custom modules share one three-column editor.
+- Left: searchable, drag-sortable entries; `Alt + ↑↓` moves an entry, `Delete` removes it. The middle preview updates live; the right side shows only the current entry's fields.
+- Add, delete and reorder stay in the editor draft; `Ctrl/Cmd + Z` / `Ctrl/Cmd + Y` only affect the editor until you save.
+- Validation checks required fields, numeric ranges and references. Clicking an error jumps to the exact entry and field instead of showing a vague “save failed”.
+- Data tables and numeric curves keep their dedicated editors; every other structured node uses this shared shell.
+- Missing fields in old canvases are filled with empty arrays on read, so nothing opens blank.
 
-## 字体
+## Fonts
 
-界面手写体使用 [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile)，通过 `@fontsource/zcool-kuaile` 随应用本地分发，许可证是 SIL Open Font License 1.1。许可证全文在 [`public/licenses/OFL-ZCOOL-KuaiLe.txt`](public/licenses/OFL-ZCOOL-KuaiLe.txt)。
+The handwritten UI face is [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile), distributed locally through `@fontsource/zcool-kuaile` under the SIL Open Font License 1.1. The full license is at [`public/licenses/OFL-ZCOOL-KuaiLe.txt`](public/licenses/OFL-ZCOOL-KuaiLe.txt).
 
-`Noto Serif SC` 只作为系统字体回退名写在 CSS 里，仓库和安装包里都不包含这份字体文件；如果系统没有，就继续用宋体 / 系统衬线字体。应用没有引用任何需要额外授权的商业字体。
+`Noto Serif SC` is only listed as a system font fallback in CSS; neither the repository nor the installers include that font file. No commercial fonts are bundled.
 
-## 项目文件夹与内容存储
+## Project folders and content storage
 
-顶栏「新建项目」会先问项目名，再让你选一个父文件夹；应用在里面创建同名子文件夹，写入空白 `canvas.gnote.json` 和一份 `README.md`，然后直接打开。想接入现成工程时，用顶栏「管理」→「接入文件夹」选择一个游戏工程、代码仓库或素材文件夹；应用只读取文件夹内容，不复制资源。
+New project asks for a name, then a parent folder. GameNote creates the child folder, writes an empty `canvas.gnote.json` and a `README.md`, and opens it. To connect an existing project, use Project → Connect folder and pick a game project, repository or asset folder; files are read in place.
 
-每个文件夹会被当成一个独立项目：有自己的画布、子画布和本地快照。再接入第二个文件夹不会把两个项目的节点合并到一起，资源面板顶部会用分界线分开它们。
+Every folder is an independent project with its own canvas, child canvases and local cache. Connecting a second folder never merges nodes; the asset panel separates them.
 
-![项目管理：新建设计项目与接入已有文件夹](docs/screenshots/project-manager.jpg)
+![Project manager](docs/screenshots/project-manager.jpg)
 
-顶栏「设置」里可以统一管理：
+Settings manages:
 
-- 节点内容文件化开关
-- 布局锁、思维导图序号和默认形式
-- 连线默认样式
-- 后续 AI 助手入口
+- content-file toggle for nodes
+- layout lock, mind-map numbering and default layout
+- default connection style
+- AI assistant configuration
 
-文件化开启时：
+With content files enabled:
 
-```
-项目文件夹/
-├── canvas.gnote.json     # 画布：布局、连线、节点引用
-├── canvases/*.gnote.json # 多画布
+```text
+project/
+├── canvas.gnote.json     # layout, connections, node refs
+├── canvases/*.gnote.json # extra canvases
 └── nodes/
-    ├── <节点 id>.md      # 文本 / 便签 / Markdown
-    └── <节点 id>.json    # 设计节点的结构化数据
+    ├── <node id>.md      # text / notes / Markdown
+    └── <node id>.json    # structured design nodes
 ```
 
-单个节点可以在右侧检查器「存储」里选择「内容存为独立文件」，或点「跟随全局」。媒体节点始终引用项目里的原文件。
+Each node can choose “store content as a separate file” or “follow global” in the inspector's Storage section. Media nodes always reference the original file in the project.
 
-## 示例项目
+## Examples
 
-仓库里的 `examples/` 放着两个可以直接打开的示例：
+`examples/` contains two projects you can open directly:
 
-- `examples/gamenote-design/`：游戏手记自己的设计工程，首次接入会自动生成「自举设计」总览；里面带一张 168×24 的精灵图集（`assets/images/sprite-walk.png`，CC0「Generic RPG Pack」，第 0 格待机、1–6 格跑步）和一份 3D 体块草图（`levels/体块草图.g3d.json`）作为新节点示例。
-- 下一阶段 P2-4 桌面版与 P3 节点包的路线写在 [`examples/gamenote-design/docs/开发路线.md`](examples/gamenote-design/docs/开发路线.md)；节点包的产品设计见 [`examples/gamenote-design/docs/节点包.md`](examples/gamenote-design/docs/节点包.md)。这两份文档也会作为节点出现在自举画布上。
-- `examples/game-design-sample/`：对象层、结构层、软件设计层三张子画布，覆盖游戏和软件设计节点。
+- `examples/gamenote-design/`: GameNote's own design project. Connecting it generates the “self-bootstrap design” overview, including a 168×24 sprite sheet (`assets/images/sprite-walk.png`, CC0 “Generic RPG Pack”; frame 0 idle, 1–6 run) and a 3D blockout (`levels/体块草图.g3d.json`).
+- The P2-4 desktop and P3 node-pack roadmap lives in [`examples/gamenote-design/docs/开发路线.md`](examples/gamenote-design/docs/开发路线.md); the node-pack product design is in [`examples/gamenote-design/docs/节点包.md`](examples/gamenote-design/docs/节点包.md). Both also appear as nodes on the self-bootstrap canvas.
+- `examples/game-design-sample/`: three child canvases covering object, structure and software design layers.
 
-两个文件夹都可以直接用「接入文件夹」打开，也可以双击里面的 `canvas.gnote.json`。
-示例只读取、不复制，里面的文件就是普通文件，可以直接用编辑器改。
+Both folders can be connected with “Connect folder”, or opened by their `canvas.gnote.json`. Examples are read in place; the files are ordinary files you can edit with any tool.
 
-## MCP：让其他 AI 软件直接读写项目
+## MCP: let other AI tools read and write a project
 
-仓库里带一个本地 MCP 服务，Claude Desktop、Cursor、VS Code 等 MCP 客户端可以直接读取和修改项目文件，而不需要打开游戏手记。
+The repo includes a local MCP server so Claude Desktop, Cursor, VS Code and other MCP clients can read and modify project files without opening GameNote.
 
 ```bash
 npm run mcp -- /path/to/project
 ```
 
-它只操作 `canvas.gnote.json`、`canvases/*.gnote.json` 和 `nodes/*.md|json`，支持列出画布、读写节点、创建 / 更新 / 删除节点、连线、搜索，以及查看 33 种节点的示例数据。完整配置见 [`mcp/README.md`](mcp/README.md)。
+It only touches `canvas.gnote.json`, `canvases/*.gnote.json` and `nodes/*.md|json`, and supports listing canvases, reading / writing nodes, creating / updating / deleting nodes, connections, search and sample data for all 33 node types. See [`mcp/README.md`](mcp/README.md) for full configuration.
 
-## 支持 / Support
+## Support
 
-如果游戏手记对你的设计工作有帮助，可以在爱发电支持这个项目：
-
-<https://ifdian.net/a/2594dianran>
-
-赞助会用于签名证书、素材授权、文档和示例的持续维护。项目会一直保持开源，MIT 许可不会改变。
-
-If GameNote Studio helps your work, you can support it on 爱发电 (Afdian):
+If GameNote Studio helps your work, you can support the project on 爱发电 (Afdian):
 
 <https://ifdian.net/a/2594dianran>
 
 Sponsorship covers code-signing certificates, licensed assets, and ongoing docs and examples. The project stays open source under MIT.
 
-## 技术栈
+## Tech stack
 
 React 19 · TypeScript 7 · Vite 8 · React Flow (`@xyflow/react`) · Three.js · lucide-react · Electron · electron-builder
 
-## 许可证
+## License
 
 [MIT License](LICENSE) © 2026 GameNote Studio

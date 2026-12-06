@@ -10,6 +10,7 @@ test.describe('桌面菜单与文件关联', () => {
     await page.addInitScript(() => {
       const menuListeners = new Set<(command: string) => void>();
       const fileListeners = new Set<(request: unknown) => void>();
+      const savedExports: string[] = [];
       const target = window as unknown as {
         gamenote: unknown;
         __gamenoteDesktop: unknown;
@@ -26,8 +27,22 @@ test.describe('桌面菜单与文件关联', () => {
           return () => fileListeners.delete(callback);
         },
         setMenuLanguage() {},
+        saveExport(payload: { fileName: string }) {
+          savedExports.push(payload.fileName);
+          return Promise.resolve({
+            canceled: false,
+            path: `/tmp/gamenote-export/${payload.fileName}`,
+          });
+        },
+        getAppInfo() {
+          return Promise.resolve({ version: '0.1.0', platform: 'linux' });
+        },
+        openExternal() {
+          return Promise.resolve(true);
+        },
       };
       target.__gamenoteDesktop = {
+        savedExports,
         emitMenu(command: string) {
           for (const callback of menuListeners) callback(command);
         },
@@ -82,6 +97,53 @@ test.describe('桌面菜单与文件关联', () => {
 
     await expect(page.locator('.react-flow__node')).toHaveCount(16);
     await expect(page.locator('.toast')).toHaveCount(0);
+  });
+
+  test('更新偏好持久化', async ({ page }) => {
+    await openSampleProject(page);
+    await page.getByTitle('打开设置').click();
+    await expect(page.locator('.settings-panel')).toBeVisible();
+
+    const toggle = page
+      .locator('.setting-row')
+      .filter({ hasText: '自动检查更新' })
+      .locator('input');
+    await expect(toggle).toBeChecked();
+    await toggle.uncheck();
+    await page.getByRole('button', { name: '测试版', exact: true }).click();
+    await expect(page.getByText('v0.1.0')).toBeVisible();
+
+    await page.getByTitle('关闭设置').click();
+    await page.reload();
+    await page.getByTitle('打开设置').click();
+    await expect(
+      page
+        .locator('.setting-row')
+        .filter({ hasText: '自动检查更新' })
+        .locator('input'),
+    ).not.toBeChecked();
+    await expect(
+      page.getByRole('button', { name: '测试版', exact: true }),
+    ).toHaveClass(/active/);
+  });
+
+  test('桌面端导出走原生保存对话框', async ({ page }) => {
+    await openSampleProject(page);
+    await page.getByTitle(/导出画布/).click();
+    await expect(page.locator('.export-panel')).toBeVisible();
+    await page.locator('.export-format', { hasText: 'PNG' }).click();
+    await page.locator('.export-actions .primary-button').click();
+    await expect(page.locator('.export-panel')).toHaveCount(0);
+
+    const saved = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __gamenoteDesktop: { savedExports: string[] };
+          }
+        ).__gamenoteDesktop.savedExports,
+    );
+    expect(saved.some((name) => name.endsWith('.png'))).toBe(true);
   });
 
   test('未知文件夹唤起的画布会提示先接入项目', async ({ page }) => {    await openSampleProject(page);

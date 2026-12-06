@@ -34,8 +34,8 @@ import {
   buildNodeExport,
   buildNodeMarkdown,
   buildZip,
-  downloadBlob,
-  downloadText,
+  saveBlob,
+  saveText,
   layoutNodes,
   nodeFileBase,
   sanitizeFileName,
@@ -293,40 +293,56 @@ export function ExportPanel({
       const count = scopedNodes.length;
       switch (format) {
         case 'svg': {
-          downloadText(`${baseName}.svg`, svg, 'image/svg+xml;charset=utf-8');
+          if (
+            !(await saveText(
+              `${baseName}.svg`,
+              svg,
+              'image/svg+xml;charset=utf-8',
+            ))
+          ) {
+            return;
+          }
           onDone(t('已导出 SVG · {count} 个节点', { count }));
           break;
         }
         case 'png': {
           const blob = await svgToPngBlob(svg, scale);
-          downloadBlob(`${baseName}.png`, blob);
+          if (!(await saveBlob(`${baseName}.png`, blob))) return;
           onDone(t('已导出 PNG · {count} 个节点', { count }));
           break;
         }
         case 'pdf': {
           const blob = await svgToPdfBlob(svg);
-          downloadBlob(`${baseName}.pdf`, blob);
+          if (!(await saveBlob(`${baseName}.pdf`, blob))) return;
           onDone(t('已导出 PDF · {count} 个节点', { count }));
           break;
         }
         case 'md': {
-          downloadText(
-            `${baseName}.md`,
-            buildCanvasMarkdown(title, scopedNodes, scopedEdges, {
-              project: projectName,
-              canvasPath,
-            }),
-            'text/markdown;charset=utf-8',
-          );
+          if (
+            !(await saveText(
+              `${baseName}.md`,
+              buildCanvasMarkdown(title, scopedNodes, scopedEdges, {
+                project: projectName,
+                canvasPath,
+              }),
+              'text/markdown;charset=utf-8',
+            ))
+          ) {
+            return;
+          }
           onDone(t('已导出 Markdown · {count} 个节点', { count }));
           break;
         }
         case 'json': {
-          downloadText(
-            `${baseName}.gnote.json`,
-            `${JSON.stringify(canvasPayload(), null, 2)}\n`,
-            'application/json',
-          );
+          if (
+            !(await saveText(
+              `${baseName}.gnote.json`,
+              `${JSON.stringify(canvasPayload(), null, 2)}\n`,
+              'application/json',
+            ))
+          ) {
+            return;
+          }
           onDone(t('已导出画布 JSON · {count} 个节点', { count }));
           break;
         }
@@ -359,17 +375,21 @@ export function ExportPanel({
           ];
           // 只有一个节点时直接给单个文件，不用让人解压。
           if (built.length === 1) {
-            downloadText(
-              `${built[0].base}.${built[0].ext}`,
-              built[0].text,
-              built[0].path.endsWith('.json')
-                ? 'application/json'
-                : 'text/markdown;charset=utf-8',
-            );
+            if (
+              !(await saveText(
+                `${built[0].base}.${built[0].ext}`,
+                built[0].text,
+                built[0].path.endsWith('.json')
+                  ? 'application/json'
+                  : 'text/markdown;charset=utf-8',
+              ))
+            ) {
+              return;
+            }
             onDone(t('已导出 1 个节点（{ext}）', { ext: built[0].path.split('.').slice(1).join('.') }));
             break;
           }
-          downloadBlob(`${baseName}.zip`, buildZip(entries));
+          if (!(await saveBlob(`${baseName}.zip`, buildZip(entries)))) return;
           onDone(
             t('已导出 {count} 个节点，按原生格式各一份', {
               count: built.length,
@@ -395,7 +415,7 @@ export function ExportPanel({
               text: buildNodeMarkdown(node),
             })),
           ];
-          downloadBlob(`${baseName}.zip`, buildZip(entries));
+          if (!(await saveBlob(`${baseName}.zip`, buildZip(entries)))) return;
           onDone(
             t('已打包 ZIP · {count} 个节点各一份 Markdown', { count }),
           );

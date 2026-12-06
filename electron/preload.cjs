@@ -26,4 +26,13 @@ contextBridge.exposeInMainWorld('gamenote', {
       language === 'en' ? 'en' : 'zh',
     );
   },
+  saveExport(payload) {
+    return ipcRenderer.invoke('gamenote:save-export', payload);
+  },
+  getAppInfo() {
+    return ipcRenderer.invoke('gamenote:app-info');
+  },
+  openExternal(url) {
+    return ipcRenderer.invoke('gamenote:open-external', url);
+  },
 });

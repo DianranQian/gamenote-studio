@@ -121,6 +121,17 @@ import {
   recentProjectMap,
 } from './lib/recent-projects';
 import {
+  clearRecovery,
+  markRecovery,
+  readRecovery,
+  type RecoveryInfo,
+} from './lib/recovery';
+import {
+  loadUpdatePrefs,
+  saveUpdatePrefs,
+  type UpdatePrefs,
+} from './lib/update-prefs';
+import {
   onDesktopMenuCommand,
   onDesktopOpenProjectFile,
   syncDesktopMenuLanguage,
@@ -223,6 +234,10 @@ const STORAGE_KEY = 'gamenote-studio.workspace.v2';
 /** 旧版把所有项目画布塞进一个键；保留它只用于一次性迁移。 */
 const LEGACY_PROJECT_WORKSPACES_KEY = 'gamenote-studio.project-workspaces.v1';
 const PROJECT_WORKSPACE_PREFIX = 'gamenote-studio.workspace.project.';
+/** 每个项目保留一份上一分钟的缓存，主缓存损坏时还能退回来。 */
+const WORKSPACE_SNAPSHOT_PREFIX = 'gamenote-studio.workspace.snapshot.';
+const SNAPSHOT_INTERVAL = 60_000;
+let lastSnapshotAt = 0;
 const ACTIVE_PROJECT_KEY = 'gamenote-studio.active-project';
 const SCRATCH_PROJECT = '__scratch';
 
@@ -391,6 +406,10 @@ function projectWorkspaceKey(id: string): string {
     : `${PROJECT_WORKSPACE_PREFIX}${id}`;
 }
 
+function workspaceSnapshotKey(id: string): string {
+  return `${WORKSPACE_SNAPSHOT_PREFIX}${id}`;
+}
+
 /** 读取旧版合集键，只为把已有项目画布迁移到各自的键。 */
 function readLegacyProjectWorkspaces(): Record<string, WorkspaceSnapshot> {
   try {
@@ -416,18 +435,29 @@ function loadInitialWorkspace(): WorkspaceSnapshot | null {
       localStorage.getItem(projectWorkspaceKey(activeId)),
     );
     if (own) return own;
+    const backup = parseWorkspace(
+      localStorage.getItem(workspaceSnapshotKey(activeId)),
+    );
+    if (backup) return backup;
     const legacy = readLegacyProjectWorkspaces()[activeId];
     if (legacy) return legacy;
     // 升级前的全局画布，归给当时记下的活动项目。
     return parseWorkspace(localStorage.getItem(STORAGE_KEY));
   }
-  return parseWorkspace(localStorage.getItem(STORAGE_KEY));
+  return (
+    parseWorkspace(localStorage.getItem(STORAGE_KEY)) ??
+    parseWorkspace(localStorage.getItem(workspaceSnapshotKey(SCRATCH_PROJECT)))
+  );
 }
 
 function readProjectWorkspace(id: string | null): WorkspaceSnapshot | null {
   if (!id) return null;
   const own = parseWorkspace(localStorage.getItem(projectWorkspaceKey(id)));
   if (own) return own;
+  const backup = parseWorkspace(
+    localStorage.getItem(workspaceSnapshotKey(id)),
+  );
+  if (backup) return backup;
   const legacy = readLegacyProjectWorkspaces()[id];
   if (legacy) {
     try {
@@ -443,6 +473,7 @@ function readProjectWorkspace(id: string | null): WorkspaceSnapshot | null {
 function deleteProjectWorkspace(id: string): void {
   try {
     localStorage.removeItem(projectWorkspaceKey(id));
+    localStorage.removeItem(workspaceSnapshotKey(id));
     const legacy = readLegacyProjectWorkspaces();
     if (id in legacy) {
       delete legacy[id];
@@ -467,12 +498,28 @@ function writeWorkspaceCache(
   activeProjectId: string | null,
 ): void {
   const serialized = serializeWorkspace(nodes, edges, routes);
+  const key = activeProjectId
+    ? projectWorkspaceKey(activeProjectId)
+    : STORAGE_KEY;
+  // 每分钟留一份上一版缓存；主缓存写坏或被清空时可以退回来。
+  try {
+    const previous = localStorage.getItem(key);
+    if (previous && Date.now() - lastSnapshotAt > SNAPSHOT_INTERVAL) {
+      localStorage.setItem(
+        workspaceSnapshotKey(activeProjectId ?? SCRATCH_PROJECT),
+        previous,
+      );
+      lastSnapshotAt = Date.now();
+    }
+  } catch {
+    // 快照失败不影响主缓存。
+  }
   if (activeProjectId) {
-    localStorage.setItem(projectWorkspaceKey(activeProjectId), serialized);
+    localStorage.setItem(key, serialized);
     localStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId);
     return;
   }
-  localStorage.setItem(STORAGE_KEY, serialized);
+  localStorage.setItem(key, serialized);
 }
 
 function hydratePatch(payload: AssetPayload): Record<string, unknown> | null {
@@ -928,6 +975,10 @@ export default function Workspace() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() =>
     localStorage.getItem(ACTIVE_PROJECT_KEY),
   );
+  const [recovery, setRecovery] = useState<RecoveryInfo | null>(() => {
+    const id = localStorage.getItem(ACTIVE_PROJECT_KEY);
+    return id ? readRecovery(id) : null;
+  });
   const [projectOpen, setProjectOpen] = useState(
     () => window.innerWidth >= 1180,
   );
@@ -941,6 +992,9 @@ export default function Workspace() {
   const [uiDensity, setUiDensity] = useState<UiDensity>(loadUiDensity);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
+  const [updatePrefs, setUpdatePrefs] = useState<UpdatePrefs>(() =>
+    loadUpdatePrefs(),
+  );
   const [mcpOpen, setMcpOpen] = useState(false);
   const [mcpAutoSync, setMcpAutoSync] = useState(
     () => localStorage.getItem('gamenote-studio.mcp-auto-sync') === '1',
@@ -1422,6 +1476,13 @@ export default function Workspace() {
     const timer = window.setTimeout(() => {
       try {
         writeWorkspaceCache(nodes, edges, routeStack, activeProjectId);
+        if (!diskCleanRef.current && activeProjectId) {
+          markRecovery(activeProjectId, {
+            updatedAt: Date.now(),
+            canvasPath,
+            canvasTitle: currentCanvasTitle,
+          });
+        }
         setIsSaved(true);
         setSaveError(false);
       } catch {
@@ -1436,6 +1497,7 @@ export default function Workspace() {
     routeStack,
     activeProjectId,
     canvasPath,
+    currentCanvasTitle,
     setCanvasDirtyFlag,
   ]);
 
@@ -1886,6 +1948,8 @@ export default function Workspace() {
 
         diskCleanRef.current = true;
         lastSavedSnapshotRef.current = { nodes, edges };
+        clearRecovery(project.id);
+        setRecovery(null);
         setCanvasDirtyFlag(canvasPath, false);
         setSaveTarget(lastWriteHadContentRef.current ? 'content' : 'canvas');
         setIsSaved(true);
@@ -2018,6 +2082,8 @@ export default function Workspace() {
       setEdges(nextEdges);
       diskCleanRef.current = true;
       externalLoadRef.current = false;
+      clearRecovery(activeProjectId);
+      setRecovery(null);
       setSaveTarget('canvas');
       setIsSaved(true);
       setSaveError(false);
@@ -2034,6 +2100,7 @@ export default function Workspace() {
       setMcpLastSyncAt(syncTimeLabel());
     },
     [
+      activeProjectId,
       canvasPath,
       resetCanvasHistory,
       setCanvasDirtyFlag,
@@ -3061,6 +3128,7 @@ export default function Workspace() {
       const remaining = projects.filter((entry) => entry.id !== id);
       setProjects(remaining);
       deleteProjectWorkspace(id);
+      clearRecovery(id);
       void deleteFolderHandle(id).catch(() => undefined);
       setRecentProjects(forgetRecentProject(id));
 
@@ -4807,6 +4875,30 @@ export default function Workspace() {
     showToast,
   ]);
 
+  /** 丢弃本机缓存里的未保存改动，重新读取项目里的画布。 */
+  const discardRecovery = useCallback(async () => {
+    if (!activeProject || !canvasEntry) {
+      showToast(t('先授权项目，才能重新读取磁盘上的画布'));
+      return;
+    }
+    if (
+      !window.confirm(
+        t('丢弃上次未保存的改动，重新读取项目里的画布？'),
+      )
+    ) {
+      return;
+    }
+    clearRecovery(activeProjectId);
+    setRecovery(null);
+    await reloadCanvasFromDisk({ confirm: false });
+  }, [
+    activeProject,
+    canvasEntry,
+    activeProjectId,
+    reloadCanvasFromDisk,
+    showToast,
+  ]);
+
   const generateFromProject = useCallback(
     async (projectId?: string) => {
       const target = projects.find(
@@ -5909,6 +6001,44 @@ export default function Workspace() {
         </button>
       </header>
 
+      {recovery && (
+        <div className="recovery-banner" role="status">
+          <span className="recovery-icon" aria-hidden>
+            <RefreshCw size={14} />
+          </span>
+          <div className="recovery-copy">
+            <strong>{t('已恢复上次未保存的画布改动')}</strong>
+            <small>
+              {t('{time} · 还没写进项目文件夹，保存后才会覆盖磁盘上的画布。', {
+                time: new Date(recovery.updatedAt).toLocaleString(),
+              })}
+            </small>
+          </div>
+          <div className="recovery-actions">
+            <button
+              className="ghost-button"
+              onClick={() => setRecovery(null)}
+            >
+              {t('保留在本机')}
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => void saveNow()}
+            >
+              {t('保存到项目')}
+            </button>
+            <button
+              className="icon-button slim"
+              onClick={() => void discardRecovery()}
+              title={t('丢弃改动')}
+              aria-label={t('丢弃改动')}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="body">
         <aside className="toolrail">
           <div className="tool-group">
@@ -6653,6 +6783,14 @@ export default function Workspace() {
             const next = { ...aiConfig, ...patch };
             setAiConfig(next);
             saveAiConfig(next);
+          }}
+          updatePrefs={updatePrefs}
+          onChangeUpdatePrefs={(patch) => {
+            setUpdatePrefs((current) => {
+              const next = { ...current, ...patch };
+              saveUpdatePrefs(next);
+              return next;
+            });
           }}
         />
       )}

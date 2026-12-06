@@ -135,6 +135,113 @@ function sendMenuCommand(command) {
   target.webContents.send('gamenote:menu-command', command);
 }
 
+/* ------------------------------------------------------------------ */
+/* 导出保存：记住上次导出目录，下次直接落在同一处。                     */
+/* ------------------------------------------------------------------ */
+
+let exportPrefsCache = null;
+
+function exportPrefsFile() {
+  return path.join(app.getPath('userData'), 'export-prefs.json');
+}
+
+async function readExportPrefs() {
+  if (exportPrefsCache) return exportPrefsCache;
+  try {
+    const raw = await fsp.readFile(exportPrefsFile(), 'utf8');
+    const parsed = JSON.parse(raw);
+    exportPrefsCache = {
+      lastDir:
+        parsed && typeof parsed.lastDir === 'string' ? parsed.lastDir : '',
+    };
+  } catch {
+    exportPrefsCache = { lastDir: '' };
+  }
+  return exportPrefsCache;
+}
+
+async function rememberExportDir(dir) {
+  exportPrefsCache = { lastDir: dir };
+  try {
+    await fsp.mkdir(path.dirname(exportPrefsFile()), { recursive: true });
+    await fsp.writeFile(
+      exportPrefsFile(),
+      `${JSON.stringify(exportPrefsCache, null, 2)}\n`,
+      'utf8',
+    );
+  } catch {
+    // 记不住目录不影响这次导出，下次退回下载目录。
+  }
+}
+
+/** 只把扩展名作为保存过滤器，避免出现奇怪的复合后缀。 */
+function exportFilter(fileName) {
+  const ext = path.extname(fileName).slice(1).toLowerCase();
+  if (!ext) return [];
+  return [{ name: ext.toUpperCase(), extensions: [ext] }];
+}
+
+function safeExportName(fileName) {
+  const base = path.basename(typeof fileName === 'string' ? fileName : '');
+  const cleaned = base.replace(/[\\/:*?"<>|]+/g, '-').trim();
+  return cleaned || 'export.bin';
+}
+
+function saveExportHandlers() {
+  ipcMain.handle('gamenote:save-export', async (event, payload) => {
+    try {
+      const fileName = safeExportName(payload?.fileName);
+      const data = payload?.data;
+      let buffer;
+      if (data instanceof ArrayBuffer) {
+        buffer = Buffer.from(data);
+      } else if (ArrayBuffer.isView(data)) {
+        buffer = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+      } else {
+        return { canceled: false, error: 'invalid-data' };
+      }
+
+      const prefs = await readExportPrefs();
+      const fallbackDir = app.getPath('downloads') || app.getPath('home');
+      const baseDir =
+        prefs.lastDir && fs.existsSync(prefs.lastDir)
+          ? prefs.lastDir
+          : fallbackDir;
+      const owner = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+      const dialogOptions = {
+        title: '保存导出文件',
+        defaultPath: path.join(baseDir, fileName),
+        filters: exportFilter(fileName),
+      };
+      const result = owner
+        ? await dialog.showSaveDialog(owner, dialogOptions)
+        : await dialog.showSaveDialog(dialogOptions);
+      if (result.canceled || !result.filePath) {
+        return { canceled: true };
+      }
+      await fsp.writeFile(result.filePath, buffer);
+      await rememberExportDir(path.dirname(result.filePath));
+      return { canceled: false, path: result.filePath };
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
+
+  ipcMain.handle('gamenote:app-info', () => ({
+    version: app.getVersion(),
+    platform: process.platform,
+  }));
+
+  ipcMain.handle('gamenote:open-external', async (_event, url) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
+    await shell.openExternal(url);
+    return true;
+  });
+}
+
 function buildApplicationMenu() {
   const template = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
@@ -482,6 +589,7 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('studio.gamenote.app');
     configureSession(session.defaultSession);
     buildApplicationMenu();
+    saveExportHandlers();
 
     ipcMain.on('gamenote:set-menu-language', (_event, language) => {
       const next = language === 'en' ? 'en' : 'zh';

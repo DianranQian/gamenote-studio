@@ -29,6 +29,17 @@ export type DesktopOpenProjectFile = {
   name: string;
 };
 
+type DesktopSaveResult = {
+  canceled: boolean;
+  path?: string;
+  error?: string;
+};
+
+type DesktopAppInfo = {
+  version: string;
+  platform: string;
+};
+
 type DesktopBridge = {
   isDesktop: true;
   platform: string;
@@ -39,6 +50,13 @@ type DesktopBridge = {
     callback: (request: DesktopOpenProjectFile) => void,
   ) => () => void;
   setMenuLanguage?: (language: Language) => void;
+  saveExport?: (payload: {
+    fileName: string;
+    data: ArrayBuffer;
+    mime?: string;
+  }) => Promise<DesktopSaveResult>;
+  getAppInfo?: () => Promise<DesktopAppInfo>;
+  openExternal?: (url: string) => Promise<boolean>;
 };
 
 declare global {
@@ -80,4 +98,43 @@ export function onDesktopOpenProjectFile(
   const bridge = window.gamenote;
   if (!bridge?.onOpenProjectFile) return () => {};
   return bridge.onOpenProjectFile(callback);
+}
+
+/** 桌面端把导出文件交给原生保存对话框；没有桥接时返回 null。 */
+export async function desktopSaveExport(
+  fileName: string,
+  blob: Blob,
+): Promise<DesktopSaveResult | null> {
+  if (typeof window === 'undefined') return null;
+  const bridge = window.gamenote;
+  if (!bridge?.saveExport) return null;
+  return bridge.saveExport({
+    fileName,
+    data: await blob.arrayBuffer(),
+    mime: blob.type,
+  });
+}
+
+/** 读取桌面壳版本；Web 端返回 null。 */
+export async function desktopAppInfo(): Promise<DesktopAppInfo | null> {
+  if (typeof window === 'undefined') return null;
+  const bridge = window.gamenote;
+  if (!bridge?.getAppInfo) return null;
+  try {
+    return await bridge.getAppInfo();
+  } catch {
+    return null;
+  }
+}
+
+/** 用系统浏览器打开链接；Web 端返回 false。 */
+export async function desktopOpenExternal(url: string): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const bridge = window.gamenote;
+  if (!bridge?.openExternal) return false;
+  try {
+    return await bridge.openExternal(url);
+  } catch {
+    return false;
+  }
 }

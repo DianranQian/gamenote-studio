@@ -82,6 +82,16 @@ const EN: Record<string, string> = {
   '生成画布': 'Generate canvas',
   '文件化': 'File-backed',
   '保存到项目文件夹': 'Save to project folder',
+  '已恢复上次未保存的画布改动': 'Recovered unsaved canvas changes',
+  '{time} · 还没写进项目文件夹，保存后才会覆盖磁盘上的画布。':
+    '{time} · Not written to the project folder yet. Save to update the canvas on disk.',
+  '保存到项目': 'Save to project',
+  '保留在本机': 'Keep locally',
+  '丢弃改动': 'Discard changes',
+  '先授权项目，才能重新读取磁盘上的画布':
+    'Authorize the project first to reload the canvas from disk.',
+  '丢弃上次未保存的改动，重新读取项目里的画布？':
+    'Discard the unsaved changes and reload the canvas from the project?',
   '清空当前画布': 'Clear current canvas',
   '导出画布：PNG / PDF / SVG / Markdown / JSON / ZIP':
     'Export canvas: PNG / PDF / SVG / Markdown / JSON / ZIP',
@@ -433,6 +443,22 @@ const EN: Record<string, string> = {
     'Preferences are stored locally and never written into your project.',
   '关闭设置': 'Close settings',
   '内容存储': 'Content storage',
+  '桌面与更新': 'Desktop & updates',
+  '先保存开关与发布源；真正的安装器更新后续接入。':
+    'Saves the toggle and release source; installer updates come later.',
+  '自动检查更新': 'Check for updates automatically',
+  '保留给安装器更新；目前只记住偏好，不会联网检查。':
+    'Reserved for installer updates; for now it only remembers the preference and does not check online.',
+  '更新通道': 'Update channel',
+  '发布源': 'Release source',
+  '默认 GitHub Releases': 'GitHub Releases by default',
+  '稳定版': 'Stable',
+  '测试版': 'Beta',
+  '只跟进正式发布的版本': 'Only follow stable releases',
+  '愿意更早试用新功能': 'Try new features earlier',
+  '当前版本': 'Current version',
+  '浏览器版': 'Browser build',
+  '打开发布页': 'Open releases page',
   '决定节点内容写在画布文件里，还是独立成文件。':
     'Choose whether node content lives in the canvas file or in separate files.',
   '节点内容文件化': 'File-ize node content',

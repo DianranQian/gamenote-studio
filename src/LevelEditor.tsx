@@ -16,6 +16,7 @@ import { AiDraftPanel } from './AiDraftPanel';
 import { EditorShell } from './EditorShell';
 import type { AiConfig } from './lib/ai';
 import { useI18n } from './lib/i18n';
+import { saveBlob } from './lib/export';
 import {
   charForRole,
   floodFillRows,
@@ -317,12 +318,10 @@ export function LevelEditor({
     const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
       type: 'application/json',
     });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${(label || 'level').replace(/[\\/:*?"<>|]+/g, '-')}.glevel.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    void saveBlob(
+      `${(label || 'level').replace(/[\\/:*?"<>|]+/g, '-')}.glevel.json`,
+      blob,
+    );
   };
 
   const tools: { id: Tool; label: string; icon: typeof Brush; key: string }[] = [

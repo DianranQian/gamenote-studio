@@ -23,6 +23,7 @@ import type { AppNode, Level3DData, SceneObject, SceneObjectKind } from './types
 import { useI18n } from './lib/i18n';
 import { EditorShell } from './EditorShell';
 import { readBinaryFile } from './lib/media';
+import { saveBlob } from './lib/export';
 import { disposeRenderer, disposeScene } from './lib/three-dispose';
 import {
   attachSceneModel,
@@ -577,12 +578,7 @@ export function Scene3DEditor({
     const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
       type: 'application/json',
     });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${sanitizeFilename(label)}.g3d.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    void saveBlob(`${sanitizeFilename(label)}.g3d.json`, blob);
   }, [label, objects, t]);
 
   const importScene = useCallback(
