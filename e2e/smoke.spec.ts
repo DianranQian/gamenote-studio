@@ -187,8 +187,11 @@ test.describe('项目与画布', () => {
   test('新建平级画布并在画布面板之间切换', async ({ page }) => {
     await openSampleProject(page);
 
-    page.once('dialog', (dialog) => void dialog.accept('测试画布'));
     await page.getByTitle('新建一张独立画布并立即打开').click();
+    const prompt = page.getByRole('dialog', { name: '新建画布' });
+    await expect(prompt).toBeVisible();
+    await prompt.getByPlaceholder('画布名称').fill('测试画布');
+    await prompt.getByRole('button', { name: '创建' }).click();
 
     await expect(page.locator('.statusbar')).toContainText('0 个节点', {
       timeout: 20_000,
@@ -221,6 +224,66 @@ test.describe('项目与画布', () => {
     await expect(page.locator('.statusbar')).toContainText('0 个节点', {
       timeout: 20_000,
     });
+  });
+
+  test('新建画布可取消，子画布卡片会同步最新统计', async ({ page }) => {
+    await openSampleProject(page);
+
+    // 取消命名框：不应产生新节点或画布文件。
+    await page.getByTitle('新建一张独立画布并立即打开').click();
+    const prompt = page.getByRole('dialog', { name: '新建画布' });
+    await expect(prompt).toBeVisible();
+    await prompt.getByRole('button', { name: '取消' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expect(page.locator('.react-flow__node')).toHaveCount(16);
+
+    // 从节点库放一个子画布卡片。
+    await page.getByTitle(/打开节点库/).first().click();
+    await page
+      .locator('.node-library-item')
+      .filter({ hasText: /^子画布/ })
+      .first()
+      .click();
+    const canvasBox = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.move(
+      canvasBox!.x + canvasBox!.width * 0.4,
+      canvasBox!.y + canvasBox!.height * 0.4,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+
+    const createPrompt = page.getByRole('dialog', { name: '新建画布' });
+    await expect(createPrompt).toBeVisible();
+    await createPrompt.getByPlaceholder('画布名称').fill('子画布甲');
+    await createPrompt.getByRole('button', { name: '创建' }).click();
+    await expect(createPrompt).toHaveCount(0);
+
+    const card = page.locator('.react-flow__node-canvas').first();
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('0 个节点');
+    await waitForFixtureFile(page, 'canvases/子画布甲.gnote.json');
+
+    // 进入子画布加一个文本节点，返回后卡片应显示 1 个节点。
+    await card.dblclick();
+    await expect(page.locator('.statusbar')).toContainText('0 个节点');
+    await page.getByTitle(/打开节点库/).first().click();
+    await page.locator('.node-library-item', { hasText: '文本' }).first().click();
+    const childBox = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.move(
+      childBox!.x + childBox!.width * 0.5,
+      childBox!.y + childBox!.height * 0.5,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator('.react-flow__node')).toHaveCount(1);
+
+    await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(17, {
+      timeout: 20_000,
+    });
+    await expect(page.locator('.react-flow__node-canvas').first()).toContainText(
+      '1 个节点',
+    );
   });
 
   test('源文件被外部修改时弹出选择，而不是静默覆盖', async ({ page }) => {

@@ -1424,10 +1424,19 @@ export const GroupNodeView = memo(function GroupNodeView({
   selected,
 }: NodeProps<GroupNode>) {
   const { updateNodeData } = useReactFlow();
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(data.label);
 
-  const rename = () => {
-    const next = window.prompt(t('分组名称'), data.label)?.trim();
-    if (next) updateNodeData(id, { label: next });
+  const startRename = () => {
+    setName(data.label);
+    setRenaming(true);
+  };
+
+  const commit = () => {
+    const next = name.trim();
+    if (next && next !== data.label) updateNodeData(id, { label: next });
+    else setName(data.label);
+    setRenaming(false);
   };
 
   return (
@@ -1440,9 +1449,34 @@ export const GroupNodeView = memo(function GroupNodeView({
       />
       {/* 分组自己也可以对外连线；内部卡片则只在组内连接。 */}
       <Handle type="target" position={Position.Left} className="port group-port" />
-      <div className="group-tag" onDoubleClick={rename} title={t('拖动移动分组 · 双击重命名')}>
+      <div
+        className="group-tag"
+        onDoubleClick={startRename}
+        title={t('拖动移动分组 · 双击重命名')}
+      >
         <Frame size={14} />
-        <span>{data.label}</span>
+        {renaming ? (
+          <input
+            className="group-tag-input nodrag"
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                commit();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                setName(data.label);
+                setRenaming(false);
+              }
+            }}
+          />
+        ) : (
+          <span>{data.label}</span>
+        )}
       </div>
       <div className="group-body" />
       <Handle type="source" position={Position.Right} className="port group-port" />

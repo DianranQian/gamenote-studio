@@ -49,6 +49,7 @@ import {
   Group as GroupIcon,
   Hand,
   ListOrdered,
+  Loader2,
   Lock,
   LayoutTemplate,
   MousePointer2,
@@ -1076,6 +1077,12 @@ export default function Workspace() {
     () => saved?.routes ?? [],
   );
   const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
+  const [canvasPrompt, setCanvasPrompt] = useState<{
+    center: { x: number; y: number };
+    open: boolean;
+  } | null>(null);
+  const [canvasPromptName, setCanvasPromptName] = useState('');
+  const [creatingCanvas, setCreatingCanvas] = useState(false);
   const [canvasTree, setCanvasTree] = useState<CanvasTreeItem[]>([]);
   const [canvasMetaLoading, setCanvasMetaLoading] = useState(false);
   const [canvasMetaVersion, setCanvasMetaVersion] = useState(0);
@@ -2566,13 +2573,51 @@ export default function Workspace() {
     saveCanvasToProject,
   ]);
 
+  /**
+   * 子画布卡片上显示它自己的标题、节点数和连线数。
+   * 每次打开 / 返回画布时用画布索引里的最新统计刷新，卡片不会一直停在 0。
+   */
+  const withCanvasCardMeta = useCallback((list: AppNode[]): AppNode[] => {
+    const metas = canvasMetaCacheRef.current;
+    if (!metas.size) return list;
+    let changed = false;
+    const next = list.map((node) => {
+      if (node.type !== 'canvas') return node;
+      const ref = (node.data as { ref?: { path?: string } }).ref;
+      const meta = ref?.path ? metas.get(ref.path) : undefined;
+      if (!meta) return node;
+      const data = node.data as {
+        label?: string;
+        nodeCount?: number;
+        edgeCount?: number;
+      };
+      if (
+        data.nodeCount === meta.nodeCount &&
+        data.edgeCount === meta.edgeCount &&
+        data.label === meta.title
+      ) {
+        return node;
+      }
+      changed = true;
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          label: meta.title || data.label,
+          nodeCount: meta.nodeCount,
+          edgeCount: meta.edgeCount,
+        },
+      } as AppNode;
+    });
+    return changed ? next : list;
+  }, []);
+
   const loadCanvasEntry = useCallback(
     async (
       project: GameProject,
       entry: ProjectFile,
       mode: 'replace' | 'push',
-    ) => {
-      const switchingCanvas =
+    ) => {      const switchingCanvas =
         project.id !== activeProjectId || entry.path !== canvasPath;
       if (switchingCanvas) {
         const flushed = await flushCurrentCanvas();
@@ -2630,7 +2675,7 @@ export default function Workspace() {
 
         suppressDirtyRef.current = true;
         resetCanvasHistory(nextNodes, nextEdges);
-        setNodes(nextNodes);
+        setNodes(withCanvasCardMeta(nextNodes));
         setEdges(nextEdges);
         setActiveProjectId(project.id);
         localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
@@ -2676,6 +2721,7 @@ export default function Workspace() {
       edgeVisual,
       routeStack,
       persistCurrentWorkspace,
+      withCanvasCardMeta,
     ],
   );
 
@@ -2755,7 +2801,7 @@ export default function Workspace() {
 
         suppressDirtyRef.current = true;
         resetCanvasHistory(nextNodes, nextEdges);
-        setNodes(nextNodes);
+        setNodes(withCanvasCardMeta(nextNodes));
         setEdges(nextEdges);
         setActiveProjectId(project.id);
         localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
@@ -2800,6 +2846,7 @@ export default function Workspace() {
       fitView,
       edgeVisual,
       persistCurrentWorkspace,
+      withCanvasCardMeta,
     ],
   );
 
@@ -2856,7 +2903,7 @@ export default function Workspace() {
       ) => {
         suppressDirtyRef.current = true;
         resetCanvasHistory(nextNodes, nextEdges);
-        setNodes(nextNodes);
+        setNodes(withCanvasCardMeta(nextNodes));
         setEdges(nextEdges);
         setRouteStack(nextRoutes);
         setActiveProjectId(project.id);
@@ -2980,16 +3027,21 @@ export default function Workspace() {
       fitView,
       edgeVisual,
       t,
+      withCanvasCardMeta,
     ],
   );
 
   const createSubCanvasAt = useCallback(
     async (
+      rawLabel: string,
       center: { x: number; y: number },
       options?: { open?: boolean },
-    ) => {
-      const label = window.prompt(t('新建画布'), t('新画布'))?.trim();
-      if (!label) return;
+    ): Promise<boolean> => {
+      const label = rawLabel.trim();
+      if (!label) {
+        showToast(t('先给画布起个名字'));
+        return false;
+      }
 
       const project = activeProject;
       let path = `canvases/${Date.now()}.gnote.json`;
@@ -3009,22 +3061,25 @@ export default function Workspace() {
               : await requestFolderPermission(project.handle, 'readwrite');
           if (granted !== 'granted') {
             showToast(t('没有写入权限，无法创建画布文件'));
-            return;
+            return false;
           }
           const directory = await project.handle.getDirectoryHandle('canvases', {
             create: true,
           });
+          let exists = false;
           try {
             await directory.getFileHandle(fileName);
-            if (
-              !window.confirm(
-                t('画布「{name}」已经存在，要覆盖它吗？', { name: label }),
-              )
-            ) {
-              return;
-            }
+            exists = true;
           } catch {
             // 文件不存在，继续创建。
+          }
+          if (
+            exists &&
+            !window.confirm(
+              t('画布「{name}」已经存在，要覆盖它吗？', { name: label }),
+            )
+          ) {
+            return false;
           }
           const file = await directory.getFileHandle(fileName, {
             create: true,
@@ -3050,18 +3105,18 @@ export default function Workspace() {
           showToast(
             error instanceof Error ? error.message : t('创建画布失败'),
           );
-          return;
+          return false;
         }
       }
 
       if (options?.open) {
         if (!refreshedProject || !canvasEntry) {
           showToast(t('先接入项目文件夹，才能新建独立画布'));
-          return;
+          return false;
         }
         await loadCanvasEntry(refreshedProject, canvasEntry, 'push');
         showToast(t('已新建并打开「{name}」', { name: label }));
-        return;
+        return true;
       }
 
       const size = NODE_SIZE.canvas;
@@ -3090,6 +3145,7 @@ export default function Workspace() {
           ? t('已创建画布「{name}」并放到画布上', { name: label })
           : t('已放置「{name}」，接入项目后才会落成文件', { name: label }),
       );
+      return true;
     },
     [
       activeProject,
@@ -3100,9 +3156,41 @@ export default function Workspace() {
     ],
   );
 
+  /** 先弹应用内命名框；桌面版没有 window.prompt，直接调用它会毫无反应。 */
+  const askCanvasName = useCallback(
+    (
+      center: { x: number; y: number },
+      options?: { open?: boolean },
+    ) => {
+      setCanvasPromptName(t('新画布'));
+      setCanvasPrompt({ center, open: options?.open ?? false });
+    },
+    [],
+  );
+
+  const confirmCanvasPrompt = useCallback(async () => {
+    if (!canvasPrompt || creatingCanvas) return;
+    const name = canvasPromptName.trim();
+    if (!name) return;
+    setCreatingCanvas(true);
+    try {
+      const ok = await createSubCanvasAt(name, canvasPrompt.center, {
+        open: canvasPrompt.open,
+      });
+      if (ok) setCanvasPrompt(null);
+    } finally {
+      setCreatingCanvas(false);
+    }
+  }, [
+    canvasPrompt,
+    canvasPromptName,
+    creatingCanvas,
+    createSubCanvasAt,
+  ]);
+
   const createCanvasFromList = useCallback(() => {
-    void createSubCanvasAt({ x: 0, y: 0 }, { open: true });
-  }, [createSubCanvasAt]);
+    askCanvasName({ x: 0, y: 0 }, { open: true });
+  }, [askCanvasName]);
 
   const createCanvasAndOpen = useCallback(() => {
     if (guardLayout()) return;
@@ -3113,14 +3201,14 @@ export default function Workspace() {
           y: rect.top + rect.height / 2,
         })
       : { x: 0, y: 0 };
-    void createSubCanvasAt(center, { open: true });
-  }, [createSubCanvasAt, screenToFlowPosition, guardLayout]);
+    askCanvasName(center, { open: true });
+  }, [askCanvasName, screenToFlowPosition, guardLayout]);
 
   const addNodeAt = useCallback(
     (kind: NodeKind, center: { x: number; y: number }) => {
       if (guardLayout()) return;
       if (kind === 'canvas') {
-        void createSubCanvasAt(center);
+        askCanvasName(center);
         return;
       }
       const size = NODE_SIZE[kind];
@@ -3133,7 +3221,7 @@ export default function Workspace() {
         { ...node, selected: true },
       ]);
     },
-    [setNodes, createSubCanvasAt, guardLayout],
+    [setNodes, askCanvasName, guardLayout],
   );
 
   const addPackNodeAt = useCallback(
@@ -6358,10 +6446,17 @@ export default function Workspace() {
         <button
           className="ghost-button new-canvas-button"
           onClick={createCanvasAndOpen}
+          disabled={creatingCanvas}
           title={t('新建一张独立画布并立即打开')}
         >
-          <PanelsTopLeft size={14} />
-          <span className="button-label">{t('新建画布')}</span>
+          {creatingCanvas ? (
+            <Loader2 size={14} className="spin" />
+          ) : (
+            <PanelsTopLeft size={14} />
+          )}
+          <span className="button-label">
+            {creatingCanvas ? t('创建中…') : t('新建画布')}
+          </span>
         </button>
         <button
           className="ghost-button"
@@ -7206,6 +7301,71 @@ export default function Workspace() {
           onDone={(message) => showToast(message)}
           onError={(message) => showToast(message)}
         />
+      )}
+
+      {canvasPrompt && (
+        <div
+          className="prompt-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !creatingCanvas) {
+              setCanvasPrompt(null);
+            }
+          }}
+        >
+          <form
+            className="prompt-dialog"
+            role="dialog"
+            aria-label={t('新建画布')}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void confirmCanvasPrompt();
+            }}
+          >
+            <header>
+              <PanelsTopLeft size={15} />
+              <strong>{t('新建画布')}</strong>
+            </header>
+            <p>
+              {canvasPrompt.open
+                ? t('新画布会保存为 canvases/<名称>.gnote.json 并立即打开。')
+                : t('画布节点会放到当前画布上，双击即可进入。')}
+            </p>
+            <input
+              className="prompt-input"
+              autoFocus
+              value={canvasPromptName}
+              placeholder={t('画布名称')}
+              onChange={(event) => setCanvasPromptName(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  if (!creatingCanvas) setCanvasPrompt(null);
+                }
+              }}
+            />
+            <div className="prompt-actions">
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={creatingCanvas}
+                onClick={() => setCanvasPrompt(null)}
+              >
+                {t('取消')}
+              </button>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={creatingCanvas || !canvasPromptName.trim()}
+              >
+                {creatingCanvas ? (
+                  <Loader2 size={13} className="spin" />
+                ) : null}
+                {creatingCanvas ? t('创建中…') : t('创建')}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {settingsOpen && (

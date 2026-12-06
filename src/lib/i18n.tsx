@@ -79,6 +79,34 @@ const EN: Record<string, string> = {
     'Canvas panel: switch between the overview, peer canvases and child canvases',
   '切换前会先保存当前画布；未保存点会显示在画布名旁边。':
     'The current canvas is saved before switching; unsaved dots appear beside its name.',
+  画布名称: 'Canvas name',
+  创建: 'Create',
+  '创建中…': 'Creating…',
+  '先给画布起个名字': 'Give the canvas a name first',
+  '新画布会保存为 canvases/<名称>.gnote.json 并立即打开。':
+    'The new canvas is saved as canvases/<name>.gnote.json and opened right away.',
+  '画布节点会放到当前画布上，双击即可进入。':
+    'The canvas node is placed on this canvas; double-click it to enter.',
+  '画布是空的，已暂停自动写盘，避免覆盖文件里的内容':
+    'The canvas is empty, so autosave is paused to avoid overwriting the file.',
+  '当前画布是空的，但项目文件里已有 {count} 个节点。继续保存会把文件清空，确定吗？':
+    'This canvas is empty, but the project file already has {count} nodes. Saving now would clear the file. Continue?',
+  '已取消保存，文件内容保持不变':
+    'Save cancelled; the file content is unchanged',
+  版本历史: 'Version history',
+  '每次覆盖画布前保留最近 5 份快照。':
+    'The last 5 snapshots are kept before each canvas overwrite.',
+  恢复上一版: 'Restore previous version',
+  '快照在项目的 .gamenote/history/ 目录里，恢复前会先把当前画布另存一份。':
+    'Snapshots live in the project’s .gamenote/history/ folder; the current canvas is snapshotted before restoring.',
+  恢复: 'Restore',
+  '还没有可恢复的历史版本': 'No previous version to restore yet',
+  '历史版本读取失败': 'Could not read the previous version',
+  '恢复上一版会替换当前画布。当前状态会先存成快照，继续吗？':
+    'Restoring replaces the current canvas. The current state is snapshotted first. Continue?',
+  '已恢复上一版画布': 'Restored the previous canvas version',
+  '画布里有 {count} 个分组。整理成思维导图会自动解组并按连线重新排版，继续吗？':
+    'This canvas has {count} groups. Arranging as a mind map will ungroup them and re-layout by connections. Continue?',
   '生成画布': 'Generate canvas',
   '文件化': 'File-backed',
   '保存到项目文件夹': 'Save to project folder',
