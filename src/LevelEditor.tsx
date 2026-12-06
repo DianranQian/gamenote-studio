@@ -8,6 +8,7 @@ import {
   PaintBucket,
   Redo2,
   Trash2,
+  Upload,
   Undo2,
 } from 'lucide-react';
 import type { AppNode, Level2DData } from './types';
@@ -89,6 +90,7 @@ export function LevelEditor({
   const [aiOpen, setAiOpen] = useState(false);
 
   const gridRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const paintingRef = useRef(false);
   const width = rows[0]?.length ?? 0;
   const height = rows.length;
@@ -269,6 +271,41 @@ export function LevelEditor({
     setRows((current) => current.map((row) => ' '.repeat(row.length)));
   };
 
+  /** 导入 .glevel.json：和项目里的关卡文件同一种格式，导出后能原样读回来。 */
+  const importLevel = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text()) as {
+        name?: unknown;
+        rows?: unknown;
+        legend?: unknown;
+      };
+      const rawRows = Array.isArray(parsed.rows)
+        ? parsed.rows.filter((row): row is string => typeof row === 'string')
+        : [];
+      if (!rawRows.length) throw new Error(t('关卡文件里没有 rows 数组'));
+      if (dirty && !window.confirm(t('导入会替换当前关卡，继续吗？'))) return;
+      const rawLegend: Record<string, string> = {};
+      if (parsed.legend && typeof parsed.legend === 'object') {
+        for (const [key, value] of Object.entries(parsed.legend)) {
+          if (typeof value === 'string') rawLegend[key] = value;
+        }
+      }
+      pushHistory();
+      const next = normalizeLevel(rawRows, rawLegend);
+      setRows(next.rows);
+      setLegend(next.legend);
+      setWidthDraft(String(next.rows[0]?.length ?? 0));
+      setHeightDraft(String(next.rows.length));
+      if (typeof parsed.name === 'string' && parsed.name.trim()) {
+        setLabel(parsed.name.trim());
+      }
+    } catch (error) {
+      window.alert(
+        error instanceof Error ? error.message : t('关卡文件读取失败'),
+      );
+    }
+  };
+
   const exportLevel = () => {
     const payload = {
       name: label.trim() || t('2D 关卡'),
@@ -406,6 +443,14 @@ export function LevelEditor({
               </button>
               <button
                 className="level-tool"
+                onClick={() => fileRef.current?.click()}
+                title={t('导入 .glevel.json')}
+              >
+                <Upload size={14} />
+                {t('导入')}
+              </button>
+              <button
+                className="level-tool"
                 onClick={exportLevel}
                 title={t('导出 .glevel.json')}
               >
@@ -527,6 +572,17 @@ export function LevelEditor({
               </div>
             </div>
           </main>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,.glevel.json,application/json"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void importLevel(file);
+            }}
+          />
     </EditorShell>
   );
 }

@@ -39,6 +39,7 @@ import {
   Copy,
   ClipboardPaste,
   EyeOff,
+  FileDown,
   FileJson,
   FolderOpen,
   FolderPlus,
@@ -69,6 +70,7 @@ import '@xyflow/react/dist/style.css';
 import { AiAssistant } from './AiAssistant';
 import { BoardEditor } from './BoardEditor';
 import { DataTableEditor } from './DataTableEditor';
+import { ExportPanel } from './ExportPanel';
 import { Inspector } from './Inspector';
 import { nodeTypes } from './nodes';
 import {
@@ -810,7 +812,7 @@ function StatusBar({
       <span className="statusbar-spacer" />
       <span>
         {t(
-          'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · 双击空白新建便签 · 拖资源上画布',
+          'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · Ctrl/Cmd+Shift+E 导出 · 双击空白新建便签 · 拖资源上画布',
         )}
       </span>
     </footer>
@@ -917,6 +919,7 @@ export default function Workspace() {
   );
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [uiTheme, setUiTheme] = useState<UiTheme>(loadUiTheme);
   const [uiDensity, setUiDensity] = useState<UiDensity>(loadUiDensity);
   const [aiOpen, setAiOpen] = useState(false);
@@ -5199,6 +5202,14 @@ export default function Workspace() {
         event.preventDefault();
         void saveNow();
       }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === 'e'
+      ) {
+        event.preventDefault();
+        setExportOpen(true);
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -5674,6 +5685,14 @@ export default function Workspace() {
         <button className="ghost-button" onClick={clearCanvas} title={t('清空当前画布')}>
           <Trash2 size={14} />
           <span className="button-label">{t('清空')}</span>
+        </button>
+        <button
+          className={`ghost-button export-button ${exportOpen ? 'active' : ''}`}
+          onClick={() => setExportOpen(true)}
+          title={t('导出画布：PNG / PDF / SVG / Markdown / JSON / ZIP')}
+        >
+          <FileDown size={14} />
+          <span className="button-label">{t('导出')}</span>
         </button>
         <span className="topbar-divider" />
         <button
@@ -6408,6 +6427,20 @@ export default function Workspace() {
             void generateFromProject(id);
           }}
           onClose={() => setManagerOpen(false)}
+        />
+      )}
+
+      {exportOpen && (
+        <ExportPanel
+          title={currentCanvasTitle}
+          projectName={activeProject ? displayProjectName(activeProject) : undefined}
+          canvasPath={canvasPath}
+          nodes={visibleNodes}
+          edges={visibleEdges}
+          selectedIds={selectedNodes.map((node) => node.id)}
+          onClose={() => setExportOpen(false)}
+          onDone={(message) => showToast(message)}
+          onError={(message) => showToast(message)}
         />
       )}
 

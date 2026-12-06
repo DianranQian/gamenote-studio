@@ -10257,3 +10257,309 @@ html[data-theme='dark'] .level3d-host {
   font-size: 11px;
   pointer-events: none;
 }
+
+/* ------------------------------------------------------------------ */
+/* 导出面板                                                             */
+/* ------------------------------------------------------------------ */
+
+.export-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: rgba(74, 55, 40, 0.26);
+  backdrop-filter: blur(4px);
+  animation: fade-in 0.16s ease;
+}
+
+.export-panel {
+  width: min(920px, 100%);
+  max-height: min(860px, 92vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 2px solid var(--surface-highlight);
+  background: var(--panel);
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 1px var(--line);
+}
+
+.export-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px 16px;
+  border-bottom: 1.5px dashed var(--line-strong);
+}
+
+.export-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 20px;
+  letter-spacing: 0.5px;
+}
+
+.export-head span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.export-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 22px;
+  overflow-y: auto;
+}
+
+.export-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  max-height: 460px;
+  padding: 12px;
+  overflow: auto;
+  border: 1.5px dashed var(--line);
+  border-radius: 16px;
+  background:
+    repeating-conic-gradient(rgba(166, 141, 115, 0.08) 0% 25%, transparent 0% 50%)
+    50% / 18px 18px,
+    var(--paper-2);
+}
+
+.export-preview img {
+  max-width: 100%;
+  max-height: 434px;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(70, 50, 32, 0.16);
+}
+
+.export-preview-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 26px 18px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.export-preview-text strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 16px;
+}
+
+.export-preview-text p {
+  max-width: 260px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+
+.export-preview-text small {
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.export-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.export-label {
+  color: var(--ink-soft);
+  font-size: 9.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.export-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.export-segment button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.export-segment button small {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.export-segment button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.export-segment button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.export-segment button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.export-swatch {
+  display: inline-flex;
+  overflow: hidden;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(90, 66, 42, 0.18);
+}
+
+.export-swatch i {
+  width: 11px;
+  height: 11px;
+}
+
+.export-formats {
+  display: grid;
+  /* 七个格式排成 4 + 3，比 3 + 3 + 1 的孤零零一格好看。 */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.export-format {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-format:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.export-format.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.export-format span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-hint {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.export-note {
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.export-facts {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.75;
+}
+
+.export-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 22px 18px;
+  border-top: 1.5px dashed var(--line);
+  background: var(--paper-2);
+}
+
+.export-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-name code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--panel-3);
+  color: var(--ink-soft);
+  font-size: 9.5px;
+}
+
+.export-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.ghost-button.export-button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+html[data-theme='dark'] .export-preview {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.05) 0% 25%, transparent 0% 50%)
+    50% / 18px 18px,
+    var(--paper-3);
+}
+
+@media (max-width: 900px) {
+  .export-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .export-preview {
+    min-height: 200px;
+  }
+  .export-formats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -75,6 +75,70 @@ const EN: Record<string, string> = {
   '文件化': 'File-backed',
   '保存到项目文件夹': 'Save to project folder',
   '清空当前画布': 'Clear current canvas',
+  '导出画布：PNG / PDF / SVG / Markdown / JSON / ZIP':
+    'Export canvas: PNG / PDF / SVG / Markdown / JSON / ZIP',
+  '导出与分享': 'Export & share',
+  '导出只在本机生成文件，不会上传，也不改动项目。':
+    'Files are generated on this device. Nothing is uploaded and the project is not modified.',
+  '导出范围': 'Range',
+  '整张画布': 'Whole canvas',
+  '选中部分': 'Selection',
+  '未选中': 'Nothing selected',
+  '先在画布上选中节点': 'Select nodes on the canvas first',
+  '格式': 'Format',
+  'PNG 图片': 'PNG image',
+  '带连线的高清整图，适合贴到文档或聊天里。':
+    'High-resolution image with edges, good for docs and chat.',
+  'PDF 文档': 'PDF document',
+  '单页 A4 比例长图，适合打印或发给别人评审。':
+    'Single-page long sheet, good for printing or review.',
+  'SVG 矢量图': 'SVG vector',
+  '文字仍是文字，可以继续在矢量工具里改。':
+    'Text stays text, so you can keep editing it in a vector tool.',
+  'Markdown 文档': 'Markdown document',
+  '按节点整理成标题 + 正文 + 连线关系。':
+    'One section per node, plus the edge list.',
+  '画布 JSON': 'Canvas JSON',
+  '完整数据，换台机器也能原样打开。':
+    'Full data, opens unchanged on another machine.',
+  '打包 ZIP': 'ZIP bundle',
+  '画布 JSON + 每个节点一份 Markdown，一次带走。':
+    'Canvas JSON plus one Markdown file per node.',
+  '节点原生格式': 'Node native formats',
+  '文本出 .md，关卡出 .glevel.json / .g3d.json，其余出 .json。':
+    'Text becomes .md, levels become .glevel.json / .g3d.json, the rest become .json.',
+  '已导出 {count} 个节点，按原生格式各一份':
+    'Exported {count} nodes, one file each in its native format',
+  '已导出 1 个节点（{ext}）': 'Exported 1 node ({ext})',
+  '这个节点引用项目里的文件，导出只记录路径，不拷贝文件本身。':
+    'This node references a project file. The export records the path, not the file itself.',
+  '这个节点没有可导出的正文。': 'This node has no exportable body.',
+  '配色': 'Palette',
+  '导出的配色跟随选择，不受界面当前主题影响。':
+    'The export palette follows this choice, not the current UI theme.',
+  '清晰度': 'Resolution',
+  '导出内容': 'Contents',
+  '保留连线、标题和来源路径': 'Keeps edges, titles and source paths',
+  '媒体节点只写引用路径，不重复拷贝大文件':
+    'Media nodes reference their path instead of copying large files',
+  '导出预览': 'Export preview',
+  '导出失败，请重试': 'Export failed, please try again',
+  '已导出 SVG · {count} 个节点': 'SVG exported · {count} nodes',
+  '已导出 PNG · {count} 个节点': 'PNG exported · {count} nodes',
+  '已导出 PDF · {count} 个节点': 'PDF exported · {count} nodes',
+  '已导出 Markdown · {count} 个节点': 'Markdown exported · {count} nodes',
+  '已导出画布 JSON · {count} 个节点': 'Canvas JSON exported · {count} nodes',
+  '已打包 ZIP · {count} 个节点各一份 Markdown':
+    'ZIP created · one Markdown file for each of {count} nodes',
+  '文件': 'File',
+  '空关卡': 'Empty level',
+  '共 {count} 个对象': '{count} objects in total',
+  '共 {count} 项': '{count} items in total',
+  '单位：{unit}': 'Unit: {unit}',
+  '角色类型': 'Roles',
+  '连线关系': 'Edges',
+  '类型：{type}': 'Type: {type}',
+  '来源：{path}': 'Source: {path}',
   '检查器': 'Inspector',
   '选择': 'Select',
   '平移': 'Pan',
@@ -83,8 +147,8 @@ const EN: Record<string, string> = {
   '已保存到本地': 'Saved locally',
   '正在保存…': 'Saving…',
   '本地缓存已满，大图可能未保存': 'Local storage is full; large canvases may not be saved',
-  'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · 双击空白新建便签 · 拖资源上画布':
-    'V select · H pan · Ctrl/Cmd+G group · double-click empty space for a note · drag assets onto the canvas',
+  'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · Ctrl/Cmd+Shift+E 导出 · 双击空白新建便签 · 拖资源上画布':
+    'V select · H pan · Ctrl/Cmd+G group · Ctrl/Cmd+Shift+E export · double-click empty space for a note · drag assets onto the canvas',
   '已保存到浏览器缓存': 'Saved to browser storage',
   '保存失败：本地缓存空间不足': 'Save failed: local storage is full',
 
@@ -1113,6 +1177,9 @@ const EN: Record<string, string> = {
   "填充": "Fill",
   "导出": "Export",
   "导出 .glevel.json": "Export .glevel.json",
+  "导入 .glevel.json": "Import .glevel.json",
+  "关卡文件里没有 rows 数组": "The level file has no rows array",
+  "关卡文件读取失败": "Could not read the level file",
   "打开 2D 关卡编辑器": "Open 2D level editor",
   "把鼠标移到格子上查看坐标": "Hover a tile to see its coordinates",
   "拖动涂格子 · Alt 点击吸取角色 · 双击节点重新打开": "Drag to paint · Alt-click to pick a role · double-click the node to reopen",
