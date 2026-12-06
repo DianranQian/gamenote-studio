@@ -152,8 +152,29 @@ export type Sprite2DData = {
   activeClipId?: string;
   ref?: SourceRef;
 };
-export type AudioData = { src: string; name: string; ref?: SourceRef };
-export type VideoData = { src: string; name: string; ref?: SourceRef };
+export type AudioData = {
+  src: string;
+  name: string;
+  /** 剪辑入点 / 出点（秒）；为空时播放整段。 */
+  trimStart?: number;
+  trimEnd?: number;
+  loop?: boolean;
+  /** 0–1。 */
+  volume?: number;
+  /** 0.25–2。 */
+  rate?: number;
+  ref?: SourceRef;
+};
+export type VideoData = {
+  src: string;
+  name: string;
+  trimStart?: number;
+  trimEnd?: number;
+  loop?: boolean;
+  /** 0.25–2。 */
+  rate?: number;
+  ref?: SourceRef;
+};
 export type CanvasData = {
   label: string;
   nodeCount?: number;
@@ -218,6 +239,8 @@ export type SkillItem = {
   tier: number;
   cost: string;
   note?: string;
+  /** 前置技能 id；用于解锁校验和循环检测。 */
+  requires?: string[];
 };
 
 export type SkillTreeData = {
@@ -329,6 +352,11 @@ export type FormulaData = {
   xLabel: string;
   yLabel: string;
   values: number[];
+  /** 可选：可直接求值的表达式（mathjs），例如 `x * (1 - x / 100)`。 */
+  expression?: string;
+  /** 采样区间；不填时按采样点数量自动铺 0–N。 */
+  xMin?: number;
+  xMax?: number;
   ref?: SourceRef;
 };
 

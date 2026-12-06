@@ -6,11 +6,25 @@ type VideoPlayerProps = {
   name: string;
   src: string;
   source?: string;
+  trimStart?: number;
+  trimEnd?: number;
+  loop?: boolean;
+  rate?: number;
   onClose: () => void;
 };
 
-export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
+export function VideoPlayer({
+  name,
+  src,
+  source,
+  trimStart,
+  trimEnd,
+  loop,
+  rate,
+  onClose,
+}: VideoPlayerProps) {
   const closeRef = useRef(onClose);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     closeRef.current = onClose;
@@ -30,6 +44,9 @@ export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
       if (document.fullscreenElement) void document.exitFullscreen();
     };
   }, []);
+
+  const start = Math.max(0, trimStart ?? 0);
+  const end = trimEnd && trimEnd > start ? trimEnd : undefined;
 
   return (
     <div
@@ -64,12 +81,41 @@ export function VideoPlayer({ name, src, source, onClose }: VideoPlayerProps) {
         </header>
 
         <div className="media-viewer-body">
-          <video src={src} controls autoPlay playsInline preload="metadata" />
+          <video
+            ref={videoRef}
+            src={src}
+            controls
+            autoPlay
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={(event) => {
+              const video = event.currentTarget;
+              video.playbackRate = Math.min(2, Math.max(0.25, rate ?? 1));
+              if (start > 0 && start < video.duration) {
+                video.currentTime = start;
+              }
+            }}
+            onTimeUpdate={(event) => {
+              const video = event.currentTarget;
+              if (!end || video.currentTime < end) return;
+              if (loop) {
+                video.currentTime = start;
+                void video.play();
+              } else {
+                video.pause();
+                video.currentTime = start;
+              }
+            }}
+          />
         </div>
 
         <footer className="editor-foot">
           <span>{t('内置播放器 · 视频文件仍留在项目文件夹里')}</span>
-          <span className="editor-foot-hint">{t('Esc 关闭')}</span>
+          <span className="editor-foot-hint">
+            {end
+              ? `${t('片段')} ${trimStart ?? 0}s – ${end}s · Esc ${t('关闭')}`
+              : t('Esc 关闭')}
+          </span>
         </footer>
       </section>
     </div>

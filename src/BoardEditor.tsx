@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
+import { evaluate } from 'mathjs';
 import {
   ArrowDown,
   ArrowUp,
@@ -1657,6 +1658,39 @@ function DiagramForm({ node, data, onChange }: FormProps<DiagramData>) {
 
 function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
   const update = (patch: Partial<FormulaData>) => onChange(node.id, patch);
+  const [sampleError, setSampleError] = useState('');
+
+  const applyExpression = () => {
+    const expression = (data.expression ?? '').trim();
+    if (!expression) {
+      setSampleError(t('先填一个包含 x 的表达式，例如 x * (1 - x / 100)'));
+      return;
+    }
+    const count = Math.max(2, data.values.length || 8);
+    const xMin = Number.isFinite(data.xMin) ? Number(data.xMin) : 0;
+    const fallbackMax = count - 1;
+    const xMax =
+      Number.isFinite(data.xMax) && Number(data.xMax) > xMin
+        ? Number(data.xMax)
+        : fallbackMax;
+    try {
+      const values = Array.from({ length: count }, (_entry, index) => {
+        const x = xMin + ((xMax - xMin) * index) / (count - 1);
+        const result = evaluate(expression, { x });
+        const value = Number(result);
+        if (!Number.isFinite(value)) {
+          throw new Error(t('x = {x} 时结果不是数字', { x }));
+        }
+        return Math.round(value * 1000) / 1000;
+      });
+      update({ values, xMin, xMax });
+      setSampleError('');
+    } catch (error) {
+      setSampleError(
+        error instanceof Error ? error.message : t('表达式无法求值'),
+      );
+    }
+  };
 
   return (
     <>
@@ -1669,6 +1703,35 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
           onChange={(event) => update({ formula: event.target.value })}
         />
       </Field>
+      <Field label={t('可求值表达式（mathjs）')}>
+        <input
+          value={data.expression ?? ''}
+          placeholder="x * (1 - x / 100)"
+          onChange={(event) => update({ expression: event.target.value })}
+        />
+      </Field>
+      <div className="board-row">
+        <Field label={t('横轴最小值')}>
+          <input
+            className="number"
+            type="number"
+            value={data.xMin ?? 0}
+            onChange={(event) => update({ xMin: Number(event.target.value) })}
+          />
+        </Field>
+        <Field label={t('横轴最大值')}>
+          <input
+            className="number"
+            type="number"
+            value={data.xMax ?? Math.max(1, data.values.length - 1)}
+            onChange={(event) => update({ xMax: Number(event.target.value) })}
+          />
+        </Field>
+        <button type="button" className="board-add" onClick={applyExpression}>
+          {t('求值并生成曲线')}
+        </button>
+      </div>
+      {sampleError ? <p className="level-error">{sampleError}</p> : null}
       <div className="board-row">
         <Field label={t('横轴')}>
           <input
@@ -1722,7 +1785,9 @@ function FormulaForm({ node, data, onChange }: FormProps<FormulaData>) {
           </button>
         </div>
         <p className="board-hint">
-          {t('采样点按顺序连成曲线。公式只作为设计说明，不会自动求值。')}
+          {t(
+            '表达式按 mathjs 语法求值，x 会从横轴最小值到最大值等距采样；也可以直接改下面的采样点。',
+          )}
         </p>
       </div>
     </>

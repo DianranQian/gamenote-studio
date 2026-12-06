@@ -850,6 +850,7 @@ export const AudioNodeView = memo(function AudioNodeView({
   selected,
 }: NodeProps<AudioNode>) {
   const { updateNodeData } = useReactFlow();
+  const openEditor = useEditor();
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -874,10 +875,19 @@ export const AudioNodeView = memo(function AudioNodeView({
 
   const chooseFile = () => fileRef.current?.click();
 
+  const clipStart = Math.max(0, data.trimStart ?? 0);
+  const clipEnd =
+    data.trimEnd && data.trimEnd > clipStart ? data.trimEnd : undefined;
+
   const toggle = async () => {
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
+      if (audio.currentTime < clipStart || (clipEnd && audio.currentTime >= clipEnd)) {
+        audio.currentTime = clipStart;
+      }
+      audio.volume = Math.min(1, Math.max(0, data.volume ?? 1));
+      audio.playbackRate = Math.min(2, Math.max(0.25, data.rate ?? 1));
       try {
         await audio.play();
       } catch {
@@ -889,11 +899,21 @@ export const AudioNodeView = memo(function AudioNodeView({
   };
 
   const progress = duration ? Math.min(current / duration, 1) : 0;
+  const trimLeft = duration ? (clipStart / duration) * 100 : 0;
+  const trimWidth =
+    duration && clipEnd ? ((clipEnd - clipStart) / duration) * 100 : 100;
 
   return (
     <div
       ref={hostRef}
       className={`node-card audio-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if ((event.target as HTMLElement).closest('button')) return;
+        if (data.src) openEditor(id);
+      }}
+      title={t('双击打开音频编辑器，剪辑片段')}
     >
       <NodeResizer minWidth={240} minHeight={130} isVisible={selected} color="#cf755e" />
       <Handle type="target" position={Position.Left} className="port" />
@@ -901,9 +921,18 @@ export const AudioNodeView = memo(function AudioNodeView({
         <Music4 size={14} />
         <span>{data.name || t('音频')}</span>
         {data.src && (
-          <button className="node-action nodrag" onClick={chooseFile} title={t('替换音频')}>
-            {t('替换')}
-          </button>
+          <>
+            <button
+              className="node-action nodrag"
+              onClick={() => openEditor(id)}
+              title={t('剪辑音频')}
+            >
+              {t('剪辑')}
+            </button>
+            <button className="node-action nodrag" onClick={chooseFile} title={t('替换音频')}>
+              {t('替换')}
+            </button>
+          </>
         )}
       </div>
       {data.src ? (
@@ -915,13 +944,42 @@ export const AudioNodeView = memo(function AudioNodeView({
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onEnded={() => {
+              const audio = audioRef.current;
+              if (data.loop && audio) {
+                audio.currentTime = clipStart;
+                void audio.play();
+                return;
+              }
               setPlaying(false);
-              setCurrent(0);
+              if (audio) audio.currentTime = clipStart;
+              setCurrent(clipStart);
             }}
-            onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
-            onLoadedMetadata={(event) =>
-              setDuration(event.currentTarget.duration)
-            }
+            onTimeUpdate={(event) => {
+              const audio = event.currentTarget;
+              if (clipEnd && audio.currentTime >= clipEnd) {
+                if (data.loop) {
+                  audio.currentTime = clipStart;
+                  void audio.play();
+                } else {
+                  audio.pause();
+                  audio.currentTime = clipStart;
+                  setCurrent(clipStart);
+                  return;
+                }
+              }
+              setCurrent(audio.currentTime);
+            }}
+            onLoadedMetadata={(event) => {
+              const total = event.currentTarget.duration;
+              setDuration(total);
+              const audio = event.currentTarget;
+              audio.volume = Math.min(1, Math.max(0, data.volume ?? 1));
+              audio.playbackRate = Math.min(2, Math.max(0.25, data.rate ?? 1));
+              if (clipStart > 0 && clipStart < total) {
+                audio.currentTime = clipStart;
+                setCurrent(clipStart);
+              }
+            }}
             onError={() => setError(t('音频格式无法读取'))}
           />
           <div className="audio-controls nodrag">
@@ -950,7 +1008,11 @@ export const AudioNodeView = memo(function AudioNodeView({
             />
             <span className="audio-time">{formatTime(duration)}</span>
           </div>
-          <div className="audio-wave">
+          <div className="audio-wave audio-wave-range">
+            <span
+              className="audio-trim-range"
+              style={{ left: `${trimLeft}%`, width: `${trimWidth}%` }}
+            />
             {WAVE_BARS.map((height, index) => (
               <span
                 key={index}
@@ -961,6 +1023,12 @@ export const AudioNodeView = memo(function AudioNodeView({
               />
             ))}
           </div>
+          {clipEnd && (
+            <span className="audio-clip-note">
+              {t('片段')} {formatTime(clipStart)} – {formatTime(clipEnd)}
+              {data.loop ? ` · ${t('循环')}` : ''}
+            </span>
+          )}
           {error && <span className="media-error">{error}</span>}
         </div>
       ) : (
@@ -1005,6 +1073,7 @@ export const VideoNodeView = memo(function VideoNodeView({
 }: NodeProps<VideoNode>) {
   const { updateNodeData } = useReactFlow();
   const openViewer = useMediaViewer();
+  const openEditor = useEditor();
   const fileRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState('');
@@ -1022,11 +1091,20 @@ export const VideoNodeView = memo(function VideoNodeView({
 
   const chooseFile = () => fileRef.current?.click();
 
+  const clipStart = Math.max(0, data.trimStart ?? 0);
+  const clipEnd =
+    data.trimEnd && data.trimEnd > clipStart ? data.trimEnd : undefined;
+
   const togglePlay = () => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) void video.play();
-    else video.pause();
+    if (video.paused) {
+      if (video.currentTime < clipStart || (clipEnd && video.currentTime >= clipEnd)) {
+        video.currentTime = clipStart;
+      }
+      video.playbackRate = Math.min(2, Math.max(0.25, data.rate ?? 1));
+      void video.play();
+    } else video.pause();
   };
 
   const openPlayer = () => {
@@ -1057,9 +1135,21 @@ export const VideoNodeView = memo(function VideoNodeView({
         <Film size={14} />
         <span>{data.name || t('视频')}</span>
         {data.src && (
-          <button className="node-action nodrag" onClick={chooseFile} title={t('替换视频')}>
-            {t('替换')}
-          </button>
+          <>
+            <button
+              className="node-action nodrag"
+              onClick={() => {
+                videoRef.current?.pause();
+                openEditor(id);
+              }}
+              title={t('剪辑视频')}
+            >
+              {t('剪辑')}
+            </button>
+            <button className="node-action nodrag" onClick={chooseFile} title={t('替换视频')}>
+              {t('替换')}
+            </button>
+          </>
         )}
       </div>
       {data.src ? (
@@ -1074,15 +1164,40 @@ export const VideoNodeView = memo(function VideoNodeView({
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onEnded={() => {
+              const video = videoRef.current;
+              if (data.loop && video) {
+                video.currentTime = clipStart;
+                void video.play();
+                return;
+              }
               setPlaying(false);
-              setCurrent(0);
+              if (video) video.currentTime = clipStart;
+              setCurrent(clipStart);
             }}
-            onTimeUpdate={(event) =>
-              setCurrent(event.currentTarget.currentTime)
-            }
-            onLoadedMetadata={(event) =>
-              setDuration(event.currentTarget.duration)
-            }
+            onTimeUpdate={(event) => {
+              const video = event.currentTarget;
+              if (clipEnd && video.currentTime >= clipEnd) {
+                if (data.loop) {
+                  video.currentTime = clipStart;
+                  void video.play();
+                } else {
+                  video.pause();
+                  video.currentTime = clipStart;
+                  setCurrent(clipStart);
+                  return;
+                }
+              }
+              setCurrent(video.currentTime);
+            }}
+            onLoadedMetadata={(event) => {
+              const video = event.currentTarget;
+              setDuration(video.duration);
+              video.playbackRate = Math.min(2, Math.max(0.25, data.rate ?? 1));
+              if (clipStart > 0 && clipStart < video.duration) {
+                video.currentTime = clipStart;
+                setCurrent(clipStart);
+              }
+            }}
             onDoubleClick={(event) => {
               event.preventDefault();
               event.stopPropagation();

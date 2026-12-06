@@ -43,10 +43,38 @@ const BINARY_FILES = [
   'assets/models/brand-book.glb',
 ];
 
-/** 音频 / 视频只需要能被读成 data URL，用极小占位文件即可。 */
-const STUB_FILES: Record<string, string> = {
-  'assets/audio/界面主题.wav': 'RIFF',
-  'assets/video/氛围参考.mp4': 'ftyp',
+/**
+ * 生成一段真正的静音 WAV。
+ *
+ * 音频编辑器用 wavesurfer 解码波形，占位字符串会让它直接报错，
+ * 所以这里按 16-bit PCM 写一个极短的合法文件。
+ */
+function silentWav(seconds = 0.6, sampleRate = 8000): Buffer {
+  const samples = Math.round(seconds * sampleRate);
+  const dataSize = samples * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+  return buffer;
+}
+
+/** 音频给一段可解码的静音；视频仍然只需要能被读成 data URL。 */
+const STUB_FILES: Record<string, FixtureFile> = {
+  'assets/audio/界面主题.wav': {
+    base64: silentWav().toString('base64'),
+  },
+  'assets/video/氛围参考.mp4': { text: 'ftyp' },
 };
 
 export function fixtureFiles(): Record<string, FixtureFile> {
@@ -61,8 +89,8 @@ export function fixtureFiles(): Record<string, FixtureFile> {
       base64: readFileSync(path.join(EXAMPLE_DIR, relative)).toString('base64'),
     };
   }
-  for (const [relative, text] of Object.entries(STUB_FILES)) {
-    files[relative] = { text };
+  for (const [relative, payload] of Object.entries(STUB_FILES)) {
+    files[relative] = payload;
   }
   return files;
 }

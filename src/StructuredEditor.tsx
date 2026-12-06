@@ -9,7 +9,10 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  FileDown,
+  FileUp,
   GripVertical,
+  LayoutGrid,
   Plus,
   Redo2,
   Search,
@@ -17,6 +20,8 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
+import dagre from '@dagrejs/dagre';
+import YAML from 'yaml';
 import type { AiConfig } from './lib/ai';
 import type { GameBoardNode } from './types';
 import { EditorShell } from './EditorShell';
@@ -69,6 +74,7 @@ export function StructuredEditor({
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const fieldsRef = useRef<HTMLDivElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const { draft, dirty, canUndo, canRedo, update, replace, undo, redo } =
     useEditorDraft(initial);
@@ -280,6 +286,86 @@ export function StructuredEditor({
 
   if (!spec) return null;
 
+  const exportYaml = () => {
+    const text = YAML.stringify(draft);
+    const blob = new Blob([text], { type: 'application/x-yaml' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${spec.title || 'node'}.yaml`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const importYaml = async (file: File) => {
+    try {
+      const parsed = YAML.parse(await file.text()) as StructuredData;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setErrors([{ message: t('YAML 顶层需要是一个对象') }]);
+        return;
+      }
+      replace(parsed);
+      setErrors([]);
+    } catch (error) {
+      setErrors([
+        {
+          message: t('YAML 解析失败：{reason}', {
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        },
+      ]);
+    }
+  };
+
+  const autoLayout = () => {
+    if (!spec?.dragItems || items.length === 0) return;
+    const links =
+      (draft as { links?: { from: string; to: string }[] }).links ?? [];
+    const graph = new dagre.graphlib.Graph();
+    graph.setGraph({
+      rankdir: 'TB',
+      nodesep: 36,
+      ranksep: 54,
+      marginx: 0,
+      marginy: 0,
+    });
+    graph.setDefaultEdgeLabel(() => ({}));
+    for (const item of items) {
+      graph.setNode(item.id, { width: 120, height: 46 });
+    }
+    for (const link of links) {
+      if (graph.hasNode(link.from) && graph.hasNode(link.to)) {
+        graph.setEdge(link.from, link.to);
+      }
+    }
+    dagre.layout(graph);
+    const points = items.map((item) => {
+      const point = graph.node(item.id) as { x: number; y: number };
+      return { id: item.id, x: point.x, y: point.y };
+    });
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const norm = (value: number, min: number, max: number) =>
+      max - min < 0.001
+        ? 50
+        : Math.round((12 + ((value - min) / (max - min)) * 76) * 10) / 10;
+    setItems(
+      items.map((item) => {
+        const point = points.find((entry) => entry.id === item.id);
+        if (!point) return item;
+        return {
+          ...item,
+          x: norm(point.x, minX, maxX),
+          y: norm(point.y, minY, maxY),
+        };
+      }),
+    );
+  };
+
   return (
     <EditorShell
       title={spec.title}
@@ -474,6 +560,43 @@ export function StructuredEditor({
             <span>{selected ? spec.itemMeta?.(selected) : spec.emptyLabel}</span>
           </div>
           <div className="structured-fields-actions">
+            {spec.dragItems && (
+              <button
+                type="button"
+                className="structured-icon-button"
+                onClick={autoLayout}
+                title={t('自动排布节点')}
+              >
+                <LayoutGrid size={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="structured-icon-button"
+              onClick={exportYaml}
+              title={t('导出为 YAML')}
+            >
+              <FileDown size={13} />
+            </button>
+            <button
+              type="button"
+              className="structured-icon-button"
+              onClick={() => importRef.current?.click()}
+              title={t('从 YAML 导入')}
+            >
+              <FileUp size={13} />
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".yaml,.yml,application/x-yaml,text/yaml"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void importYaml(file);
+              }}
+            />
             <button
               type="button"
               className="structured-icon-button"

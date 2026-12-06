@@ -10,12 +10,16 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  Download,
+  FileSpreadsheet,
   Plus,
   Redo2,
   Table2,
   Trash2,
   Undo2,
+  Upload,
 } from 'lucide-react';
+import Papa from 'papaparse';
 import type { AppNode, DataTableData } from './types';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
@@ -116,6 +120,7 @@ export function DataTableEditor({
     useEditorDraft(initial);
   const [errors, setErrors] = useState<TableError[]>([]);
   const gridRef = useRef<HTMLDivElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const columns = draft.columns;
   const rows = draft.rows;
@@ -200,6 +205,70 @@ export function DataTableEditor({
       });
     },
     [change, rows],
+  );
+
+  const importTable = useCallback(
+    async (file: File) => {
+      const text = await file.text();
+      const parsed = Papa.parse<string[]>(text, {
+        skipEmptyLines: 'greedy',
+      });
+      if (parsed.errors.length) {
+        const first = parsed.errors[0];
+        setErrors([
+          {
+            message: t('第 {row} 行解析失败：{reason}', {
+              row: (first.row ?? 0) + 1,
+              reason: first.message,
+            }),
+          },
+        ]);
+      }
+      const grid = parsed.data.map((row) =>
+        row.map((cell) => String(cell ?? '').trim()),
+      );
+      if (!grid.length) {
+        setErrors([{ message: t('文件里没有可用数据') }]);
+        return;
+      }
+      const [header, ...body] = grid;
+      const width = Math.max(
+        1,
+        header.length,
+        ...body.map((row) => row.length),
+      );
+      const nextColumns = Array.from({ length: width }, (_entry, index) =>
+        header[index]?.trim() || t('第 {n} 列', { n: index + 1 }),
+      );
+      const nextRows = body.map((row) =>
+        nextColumns.map((_column, index) => row[index] ?? ''),
+      );
+      change({ columns: nextColumns, rows: nextRows });
+    },
+    [change],
+  );
+
+  const exportTable = useCallback(
+    (delimiter: ',' | '\t') => {
+      const content = Papa.unparse(
+        { fields: columns, data: rows },
+        { delimiter, newline: '\n' },
+      );
+      const safe = (draft.title || t('数据表'))
+        .replace(/[\\/:*?"<>|]+/g, '-')
+        .trim();
+      const extension = delimiter === '\t' ? 'tsv' : 'csv';
+      const blob = new Blob([content], {
+        type: delimiter === '\t' ? 'text/tab-separated-values' : 'text/csv',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${safe || 'table'}.${extension}`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    [columns, draft.title, rows],
   );
 
   const onCellKeyDown = useCallback(
@@ -337,6 +406,42 @@ export function DataTableEditor({
           <button type="button" className="data-table-add" onClick={addColumn}>
             <Plus size={13} /> {t('添加一列')}
           </button>
+          <span className="data-table-divider" />
+          <button
+            type="button"
+            className="data-table-tool"
+            onClick={() => importRef.current?.click()}
+            title={t('从 CSV / TSV 导入，首行作为列名')}
+          >
+            <Upload size={13} />
+          </button>
+          <button
+            type="button"
+            className="data-table-tool"
+            onClick={() => exportTable(',')}
+            title={t('导出 CSV')}
+          >
+            <Download size={13} />
+          </button>
+          <button
+            type="button"
+            className="data-table-tool"
+            onClick={() => exportTable('\t')}
+            title={t('导出 TSV')}
+          >
+            <FileSpreadsheet size={13} />
+          </button>
+          <input
+            ref={importRef}
+            type="file"
+            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void importTable(file);
+            }}
+          />
         </div>
       </div>
 

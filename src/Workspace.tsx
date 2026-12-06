@@ -70,6 +70,7 @@ import {
 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import { AiAssistant } from './AiAssistant';
+import { AudioEditor } from './AudioEditor';
 import { BoardEditor } from './BoardEditor';
 import { DataTableEditor } from './DataTableEditor';
 import { ExportPanel } from './ExportPanel';
@@ -94,6 +95,7 @@ import { Scene3DEditor } from './Scene3DEditor';
 import { StructuredEditor } from './StructuredEditor';
 import { TextEditor } from './TextEditor';
 import { UiEditor } from './UiEditor';
+import { VideoEditor } from './VideoEditor';
 import { VideoPlayer } from './VideoPlayer';
 import {
   ASSET_MIME,
@@ -7128,6 +7130,22 @@ export default function Workspace() {
                 onSaveAsset={saveEditedImage}
               />
             )}
+            {node.type === 'audio' && (
+              <AudioEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
+            {node.type === 'video' && (
+              <VideoEditor
+                node={node}
+                active={active}
+                onChange={updateData}
+                onClose={() => closeEditorWindow(node.id)}
+              />
+            )}
             {node.type === 'packnode' && (
               <PackNodeEditor
                 node={node}
@@ -7181,6 +7199,10 @@ export default function Workspace() {
           name={(viewerNode.data as VideoData).name}
           src={(viewerNode.data as VideoData).src}
           source={(viewerNode.data as VideoData).ref?.path}
+          trimStart={(viewerNode.data as VideoData).trimStart}
+          trimEnd={(viewerNode.data as VideoData).trimEnd}
+          loop={(viewerNode.data as VideoData).loop}
+          rate={(viewerNode.data as VideoData).rate}
           onClose={() => setViewerNodeId(null)}
         />
       )}

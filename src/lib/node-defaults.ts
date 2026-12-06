@@ -835,8 +835,11 @@ export function createNodeWith(
         data: {
           title: '伤害公式',
           formula: 'damage = attack × (1 − defense / (defense + 100))',
+          expression: 'x * (1 - x / 100)',
           xLabel: '攻击力',
           yLabel: '伤害',
+          xMin: 0,
+          xMax: 100,
           values: [12, 18, 25, 33, 42, 52, 63, 75],
         },
       };
