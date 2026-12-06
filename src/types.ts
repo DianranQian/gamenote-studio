@@ -193,11 +193,56 @@ export type UiTemplate =
   | 'auth'
   | 'settings';
 
+export type UiElementKind =
+  | 'frame'
+  | 'text'
+  | 'button'
+  | 'input'
+  | 'image'
+  | 'icon'
+  | 'toggle'
+  | 'chart'
+  | 'list'
+  | 'divider';
+
+export type UiLayoutMode = 'free' | 'row' | 'column';
+
+export type UiElementStyle = {
+  background: string;
+  color: string;
+  borderColor: string;
+  borderWidth: number;
+  radius: number;
+  opacity: number;
+  fontSize: number;
+  fontWeight: number;
+  align: 'left' | 'center' | 'right';
+  padding: number;
+  gap: number;
+};
+
+/** UI 布局节点里的一个可编辑元素；parentId 为空时直接位于舞台根层。 */
+export type UiElement = {
+  id: string;
+  kind: UiElementKind;
+  name: string;
+  text: string;
+  parentId?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  layout: UiLayoutMode;
+  style: UiElementStyle;
+};
+
 export type UiData = {
   title: string;
   device: 'desktop' | 'mobile';
   template: UiTemplate;
   accent: string;
+  /** 自由编辑的元素树；为空时继续显示旧版模板线框。 */
+  elements?: UiElement[];
   ref?: SourceRef;
 };
 
@@ -246,6 +291,8 @@ export type SkillItem = {
 export type SkillTreeData = {
   title: string;
   skills: SkillItem[];
+  /** 画布上至少显示的层级数；不填时按技能最大层级推导。 */
+  tiers?: number;
   ref?: SourceRef;
 };
 

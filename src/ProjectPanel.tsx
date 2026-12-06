@@ -10,6 +10,7 @@ import {
   FolderOpen,
   FolderPlus,
   Image as ImageIcon,
+  Eraser,
   LayoutTemplate,
   Loader2,
   Map,
@@ -57,6 +58,8 @@ type ProjectPanelProps = {
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
   onClose: () => void;
+  onCleanupUnused?: () => void;
+  unusedPaths?: Set<string>;
 };
 
 function filterEntries(entries: ProjectEntry[], query: string): ProjectEntry[] {
@@ -82,6 +85,7 @@ function TreeRow({
   query,
   onAdd,
   onOpenCanvas,
+  unusedPaths,
 }: {
   projectId: string;
   entry: ProjectEntry;
@@ -89,6 +93,7 @@ function TreeRow({
   query: string;
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
+  unusedPaths?: Set<string>;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(depth === 0);
@@ -122,6 +127,7 @@ function TreeRow({
               query={query}
               onAdd={onAdd}
               onOpenCanvas={onOpenCanvas}
+              unusedPaths={unusedPaths}
             />
           ))}
       </>
@@ -144,10 +150,11 @@ function TreeRow({
   }
 
   const Icon = KIND_ICONS[entry.assetKind];
+  const unused = unusedPaths?.has(entry.path) ?? false;
 
   return (
     <div
-      className="asset-row file"
+      className={`asset-row file ${unused ? 'is-unused' : ''}`}
       style={{ paddingLeft: 8 + depth * 12 + 15 }}
       draggable
       onDragStart={(event) => {
@@ -162,6 +169,7 @@ function TreeRow({
     >
       <Icon size={14} className={`asset-kind kind-${entry.assetKind}`} />
       <span>{entry.name}</span>
+      {unused && <small className="asset-unused">{t('未使用')}</small>}
     </div>
   );
 }
@@ -179,6 +187,8 @@ export function ProjectPanel({
   onAdd,
   onOpenCanvas,
   onClose,
+  onCleanupUnused,
+  unusedPaths,
 }: ProjectPanelProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
@@ -337,12 +347,23 @@ export function ProjectPanel({
 
               {active.authorized ? (
                 <>
-                  <input
-                    className="project-search"
-                    placeholder={t('搜索资源…')}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
+                  <div className="project-search-row">
+                    <input
+                      className="project-search"
+                      placeholder={t('搜索资源…')}
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                    {onCleanupUnused && (
+                      <button
+                        className="icon-button slim"
+                        onClick={onCleanupUnused}
+                        title={t('清理未使用资源')}
+                      >
+                        <Eraser size={13} />
+                      </button>
+                    )}
+                  </div>
 
                   <div className="asset-tree">
                     {entries.map((entry) => (
@@ -354,6 +375,7 @@ export function ProjectPanel({
                         query={normalized}
                         onAdd={onAdd}
                         onOpenCanvas={onOpenCanvas}
+                        unusedPaths={unusedPaths}
                       />
                     ))}
                     {!entries.length && (

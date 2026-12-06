@@ -306,7 +306,6 @@ function skillSpec(data: StructuredData): StructuredSpec {
                 className="number"
                 type="number"
                 min={0}
-                max={12}
                 value={skill.tier}
                 onChange={(event) =>
                   update({ tier: Number(event.target.value) || 0 })
@@ -321,6 +320,33 @@ function skillSpec(data: StructuredData): StructuredSpec {
               />
             </StructuredField>
           </StructuredFieldsRow>
+          {(skill.requires?.length ?? 0) > 0 && (
+            <StructuredField label={t('前置技能')}>
+              <div className="structured-requires">
+                {(skill.requires ?? []).map((id) => {
+                  const from = skills.find((item) => item.id === id);
+                  if (!from) return null;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className="structured-require-chip"
+                      title={t('移除这条前置关系')}
+                      onClick={() =>
+                        update({
+                          requires: (skill.requires ?? []).filter(
+                            (item) => item !== id,
+                          ),
+                        })
+                      }
+                    >
+                      {from.name || t('未命名技能')} ×
+                    </button>
+                  );
+                })}
+              </div>
+            </StructuredField>
+          )}
           <StructuredField label={t('备注')}>
             <textarea
               rows={3}

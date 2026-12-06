@@ -237,7 +237,6 @@ export const SkillTreeNodeView = memo(function SkillTreeNodeView({
   const tiers = [...new Set(data.skills.map((skill) => skill.tier))].sort(
     (a, b) => a - b,
   );
-  const maxTier = tiers[tiers.length - 1] ?? 0;
 
   return (
     <BoardFrame
@@ -255,7 +254,6 @@ export const SkillTreeNodeView = memo(function SkillTreeNodeView({
           <div className="skill-tier" key={tier}>
             <span className="skill-tier-label">
               {tier === 0 ? t('起点') : t('第 {n} 层', { n: tier + 1 })}
-              {tier === maxTier && tiers.length > 1 ? ` · ${t('终极')}` : ''}
             </span>
             <div className="skill-tier-list">
               {data.skills

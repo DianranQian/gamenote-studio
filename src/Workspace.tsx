@@ -40,6 +40,7 @@ import {
   ChevronDown,
   Copy,
   ClipboardPaste,
+  Eraser,
   EyeOff,
   FileDown,
   FileJson,
@@ -114,11 +115,13 @@ import {
   readProjectPath,
   removeProjectPath,
   readLatestSnapshot,
+  listHistoryFiles,
   writeProjectFile,
   writeProjectFileAt,
   snapshotProjectFile,
   type AssetPayload,
   type GameProject,
+  type ProjectEntry,
   type ProjectFile,
 } from './lib/project';
 import {
@@ -228,7 +231,7 @@ import { UiEditorContext } from './ui-editor-nav';
 import { readImageFile, readSpriteFile, spritePatchFromSource } from './lib/image';
 import { sanitizeFileName } from './lib/export';
 import { ImageEditor } from './ImageEditor';
-import { mediaKindOfFile, readBinaryFile } from './lib/media';
+import { formatBytes, mediaKindOfFile, readBinaryFile } from './lib/media';
 import {
   INITIAL_EDGES,
   INITIAL_NODES,
@@ -292,6 +295,7 @@ type WorkspaceSnapshot = Snapshot & { routes: CanvasRoute[] };
 type EditMode = 'select' | 'hand' | 'connect';
 
 const EDGE_TYPES = { floating: FloatingEdge };
+const EMPTY_PATHS = new Set<string>();
 
 /** 去掉一条连线上的双向成对信息。 */
 function clearPair(edge: Edge): Edge {
@@ -764,6 +768,24 @@ function displayNodeName(node: AppNode): string {
   return translate(NODE_LABELS[type] ?? '节点');
 }
 
+// 收集项目里的内容文件与画布文件，供「清理未使用资源」比对。
+function collectContentFiles(
+  entries: ProjectEntry[],
+  out: ProjectFile[] = [],
+): ProjectFile[] {
+  for (const entry of entries) {
+    if (entry.kind === 'folder') {
+      collectContentFiles(entry.children, out);
+    } else if (
+      entry.path.startsWith('nodes/') &&
+      /\.(md|json)$/i.test(entry.name)
+    ) {
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
 // 沿连线向下收集所有后代，用于折叠分支、隐藏分组和批量操作。
 function collectDescendants(
   ids: Iterable<string>,
@@ -1083,6 +1105,16 @@ export default function Workspace() {
   } | null>(null);
   const [canvasPromptName, setCanvasPromptName] = useState('');
   const [creatingCanvas, setCreatingCanvas] = useState(false);
+  const [orphanScan, setOrphanScan] = useState<{
+    files: { path: string; size: number }[];
+    selected: string[];
+    busy: boolean;
+  } | null>(null);
+  /** 最近一次扫描出的未引用内容文件，资源库会把它们标灰。 */
+  const [unusedScan, setUnusedScan] = useState<{
+    projectId: string;
+    paths: Set<string>;
+  } | null>(null);
   const [canvasTree, setCanvasTree] = useState<CanvasTreeItem[]>([]);
   const [canvasMetaLoading, setCanvasMetaLoading] = useState(false);
   const [canvasMetaVersion, setCanvasMetaVersion] = useState(0);
@@ -2004,13 +2036,22 @@ export default function Workspace() {
         for (const file of prepared.files) {
           await writeProjectFileAt(target.handle, file.path, file.text);
         }
-        // 标题变了，旧的内容文件名就不再被引用；等画布写成功后再删，避免中途失败丢内容。
+        /*
+         * 只有“同一个节点换了文件名”（改名 / 换格式）才自动删旧文件，因为内容已经
+         * 写进新文件。节点被删除时保留旧文件，交给资源库的「清理未使用资源」，
+         * 避免删卡片时把正文一起悄悄删掉。
+         */
         const staleContentPaths = new Set<string>();
         if (previousDoc) {
-          const nextPaths = new Set(prepared.files.map((file) => file.path));
+          const nextPathByNode = new Map<string, string>();
+          for (const node of prepared.nodes) {
+            const marker = readContentMarker(node);
+            if (marker) nextPathByNode.set(node.id, marker.path);
+          }
           for (const node of previousDoc.nodes) {
             const marker = readContentMarker(node);
-            if (marker && !nextPaths.has(marker.path)) {
+            const nextPath = nextPathByNode.get(node.id);
+            if (marker && nextPath && nextPath !== marker.path) {
               staleContentPaths.add(marker.path);
             }
           }
@@ -2336,6 +2377,107 @@ export default function Workspace() {
       setEdges,
     ],
   );
+
+  /**
+   * 扫描 nodes/ 里没有被任何画布引用的内容文件。
+   * 同时把当前内存节点和历史快照算进引用，避免误删还没保存的内容。
+   */
+  const scanUnusedContent = useCallback(async () => {
+    const project = activeProject;
+    if (!project?.handle) {
+      showToast(t('先接入一个项目文件夹'));
+      return;
+    }
+    setOrphanScan({ files: [], selected: [], busy: true });
+    try {
+      const referenced = new Set<string>();
+      const remember = (list: AppNode[]) => {
+        for (const node of list) {
+          const marker = readContentMarker(node);
+          if (marker) referenced.add(marker.path);
+        }
+      };
+      remember(nodes);
+      for (const entry of collectCanvasFiles(project.entries)) {
+        const document = parseCanvas(await readProjectText(entry));
+        // 有画布读不出来时宁可停下，也不能把它的内容文件当成孤儿删掉。
+        if (!document) throw new Error(t('有画布无法读取，已停止清理'));
+        remember(document.nodes);
+      }
+      // 旧快照可能仍带 __content 引用；删掉对应文件会让恢复时丢内容。
+      for (const name of await listHistoryFiles(project.handle)) {
+        const text = await readProjectPath(
+          project.handle,
+          `.gamenote/history/${name}`,
+        );
+        if (!text) continue;
+        const document = parseCanvas(text);
+        if (document) remember(document.nodes);
+      }
+
+      const files: { path: string; size: number }[] = [];
+      for (const entry of collectContentFiles(project.entries)) {
+        if (referenced.has(entry.path)) continue;
+        let size = 0;
+        try {
+          size = (await entry.handle.getFile()).size;
+        } catch {
+          // 读不到大小就显示 0 B，不影响删除。
+        }
+        files.push({ path: entry.path, size });
+      }
+      files.sort((a, b) => a.path.localeCompare(b.path));
+      setUnusedScan({
+        projectId: project.id,
+        paths: new Set(files.map((file) => file.path)),
+      });
+      setOrphanScan({
+        files,
+        selected: files.map((file) => file.path),
+        busy: false,
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : t('扫描失败'));
+      setOrphanScan(null);
+    }
+  }, [activeProject, nodes, showToast]);
+
+  const deleteUnusedContent = useCallback(async () => {
+    const project = activeProject;
+    if (!project?.handle || !orphanScan || orphanScan.busy) return;
+    const targets = orphanScan.selected;
+    if (!targets.length) return;
+    if (
+      !window.confirm(
+        t('确定删除选中的 {count} 个文件？此操作不可撤销。', {
+          count: targets.length,
+        }),
+      )
+    ) {
+      return;
+    }
+    setOrphanScan({ ...orphanScan, busy: true });
+    let removed = 0;
+    for (const path of targets) {
+      await removeProjectPath(project.handle, path);
+      removed += 1;
+    }
+    try {
+      const refreshed = withSampleAlias(
+        await scanProject(project.handle, project.id),
+      );
+      setProjects((current) =>
+        current.map((entry) =>
+          entry.id === project.id ? refreshed : entry,
+        ),
+      );
+    } catch {
+      // 目录刷新失败不影响已经删掉的文件。
+    }
+    setUnusedScan(null);
+    setOrphanScan(null);
+    showToast(t('已清理 {count} 个未使用文件', { count: removed }));
+  }, [activeProject, orphanScan, setProjects, showToast]);
 
   /** 从 .gamenote/history/ 恢复当前画布的上一版。 */
   const restoreLatestSnapshot = useCallback(async () => {
@@ -6737,6 +6879,12 @@ export default function Workspace() {
               );
             }}
             onClose={() => setProjectOpen(false)}
+            onCleanupUnused={() => void scanUnusedContent()}
+            unusedPaths={
+              unusedScan && unusedScan.projectId === activeProjectId
+                ? unusedScan.paths
+                : EMPTY_PATHS
+            }
           />
         )}
 
@@ -7303,6 +7451,132 @@ export default function Workspace() {
         />
       )}
 
+      {orphanScan && (
+        <div
+          className="prompt-backdrop"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !orphanScan.busy
+            ) {
+              setOrphanScan(null);
+            }
+          }}
+        >
+          <div
+            className="prompt-dialog orphan-dialog"
+            role="dialog"
+            aria-label={t('清理未使用资源')}
+          >
+            <header>
+              <Eraser size={15} />
+              <strong>{t('清理未使用资源')}</strong>
+            </header>
+
+            {orphanScan.busy && orphanScan.files.length === 0 ? (
+              <p className="orphan-scanning">
+                <Loader2 size={14} className="spin" />
+                {t('正在扫描 nodes 文件夹…')}
+              </p>
+            ) : orphanScan.files.length === 0 ? (
+              <p>
+                {t('nodes/ 里的文件都被画布引用了，没有需要清理的内容。')}
+              </p>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    '有 {count} 个文件没有被任何画布引用，合计 {size}。勾选后删除。',
+                    {
+                      count: orphanScan.files.length,
+                      size: formatBytes(
+                        orphanScan.files
+                          .filter((file) =>
+                            orphanScan.selected.includes(file.path),
+                          )
+                          .reduce((sum, file) => sum + file.size, 0),
+                      ),
+                    },
+                  )}
+                </p>
+                <div className="orphan-list">
+                  <label className="orphan-row orphan-all">
+                    <input
+                      type="checkbox"
+                      checked={
+                        orphanScan.selected.length ===
+                        orphanScan.files.length
+                      }
+                      onChange={(event) =>
+                        setOrphanScan({
+                          ...orphanScan,
+                          selected: event.target.checked
+                            ? orphanScan.files.map((file) => file.path)
+                            : [],
+                        })
+                      }
+                    />
+                    <span>{t('全选')}</span>
+                  </label>
+                  {orphanScan.files.map((file) => (
+                    <label key={file.path} className="orphan-row">
+                      <input
+                        type="checkbox"
+                        checked={orphanScan.selected.includes(file.path)}
+                        onChange={(event) =>
+                          setOrphanScan({
+                            ...orphanScan,
+                            selected: event.target.checked
+                              ? [...orphanScan.selected, file.path]
+                              : orphanScan.selected.filter(
+                                  (path) => path !== file.path,
+                                ),
+                          })
+                        }
+                      />
+                      <span className="orphan-path" title={file.path}>
+                        {file.path}
+                      </span>
+                      <em>{formatBytes(file.size)}</em>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="prompt-actions">
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={() => setOrphanScan(null)}
+                disabled={orphanScan.busy}
+              >
+                {t('取消')}
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                onClick={() => void deleteUnusedContent()}
+                disabled={
+                  orphanScan.busy || orphanScan.selected.length === 0
+                }
+              >
+                {orphanScan.busy ? (
+                  <Loader2 size={13} className="spin" />
+                ) : (
+                  <Trash2 size={13} />
+                )}
+                {orphanScan.busy
+                  ? t('删除中…')
+                  : t('删除选中（{count}）', {
+                      count: orphanScan.selected.length,
+                    })}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {canvasPrompt && (
         <div
           className="prompt-backdrop"
@@ -7319,6 +7593,12 @@ export default function Workspace() {
             onSubmit={(event) => {
               event.preventDefault();
               void confirmCanvasPrompt();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                if (!creatingCanvas) setCanvasPrompt(null);
+              }
             }}
           >
             <header>

@@ -269,10 +269,15 @@ export function nodeBodyText(node: AppNode): string {
         nodes: num(data.nodeCount),
         edges: num(data.edgeCount),
       });
-    case 'ui':
-      return [str(data.device), str(data.template), str(data.accent)]
+    case 'ui': {
+      const elements = Array.isArray(data.elements) ? data.elements : [];
+      const base = [str(data.device), str(data.template)]
         .filter(Boolean)
         .join(' · ');
+      return elements.length
+        ? `${base} · ${translate('{count} 个元素', { count: elements.length })}`
+        : base;
+    }
     case 'flow': {
       const steps = rowsOf(data.steps);
       return steps

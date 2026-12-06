@@ -22,12 +22,12 @@ The look is a storybook notebook: cream paper, warm ink, honey / coral / leaf ac
 - **Multiple canvases**: `canvas.gnote.json` is the project overview, `canvases/*.gnote.json` are sibling canvases, and `canvases/<name>/` holds child canvases. The top-bar switcher and the canvas panel stay in sync; a canvas is saved before switching, and a failed write or conflict blocks the switch. Undo history is per canvas.
 - **Chinese / English**: switch in Settings; the node library, inspector, editors and hints follow immediately, and the choice is remembered locally.
 - **Three themes and two densities**: paper, dark and plain-light, plus comfortable / compact layouts.
-- **35 node types**: text, sticky note, heading, comment, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, flows, dialogue, skill trees, maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI wireframes and custom modules.
-- **Edit every node by hand**: the 2D level editor is an infinite map with pan and zoom, layers, brush / eraser / fill / rectangle / eyedropper and per-layer opacity; the 3D level editor orbits, pans and zooms, places blocks by clicking the ground, imports GLB props and exports `.glb`; the image editor crops, rotates, flips and adjusts brightness/contrast, saving as a new asset by default; Markdown uses CodeMirror with syntax highlighting, a toolbar and edit / split / preview modes; sprites have a full-screen timeline; audio and video have waveform / trim editors with in-out points, looping and speed; data tables filter, sort, duplicate rows and import/export CSV / TSV / JSON; formulas evaluate mathjs expressions into sampled curves; structured nodes import and export YAML, sheet nodes export Markdown tables, and relationship diagrams auto-layout with dagre and export Mermaid; the comment node is an editable speech bubble. 3D model nodes are preview-only and stay separate from editable 3D levels. AI is an optional accelerator, never a requirement.
+- **35 node types**: text, sticky note, heading, comment, Markdown, image, sprite animation, 3D model, 2D level, 3D level, audio, video, canvas, plus characters, quests, items, flows, dialogue, skill trees (an infinite pan / zoom canvas with drag-to-retier and prerequisite arrows), maps, data tables, timelines, user stories, architecture, state machines, APIs, ERDs, user flows, component trees, test cases, UI layouts and custom modules.
+- **Edit every node by hand**: the 2D level editor is an infinite map with pan and zoom, layers, brush / eraser / fill / rectangle / eyedropper and per-layer opacity; the 3D level editor orbits, pans and zooms, places blocks by clicking the ground, imports GLB props and exports `.glb`; the image editor crops, rotates, flips and adjusts brightness/contrast, saving as a new asset by default; Markdown uses CodeMirror with syntax highlighting, a toolbar and edit / split / preview modes; sprites have a full-screen timeline; audio and video have waveform / trim editors with in-out points, looping and speed; data tables filter, sort, duplicate rows and import/export CSV / TSV / JSON; formulas evaluate mathjs expressions into sampled curves; structured nodes import and export YAML, sheet nodes export Markdown tables, and relationship diagrams auto-layout with dagre and export Mermaid; the comment node is an editable speech bubble; the UI layout designer edits a real element tree with dragging, resizing, nesting, auto layout, alignment and reusable component presets. 3D model nodes are preview-only and stay separate from editable 3D levels. AI is an optional accelerator, never a requirement.
 - **Two-way connections**: independent edges in each direction, each with its own label, plus a shared relation name in the middle.
 - **Full-screen editor windows**: the canvas handles preview and placement; click Edit to open a full-screen editor. The window bar switches between the canvas and open editors without losing drafts.
 - **Inspector**: edit properties for nodes, groups, edges and edge segments separately.
-- **Content files**: when enabled, node bodies are written to `nodes/<title>_<short-id>.md` / `.json` using the node's own title (illegal filename characters are replaced), while the canvas file keeps only layout, connections and references. Renaming a node renames its file and removes the old one. The canvas file is written atomically, and the previous 5 versions are kept in `.gamenote/history/`; restore the last one from Settings → Version history. Toggle globally or per node.
+- **Content files**: when enabled, node bodies are written to `nodes/<title>_<short-id>.md` / `.json` using the node's own title (illegal filename characters are replaced), while the canvas file keeps only layout, connections and references. Renaming a node renames its file and removes the old one. The canvas file is written atomically, and the previous 5 versions are kept in `.gamenote/history/`; restore the last one from Settings → Version history. Deleting a node keeps its content file (renaming still moves it), so nothing is lost silently: the resource panel's eraser button scans `nodes/` against every canvas, marks unreferenced files as unused and lets you delete them after confirmation. Toggle content files globally or per node.
 - **Groups**: contained nodes are numbered under the group (1, 1.1, 1.2); connections to nodes outside a group are clipped at the group frame so they leave from the border instead of piercing it; “Mind map layout” can run on a selection that contains groups and will auto-ungroup (after confirmation) while keeping internal connections.
 - **External-change protection**: compare source timestamps before opening an editor. If a file changed, choose Reload / Keep current / Export as a new file; the inspector can also re-read the source at any time. Save status distinguishes “saved to canvas”, “written to content file” and “local cache only”, and never silently overwrites external edits.
 - **Crash recovery**: changes land in the local cache with a recovery marker. After a refresh or unexpected exit, the next launch offers “Recovered unsaved canvas changes” with Save to project / Keep locally / Discard and reload from disk. A previous cache version is also kept every minute.
@@ -91,21 +91,21 @@ npm run desktop:build
 
 Linux artifacts land in `release/`:
 
-- `GameNote-Studio-0.1.2-x86_64.AppImage`: single file, run directly.
-- `GameNote-Studio-0.1.2-amd64.deb`: Debian / Ubuntu installer.
+- `GameNote-Studio-0.1.3-x86_64.AppImage`: single file, run directly.
+- `GameNote-Studio-0.1.3-amd64.deb`: Debian / Ubuntu installer.
 - `linux-unpacked/gamenote-studio`: unpacked directory build for debugging.
 
 AppImage needs the executable bit on first run:
 
 ```bash
-chmod +x release/GameNote-Studio-0.1.2-x86_64.AppImage
-./release/GameNote-Studio-0.1.2-x86_64.AppImage
+chmod +x release/GameNote-Studio-0.1.3-x86_64.AppImage
+./release/GameNote-Studio-0.1.3-x86_64.AppImage
 ```
 
 Without FUSE:
 
 ```bash
-./release/GameNote-Studio-0.1.2-x86_64.AppImage --appimage-extract-and-run
+./release/GameNote-Studio-0.1.3-x86_64.AppImage --appimage-extract-and-run
 ```
 
 ### Windows
@@ -126,8 +126,8 @@ npm run desktop:build:win
 
 Artifacts:
 
-- `GameNote-Studio-Setup-0.1.2-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
-- `GameNote-Studio-0.1.2-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
+- `GameNote-Studio-Setup-0.1.3-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
+- `GameNote-Studio-0.1.3-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
 
 The installers are not code-signed yet, so Windows may show “Windows protected your PC”. Choose More info → Run anyway.
 

@@ -25,12 +25,18 @@ import {
 import dagre from '@dagrejs/dagre';
 import YAML from 'yaml';
 import type { AiConfig } from './lib/ai';
-import type { DiagramData, GameBoardNode, SheetData } from './types';
+import type {
+  DiagramData,
+  GameBoardNode,
+  SheetData,
+  SkillTreeData,
+} from './types';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
 import { translate as t } from './lib/i18n';
 import { AiDraftPanel } from './AiDraftPanel';
 import { BuildPreview } from './BoardEditor';
+import { SkillTreeCanvas } from './SkillTreeCanvas';
 import { DiagramEditContext } from './diagram-edit-nav';
 import { buildStructuredSpec } from './structured-specs';
 import type {
@@ -615,16 +621,23 @@ export function StructuredEditor({
           spec.dragItems ? 'is-draggable' : ''
         }`.trim()}
       >
-        <DiagramEditContext.Provider
-          value={{
-            onMoveItem: (_nodeId, itemId, x, y) => {
-              if (!spec.dragItems) return;
-              updateItem(itemId, { x, y });
-            },
-          }}
-        >
-          <BuildPreview node={draftNode} />
-        </DiagramEditContext.Provider>
+        {draftNode.type === 'skilltree' ? (
+          <SkillTreeCanvas
+            data={draft as unknown as SkillTreeData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : (
+          <DiagramEditContext.Provider
+            value={{
+              onMoveItem: (_nodeId, itemId, x, y) => {
+                if (!spec.dragItems) return;
+                updateItem(itemId, { x, y });
+              },
+            }}
+          >
+            <BuildPreview node={draftNode} />
+          </DiagramEditContext.Provider>
+        )}
       </div>
 
       <aside className="structured-fields" ref={fieldsRef}>

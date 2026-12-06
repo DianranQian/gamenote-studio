@@ -594,6 +594,23 @@ export async function snapshotProjectFile(
   }
 }
 
+/** 列出 `.gamenote/history/` 下的快照文件，供清理时避免删掉历史版本还需要的文件。 */
+export async function listHistoryFiles(
+  root: FileSystemDirectoryHandle,
+): Promise<string[]> {
+  try {
+    const historyRoot = await root.getDirectoryHandle(HISTORY_ROOT);
+    const directory = await historyRoot.getDirectoryHandle(HISTORY_DIR);
+    const names: string[] = [];
+    for await (const [name] of (directory as IterableDirectory).entries()) {
+      if (name.endsWith('.json')) names.push(name);
+    }
+    return names.sort();
+  } catch {
+    return [];
+  }
+}
+
 /** 读出某个画布最近一份快照，供「恢复上一版」使用。 */
 export async function readLatestSnapshot(
   root: FileSystemDirectoryHandle,
