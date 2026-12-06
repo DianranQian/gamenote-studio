@@ -21,6 +21,12 @@ import {
 } from './project-assets';
 import { useI18n } from './lib/i18n';
 import {
+  loadExportPrefs,
+  saveExportPrefs,
+  type ExportFormatId,
+  type ExportPaletteId,
+} from './lib/export-prefs';
+import {
   EXPORT_PALETTES,
   buildCanvasMarkdown,
   buildCanvasSvg,
@@ -54,9 +60,9 @@ export type ExportPanelProps = {
   onError: (message: string) => void;
 };
 
-type Format = 'png' | 'svg' | 'pdf' | 'md' | 'json' | 'native' | 'zip';
+type Format = ExportFormatId;
 
-type PaletteId = 'paper' | 'dark' | 'light';
+type PaletteId = ExportPaletteId;
 
 const FORMATS: {
   id: Format;
@@ -147,9 +153,10 @@ export function ExportPanel({
   const [scope, setScope] = useState<ExportScope>(
     hasSelection ? defaultScope : 'canvas',
   );
-  const [format, setFormat] = useState<Format>('png');
-  const [palette, setPalette] = useState<PaletteId>('paper');
-  const [scale, setScale] = useState(2);
+  const [initialPrefs] = useState(loadExportPrefs);
+  const [format, setFormat] = useState<Format>(initialPrefs.format);
+  const [palette, setPalette] = useState<PaletteId>(initialPrefs.palette);
+  const [scale, setScale] = useState<number>(initialPrefs.scale);
   const [busy, setBusy] = useState(false);
   const resolveAsset = useContext(ProjectAssetContext);
   const [loadedMedia, setLoadedMedia] = useState<Record<string, string>>({});
@@ -201,6 +208,14 @@ export function ExportPanel({
       cancelled = true;
     };
   }, [media, nodes, resolveAsset]);
+
+  useEffect(() => {
+    saveExportPrefs({
+      format,
+      palette,
+      scale: scale === 3 ? 3 : scale === 1 ? 1 : 2,
+    });
+  }, [format, palette, scale]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -258,6 +273,19 @@ export function ExportPanel({
     return sanitizeFileName([title, suffix].filter(Boolean).join('-'), 'canvas');
   }, [hasSelection, scope, t, title]);
 
+  /** 画布 JSON 在「画布 JSON」和「打包 ZIP」里都用，抽出来保证两份一致。 */
+  const canvasPayload = useCallback(
+    () => ({
+      format: 'gamenote/canvas',
+      version: 1,
+      title,
+      updatedAt: new Date().toISOString(),
+      nodes: scopedNodes,
+      edges: scopedEdges,
+    }),
+    [scopedEdges, scopedNodes, title],
+  );
+
   const run = useCallback(async () => {
     if (busy) return;
     setBusy(true);
@@ -294,17 +322,9 @@ export function ExportPanel({
           break;
         }
         case 'json': {
-          const payload = {
-            format: 'gamenote/canvas',
-            version: 1,
-            title,
-            updatedAt: new Date().toISOString(),
-            nodes: scopedNodes,
-            edges: scopedEdges,
-          };
           downloadText(
             `${baseName}.gnote.json`,
-            `${JSON.stringify(payload, null, 2)}\n`,
+            `${JSON.stringify(canvasPayload(), null, 2)}\n`,
             'application/json',
           );
           onDone(t('已导出画布 JSON · {count} 个节点', { count }));
@@ -361,18 +381,7 @@ export function ExportPanel({
           const entries = [
             {
               path: `${baseName}.gnote.json`,
-              text: `${JSON.stringify(
-                {
-                  format: 'gamenote/canvas',
-                  version: 1,
-                  title,
-                  updatedAt: new Date().toISOString(),
-                  nodes: scopedNodes,
-                  edges: scopedEdges,
-                },
-                null,
-                2,
-              )}\n`,
+              text: `${JSON.stringify(canvasPayload(), null, 2)}\n`,
             },
             {
               path: 'nodes.md',
@@ -407,6 +416,7 @@ export function ExportPanel({
     baseName,
     busy,
     canvasPath,
+    canvasPayload,
     format,
     onClose,
     onDone,
