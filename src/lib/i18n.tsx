@@ -232,6 +232,15 @@ const EN: Record<string, string> = {
     'No steps yet. Add one below or pick a template.',
   起始日期: 'Start date',
   网址链接: 'Web link',
+  关系图谱: 'Relationship graph',
+  关闭关系图谱: 'Close relationship graph',
+  '当前画布的引用与连线，孤立节点也会显示出来。':
+    'References and connections in this canvas, including orphan nodes.',
+  未知模块: 'Unknown module',
+  '这张画布还没有节点。先在画布上放几个，再回来看关系。':
+    'This canvas has no nodes yet. Add a few, then come back for the graph.',
+  '{count} 个节点 · {edges} 条关系': '{count} nodes · {edges} relations',
+  '{count} 个孤立节点': '{count} orphan nodes',
   关联引用: 'References',
   引用了: 'Links to',
   被引用: 'Linked from',

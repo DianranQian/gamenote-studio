@@ -1568,6 +1568,168 @@ html[data-theme='dark'] .comment-node {
   border-bottom: 1.5px dashed var(--line);
 }
 
+/* 关系图谱                                                              */
+
+.graph-panel {
+  width: min(1180px, 94vw);
+  max-height: 88vh;
+}
+
+.graph-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.graph-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.graph-filter {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 9.5px;
+}
+
+.graph-filter i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.graph-filter em {
+  color: var(--ink-faint);
+  font-size: 8.5px;
+  font-style: normal;
+}
+
+.graph-filter.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.graph-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.graph-stage {
+  position: relative;
+  flex: 1;
+  min-height: 460px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(123, 100, 80, 0.12) 1px, transparent 0)
+      0 0 / 22px 22px,
+    var(--surface-1);
+}
+
+.graph-world {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+}
+
+.graph-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.graph-edge {
+  stroke: rgba(123, 100, 80, 0.35);
+  stroke-width: 1.4;
+}
+
+.graph-edge.kind-reference {
+  stroke: rgba(207, 117, 94, 0.55);
+  stroke-dasharray: 4 3;
+}
+
+.graph-edge.is-dim {
+  opacity: 0.12;
+}
+
+.graph-node {
+  position: absolute;
+  max-width: 132px;
+  transform: translate(-50%, -50%);
+  padding: 4px 9px;
+  border: 1.5px solid var(--graph-color, var(--line-strong));
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 10px;
+  line-height: 1.35;
+  box-shadow: 0 1px 3px rgba(74, 55, 40, 0.1);
+  transition: opacity 0.15s ease;
+}
+
+.graph-node-label {
+  display: block;
+  overflow: hidden;
+  max-width: 118px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-node.is-hovered {
+  z-index: 2;
+  border-width: 2px;
+  color: var(--ink);
+}
+
+.graph-node.is-dim {
+  opacity: 0.25;
+}
+
+.graph-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.graph-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.graph-foot .ghost-button {
+  margin-left: auto;
+}
+
+.graph-warn {
+  color: #b8862f;
+}
+
 .inspector-count {
   margin-left: 6px;
   padding: 0 5px;

@@ -54,6 +54,7 @@ import {
   Lock,
   LayoutTemplate,
   MousePointer2,
+  Network,
   Spline,
   PanelRight,
   PanelsTopLeft,
@@ -93,6 +94,8 @@ import {
   outgoingLinks,
   rewriteReferences,
 } from './lib/links';
+import { GraphPanel } from './GraphPanel';
+import { moduleOfKind } from './lib/domain-modules';
 import {
   ALL_MODULE_IDS,
   countDisabledNodes,
@@ -1136,6 +1139,7 @@ export default function Workspace() {
     loadUpdatePrefs(),
   );
   const [mcpOpen, setMcpOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
   const [mcpAutoSync, setMcpAutoSync] = useState(
     () => localStorage.getItem('gamenote-studio.mcp-auto-sync') === '1',
   );
@@ -3729,6 +3733,34 @@ export default function Workspace() {
     () => (selectedNode ? incomingLinks(selectedNode.id, linkIndex, nodes) : []),
     [selectedNode, linkIndex, nodes],
   );
+
+  // 关系图谱：当前画布的节点 + 引用边 + 画布连线边。
+  const graphNodes = useMemo(
+    () =>
+      nodes.map((node) => {
+        const type = node.type ?? 'text';
+        return {
+          id: node.id,
+          label: nodeTitle(node) || t('未命名节点'),
+          module: moduleOfKind(type) ?? undefined,
+          type,
+        };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [nodes],
+  );
+  const graphEdges = useMemo(() => {
+    const list: { source: string; target: string; kind: 'reference' | 'canvas' }[] = [];
+    for (const [source, targets] of linkIndex.outgoing) {
+      for (const target of targets) {
+        list.push({ source, target, kind: 'reference' });
+      }
+    }
+    for (const edge of edges) {
+      list.push({ source: edge.source, target: edge.target, kind: 'canvas' });
+    }
+    return list;
+  }, [linkIndex, edges]);
 
   /** 从检查器的引用跳到目标节点：选中并把它移到视口中间。 */
   const revealNode = useCallback(
@@ -7122,6 +7154,13 @@ export default function Workspace() {
           <Bot size={16} />
         </button>
         <button
+          className={`icon-button ${graphOpen ? 'active' : ''}`}
+          onClick={() => setGraphOpen((value) => !value)}
+          title={t('关系图谱')}
+        >
+          <Network size={16} />
+        </button>
+        <button
           className={`icon-button ${inspectorOpen ? 'active' : ''}`}
           onClick={() => setInspectorOpen((value) => !value)}
           title={t('检查器')}
@@ -8170,6 +8209,18 @@ export default function Workspace() {
           onClose={() => setAiOpen(false)}
           onOpenSettings={openSettings}
           onApply={applyAiProposal}
+        />
+      )}
+
+      {graphOpen && (
+        <GraphPanel
+          nodes={graphNodes}
+          edges={graphEdges}
+          onOpenNode={(id) => {
+            revealNode(id);
+            setGraphOpen(false);
+          }}
+          onClose={() => setGraphOpen(false)}
         />
       )}
 
