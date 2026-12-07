@@ -7338,7 +7338,6 @@ export default function Workspace() {
           activePackKey={
             activePack ? packNodeKey(activePack.packId, activePack.kind) : null
           }
-          recentKinds={recentKinds}
           onPick={chooseTool}
           onPickPack={choosePackTool}
           onClose={() => setLibraryOpen(false)}
@@ -7351,7 +7350,6 @@ export default function Workspace() {
           position={nodeMenu}
           activeKind={null}
           activePackKey={null}
-          recentKinds={recentKinds}
           onPick={pickNodeFromMenu}
           onPickPack={pickPackFromMenu}
           onClose={() => setNodeMenu(null)}

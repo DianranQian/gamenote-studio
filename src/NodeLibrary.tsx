@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import {
-  NODE_BY_KIND,
-  NODE_CATALOG,
-  type NodeCatalogItem,
-} from './node-catalog';
+import { NODE_CATALOG } from './node-catalog';
 import type { NodeKind } from './types';
 import { NODE_DRAG_MIME } from './node-catalog';
 import { useI18n } from './lib/i18n';
@@ -18,13 +14,12 @@ import {
   type ModuleId,
 } from './lib/domain-modules';
 
-type Filter = ModuleId | 'all' | 'recent' | 'packs';
+type Filter = ModuleId | 'all' | 'packs';
 
 type Props = {
   open: boolean;
   activeKind: NodeKind | null;
   activePackKey: string | null;
-  recentKinds: NodeKind[];
   onPick: (kind: NodeKind) => void;
   onPickPack: (packId: string, kind: string) => void;
   onClose: () => void;
@@ -39,7 +34,6 @@ export function NodeLibrary({
   open,
   activeKind,
   activePackKey,
-  recentKinds,
   onPick,
   onPickPack,
   onClose,
@@ -62,21 +56,14 @@ export function NodeLibrary({
 
   const items = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    const recent = recentKinds
-      .map((kind) => NODE_BY_KIND.get(kind))
-      .filter((item): item is NodeCatalogItem => Boolean(item))
-      .filter((item) => available.some((entry) => entry.kind === item.kind));
-
     const source =
-      filter === 'recent'
-        ? recent
-        : filter === 'all'
-          ? available
-          : filter === 'packs'
-            ? []
-            : available.filter((item) =>
-                (MODULE_KINDS[filter] ?? []).includes(item.kind),
-              );
+      filter === 'all'
+        ? available
+        : filter === 'packs'
+          ? []
+          : available.filter((item) =>
+              (MODULE_KINDS[filter] ?? []).includes(item.kind),
+            );
 
     if (!keyword) return source;
     return source.filter((item) =>
@@ -93,7 +80,7 @@ export function NodeLibrary({
         .toLowerCase()
         .includes(keyword),
     );
-  }, [available, filter, query, recentKinds, t]);
+  }, [available, filter, query, t]);
 
   const packItems = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -133,7 +120,6 @@ export function NodeLibrary({
     ).map((module) => ({ id: module.id as Filter, label: module.name }));
     const base: { id: Filter; label: string }[] = [
       { id: 'all', label: '全部' },
-      { id: 'recent', label: '最近' },
       ...modules,
     ];
     return packs.length > 0

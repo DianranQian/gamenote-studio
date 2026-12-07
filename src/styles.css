@@ -11520,14 +11520,9 @@ html[data-theme='dark'] .comment-node {
 .node-library-tabs {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 0 12px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.node-library-tabs::-webkit-scrollbar {
-  display: none;
 }
 
 .node-library-tab {
