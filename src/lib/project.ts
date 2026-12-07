@@ -573,10 +573,11 @@ export async function readProjectPath(
   }
 }
 
-/** 删除项目里的一个文件；目录或文件不存在时安静返回。 */
+/** 删除项目里的一个文件或目录；不存在时安静返回。 */
 export async function removeProjectPath(
   root: FileSystemDirectoryHandle,
   path: string,
+  options?: { recursive?: boolean },
 ): Promise<void> {
   try {
     const parts = path.split('/').filter(Boolean);
@@ -586,10 +587,116 @@ export async function removeProjectPath(
     for (const part of parts) {
       directory = await directory.getDirectoryHandle(part);
     }
-    await directory.removeEntry(name);
+    if (options?.recursive) {
+      await directory.removeEntry(name, { recursive: true });
+    } else {
+      await directory.removeEntry(name);
+    }
   } catch {
     // 已经不存在就算了。
   }
+}
+
+/** 项目里是否已经有这个文件或目录。 */
+export async function projectPathExists(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<boolean> {
+  const parts = path.split('/').filter(Boolean);
+  const name = parts.pop();
+  if (!name) return false;
+  try {
+    let directory = root;
+    for (const part of parts) {
+      directory = await directory.getDirectoryHandle(part);
+    }
+    try {
+      await directory.getFileHandle(name);
+      return true;
+    } catch {
+      await directory.getDirectoryHandle(name);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+}
+
+/** 递归复制一个目录的内容到 to；目标目录会自动创建。 */
+async function copyDirectoryInto(
+  root: FileSystemDirectoryHandle,
+  source: FileSystemDirectoryHandle,
+  to: string,
+): Promise<void> {
+  const parts = to.split('/').filter(Boolean);
+  let directory = root;
+  for (const part of parts) {
+    directory = await directory.getDirectoryHandle(part, { create: true });
+  }
+  for await (const [name, child] of (
+    source as IterableDirectory
+  ).entries()) {
+    if (child.kind === 'file') {
+      const file = await (child as FileSystemFileHandle).getFile();
+      await writeProjectFileAt(root, `${to}/${name}`, file);
+    } else {
+      await copyDirectoryInto(
+        root,
+        child as FileSystemDirectoryHandle,
+        `${to}/${name}`,
+      );
+    }
+  }
+}
+
+/**
+ * 把项目里的文件或目录改名 / 移动到新路径。
+ *
+ * File System Access 没有通用的 move，所以是「复制 + 删除」：
+ * - 文件按 Blob 原样复制，图片、音频等二进制内容不会损坏；
+ * - 目录递归复制，空目录也会保留；
+ * - 目标已存在时直接报错，绝不覆盖用户文件；
+ * - 先完整写完再删旧路径，中途失败最多留下副本，不会丢数据。
+ */
+export async function moveProjectPath(
+  root: FileSystemDirectoryHandle,
+  from: string,
+  to: string,
+): Promise<void> {
+  const source = from.split('/').filter(Boolean);
+  const target = to.split('/').filter(Boolean);
+  if (!source.length || !target.length) throw new Error('路径为空');
+  if (from === to) return;
+  if (to === from || to.startsWith(`${from}/`)) {
+    throw new Error('不能把文件夹移动到它自己里面');
+  }
+  if (await projectPathExists(root, to)) {
+    throw new Error(`目标已存在：${to}`);
+  }
+
+  const sourceName = source[source.length - 1];
+  let sourceDir = root;
+  for (const part of source.slice(0, -1)) {
+    sourceDir = await sourceDir.getDirectoryHandle(part);
+  }
+
+  let handle: FileSystemFileHandle | FileSystemDirectoryHandle;
+  try {
+    handle = await sourceDir.getFileHandle(sourceName);
+  } catch {
+    handle = await sourceDir.getDirectoryHandle(sourceName);
+  }
+
+  if (handle.kind === 'file') {
+    const file = await handle.getFile();
+    await writeProjectFileAt(root, to, file);
+  } else {
+    await copyDirectoryInto(root, handle, to);
+  }
+
+  await sourceDir.removeEntry(sourceName, {
+    recursive: handle.kind === 'directory',
+  });
 }
 
 /* ------------------------------------------------------------------ */

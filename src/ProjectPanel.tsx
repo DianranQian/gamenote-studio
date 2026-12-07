@@ -15,6 +15,7 @@ import {
   Loader2,
   Map,
   Music,
+  Pencil,
   Plus,
   Settings2,
   ShieldAlert,
@@ -58,7 +59,12 @@ type ProjectPanelProps = {
   onManage: () => void;
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
-  onDeleteCanvas?: (projectId: string, file: ProjectFile) => void;
+  onDeleteEntry?: (projectId: string, entry: ProjectEntry) => void;
+  onRenameEntry?: (
+    projectId: string,
+    entry: ProjectEntry,
+    nextPath: string,
+  ) => void;
   onClose: () => void;
   onCleanupUnused?: () => void;
   onImportFolder?: () => void;
@@ -88,7 +94,8 @@ function TreeRow({
   query,
   onAdd,
   onOpenCanvas,
-  onDeleteCanvas,
+  onDeleteEntry,
+  onRenameEntry,
   unusedPaths,
 }: {
   projectId: string;
@@ -97,20 +104,69 @@ function TreeRow({
   query: string;
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
-  onDeleteCanvas?: (projectId: string, file: ProjectFile) => void;
+  onDeleteEntry?: (projectId: string, entry: ProjectEntry) => void;
+  onRenameEntry?: (
+    projectId: string,
+    entry: ProjectEntry,
+    nextPath: string,
+  ) => void;
   unusedPaths?: Set<string>;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(depth === 0);
 
+  /** 改名和移动是同一个操作：输入新的相对路径。 */
+  const askRename = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!onRenameEntry) return;
+    const next = window.prompt(t('新路径（相对项目根目录）：'), entry.path);
+    if (next !== null) onRenameEntry(projectId, entry, next);
+  };
+
+  const actions = (
+    <span className="asset-actions">
+      {onRenameEntry && (
+        <button
+          type="button"
+          className="asset-action"
+          title={t('改名或移动')}
+          onClick={askRename}
+        >
+          <Pencil size={11} />
+        </button>
+      )}
+      {onDeleteEntry && (
+        <button
+          type="button"
+          className="asset-action asset-delete"
+          title={t('删除')}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDeleteEntry(projectId, entry);
+          }}
+        >
+          <Trash2 size={11} />
+        </button>
+      )}
+    </span>
+  );
+
   if (entry.kind === 'folder') {
     const expanded = query ? true : open;
     return (
       <>
-        <button
+        <div
           className="asset-row folder"
           style={{ paddingLeft: 8 + depth * 12 }}
           onClick={() => setOpen((value) => !value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setOpen((value) => !value);
+            }
+          }}
+          role="button"
+          tabIndex={0}
           title={entry.path}
         >
           {expanded ? (
@@ -120,8 +176,11 @@ function TreeRow({
           )}
           {expanded ? <FolderOpen size={14} /> : <Folder size={14} />}
           <span>{entry.name}</span>
-          <small>{entry.children.length}</small>
-        </button>
+          <span className="asset-tail">
+            <small>{entry.children.length}</small>
+            {actions}
+          </span>
+        </div>
         {expanded &&
           entry.children.map((child) => (
             <TreeRow
@@ -132,7 +191,8 @@ function TreeRow({
               query={query}
               onAdd={onAdd}
               onOpenCanvas={onOpenCanvas}
-              onDeleteCanvas={onDeleteCanvas}
+              onDeleteEntry={onDeleteEntry}
+              onRenameEntry={onRenameEntry}
               unusedPaths={unusedPaths}
             />
           ))}
@@ -150,20 +210,10 @@ function TreeRow({
       >
         <LayoutTemplate size={14} className="asset-kind kind-canvas" />
         <span>{entry.name}</span>
-        <small>{t('画布')}</small>
-        {onDeleteCanvas && (
-          <button
-            type="button"
-            className="asset-delete"
-            title={t('删除这张画布')}
-            onClick={(event) => {
-              event.stopPropagation();
-              onDeleteCanvas(projectId, entry);
-            }}
-          >
-            <Trash2 size={11} />
-          </button>
-        )}
+        <span className="asset-tail">
+          <small>{t('画布')}</small>
+          {actions}
+        </span>
       </div>
     );
   }
@@ -188,7 +238,10 @@ function TreeRow({
     >
       <Icon size={14} className={`asset-kind kind-${entry.assetKind}`} />
       <span>{entry.name}</span>
-      {unused && <small className="asset-unused">{t('未使用')}</small>}
+      <span className="asset-tail">
+        {unused && <small className="asset-unused">{t('未使用')}</small>}
+        {actions}
+      </span>
     </div>
   );
 }
@@ -205,7 +258,8 @@ export function ProjectPanel({
   onManage,
   onAdd,
   onOpenCanvas,
-  onDeleteCanvas,
+  onDeleteEntry,
+  onRenameEntry,
   onClose,
   onCleanupUnused,
   onImportFolder,
@@ -405,7 +459,8 @@ export function ProjectPanel({
                         query={normalized}
                         onAdd={onAdd}
                         onOpenCanvas={onOpenCanvas}
-                        onDeleteCanvas={onDeleteCanvas}
+                        onDeleteEntry={onDeleteEntry}
+                        onRenameEntry={onRenameEntry}
                         unusedPaths={unusedPaths}
                       />
                     ))}

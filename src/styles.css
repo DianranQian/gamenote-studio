@@ -2804,9 +2804,28 @@ html[data-theme='dark'] .comment-node {
 }
 
 .asset-row small {
-  margin-left: auto;
   color: var(--ink-faint);
   font-size: 9.5px;
+}
+
+/* 行尾：元信息 + 悬停才出现的操作按钮 */
+.asset-tail {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.asset-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.asset-row:hover .asset-actions,
+.asset-row:focus-within .asset-actions {
+  opacity: 1;
 }
 
 .asset-row.folder {
@@ -2833,23 +2852,22 @@ html[data-theme='dark'] .comment-node {
   white-space: nowrap;
 }
 
-.asset-delete {
+.asset-action {
   flex: none;
   display: grid;
   place-items: center;
   width: 18px;
   height: 18px;
-  margin-left: 4px;
   padding: 0;
   border: none;
   border-radius: 4px;
   background: transparent;
   color: var(--ink-faint);
-  opacity: 0;
 }
 
-.asset-row:hover .asset-delete {
-  opacity: 1;
+.asset-action:hover {
+  background: var(--surface-3);
+  color: var(--ink);
 }
 
 .asset-delete:hover {
@@ -9615,6 +9633,8 @@ html[data-theme='dark'] .comment-node {
   min-width: 0;
   min-height: 0;
   padding: 10px;
+  /* 预览可能比面板高（档案卡、图表），让它自己滚动，不要盖住别的区域。 */
+  overflow: auto;
 }
 
 .structured-preview.is-draggable {
@@ -15689,4 +15709,204 @@ html[data-theme='dark'] .export-preview {
   font: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* 档案卡预览：NPC、场景、镜头、线索等分区型节点 ------------------------- */
+
+.profile-canvas {
+  --profile-accent: var(--accent);
+  /* 预览舞台默认点击穿透；档案卡要双击改字，所以自己接管指针事件。 */
+  pointer-events: auto;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.profile-npc,
+.profile-scene {
+  --profile-accent: #7fa9b8;
+}
+
+.profile-campaign,
+.profile-glossary {
+  --profile-accent: #7d9d62;
+}
+
+.profile-shot,
+.profile-clue {
+  --profile-accent: #e2a94a;
+}
+
+.profile-question {
+  --profile-accent: #8b7cc4;
+}
+
+.profile-foreshadow {
+  --profile-accent: #c98f9e;
+}
+
+.profile-card {
+  width: min(470px, 100%);
+  padding: 14px 16px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+}
+
+.profile-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.profile-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  overflow: hidden;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.profile-avatar:hover {
+  border-color: var(--profile-accent);
+  color: var(--ink-soft);
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.profile-title strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  letter-spacing: 0.3px;
+}
+
+.profile-title small {
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.profile-tags span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-soft);
+  font-size: 8.5px;
+}
+
+.profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.profile-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.profile-section {
+  padding: 7px 10px 8px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.profile-section.is-key {
+  border-left-color: var(--profile-accent);
+  background: var(--surface-3);
+}
+
+.profile-section > header {
+  margin-bottom: 3px;
+}
+
+.profile-section > header strong {
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 11px;
+  letter-spacing: 0.2px;
+}
+
+.profile-section.is-key > header strong {
+  color: var(--ink);
+}
+
+.profile-row {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 8px;
+  padding: 1px 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.profile-row span {
+  border-radius: 4px;
+  cursor: text;
+}
+
+.profile-row span:hover {
+  background: var(--surface-4);
+}
+
+.profile-row-label {
+  color: var(--ink-faint);
+}
+
+.profile-row-value {
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.profile-inline-input {
+  width: 100%;
+  padding: 1px 4px;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1.5px var(--profile-accent);
+  color: var(--ink);
+  font: inherit;
+}
+
+.profile-note {
+  margin: 5px 0 0;
+  color: var(--ink-faint);
+  font-size: 9px;
+  line-height: 1.55;
 }

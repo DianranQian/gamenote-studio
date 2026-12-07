@@ -97,6 +97,12 @@ import {
 import { GraphPanel } from './GraphPanel';
 import { moduleOfKind } from './lib/domain-modules';
 import {
+  isPathInside,
+  normalizeProjectPath,
+  remapNodeReferences,
+  remapProjectPath,
+} from './lib/project-paths';
+import {
   ALL_MODULE_IDS,
   countDisabledNodes,
   loadEnabledModules,
@@ -132,6 +138,7 @@ import {
   readAsset,
   readProjectPath,
   removeProjectPath,
+  moveProjectPath,
   copyDirectoryContents,
   readSnapshot,
   listHistorySnapshots,
@@ -3560,62 +3567,179 @@ export default function Workspace() {
     }
   }, [activeProject, setProjects, showToast]);
 
-  /** 删除一张画布文件；当前正在看的画布必须先切走。 */
-  const deleteCanvasFile = useCallback(
-    async (projectId: string, file: ProjectFile) => {
-      const project = projects.find((entry) => entry.id === projectId);
+  /** 当前画布是否就是这个路径，或者在这个目录里面。 */
+  const touchesCurrentCanvas = useCallback(
+    (projectId: string, path: string) =>
+      projectId === activeProjectId && isPathInside(canvasPath, path),
+    [activeProjectId, canvasPath],
+  );
+
+  /** 重新扫描项目并清掉画布元信息缓存。 */
+  const rescanProject = useCallback(
+    async (project: GameProject) => {
+      if (!project.handle) return;
+      const refreshed = withSampleAlias(
+        await scanProject(project.handle, project.id),
+      );
+      setProjects((current) =>
+        current.map((entry) =>
+          entry.id === project.id ? refreshed : entry,
+        ),
+      );
+      canvasMetaCacheRef.current.clear();
+      setCanvasMetaVersion((value) => value + 1);
+    },
+    [setProjects],
+  );
+
+  /** 删除资源库里的文件或目录；当前正在看的画布必须先切走。 */
+  const deleteProjectEntry = useCallback(
+    async (projectId: string, entry: ProjectEntry) => {
+      const project = projects.find((item) => item.id === projectId);
       if (!project?.handle) {
         showToast(t('这个项目没有可写入的文件夹句柄'));
         return;
       }
-      if (projectId === activeProjectId && file.path === canvasPath) {
-        showToast(t('先切换到别的画布，再删除这张画布'));
+      if (entry.path === CANVAS_FILE) {
+        showToast(t('入口画布不能删除；可以先把内容迁到别的画布'));
         return;
       }
-      const refs = nodes.filter(
-        (node) =>
-          (node.data as { ref?: { path?: string } }).ref?.path === file.path,
-      ).length;
-      const message = refs
+      if (touchesCurrentCanvas(projectId, entry.path)) {
+        showToast(t('先切换到别的画布，再删除当前画布或它所在的文件夹'));
+        return;
+      }
+      const referenced = nodes.filter((node) => {
+        const data = node.data as {
+          ref?: { path?: string };
+          __content?: { path?: string };
+        };
+        const path = data.ref?.path ?? data.__content?.path;
+        return Boolean(path) && isPathInside(path!, entry.path);
+      }).length;
+      const isFolder = entry.kind === 'folder';
+      const base = isFolder
+        ? t('确定删除文件夹「{name}」及其全部内容吗？此操作不可逆。', {
+            name: entry.name,
+          })
+        : t('确定删除「{name}」吗？此操作不可逆。', { name: entry.name });
+      const message = referenced
         ? t(
-            '画布「{name}」还被当前画布上的 {count} 个节点引用。确定删除吗？此操作不可逆。',
-            { name: file.name, count: refs },
-          )
-        : t('确定删除画布「{name}」吗？此操作不可逆。', {
-            name: file.name,
-          });
+            '当前画布上有 {count} 个节点引用它。删除后这些节点会显示资源缺失。',
+            { count: referenced },
+          ) + `\n${base}`
+        : base;
       if (!window.confirm(message)) return;
       try {
-        await removeProjectPath(project.handle, file.path);
-        const refreshed = withSampleAlias(
-          await scanProject(project.handle, project.id),
-        );
-        setProjects((current) =>
-          current.map((entry) =>
-            entry.id === project.id ? refreshed : entry,
-          ),
-        );
+        await removeProjectPath(project.handle, entry.path, {
+          recursive: isFolder,
+        });
         setRouteStack((current) =>
           current.filter(
             (route) =>
-              !(route.projectId === project.id && route.path === file.path),
+              !(route.projectId === project.id &&
+                isPathInside(route.path, entry.path)),
           ),
         );
-        canvasMetaCacheRef.current.delete(file.path);
-        setCanvasMetaVersion((value) => value + 1);
-        showToast(t('已删除画布「{name}」', { name: file.name }));
+        await rescanProject(project);
+        showToast(t('已删除「{name}」', { name: entry.name }));
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : t('删除画布失败'),
+          error instanceof Error ? error.message : t('删除失败'),
+        );
+      }
+    },
+    [
+      nodes,
+      projects,
+      rescanProject,
+      showToast,
+      touchesCurrentCanvas,
+    ],
+  );
+
+  /**
+   * 改名或移动资源库里的文件 / 目录。
+   * 磁盘移动成功后，同步所有画布里指向旧路径的引用，避免节点变成「资源缺失」。
+   */
+  const renameProjectEntry = useCallback(
+    async (projectId: string, entry: ProjectEntry, rawPath: string) => {
+      const project = projects.find((item) => item.id === projectId);
+      if (!project?.handle) {
+        showToast(t('这个项目没有可写入的文件夹句柄'));
+        return;
+      }
+      const nextPath = normalizeProjectPath(rawPath);
+      if (!nextPath || nextPath === entry.path) return;
+      if (entry.path === CANVAS_FILE) {
+        showToast(t('入口画布不能改名或移动'));
+        return;
+      }
+      if (touchesCurrentCanvas(projectId, entry.path)) {
+        showToast(t('先切换到别的画布，再移动当前画布或它所在的文件夹'));
+        return;
+      }
+      try {
+        await moveProjectPath(project.handle, entry.path, nextPath);
+
+        // 1. 磁盘上的其它画布：改写 ref 和内容文件路径。
+        for (const file of collectCanvasFiles(project.entries)) {
+          const path = remapProjectPath(file.path, entry.path, nextPath);
+          if (path === canvasPath && projectId === activeProjectId) continue;
+          const text = await readProjectPath(project.handle, path);
+          if (!text) continue;
+          const doc = parseCanvas(text);
+          if (!doc) continue;
+          const remapped = remapNodeReferences(
+            doc.nodes,
+            entry.path,
+            nextPath,
+          );
+          if (!remapped.changed) continue;
+          await snapshotProjectFile(project.handle, path, text);
+          await writeProjectFileAt(
+            project.handle,
+            path,
+            serializeCanvas(doc.title, remapped.nodes, doc.edges),
+          );
+        }
+
+        // 2. 当前画布在内存里的引用（保存时会正常写盘）。
+        setNodes((current) => {
+          const remapped = remapNodeReferences(
+            current,
+            entry.path,
+            nextPath,
+          );
+          return remapped.changed ? remapped.nodes : current;
+        });
+
+        // 3. 已经打开的其它画布标签。
+        setRouteStack((current) =>
+          current.map((route) =>
+            route.projectId === project.id
+              ? { ...route, path: remapProjectPath(route.path, entry.path, nextPath) }
+              : route,
+          ),
+        );
+
+        await rescanProject(project);
+        showToast(
+          t('已移动到「{path}」', { path: nextPath }),
+        );
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : t('移动失败'),
         );
       }
     },
     [
       activeProjectId,
       canvasPath,
-      nodes,
       projects,
+      rescanProject,
+      setNodes,
       showToast,
+      touchesCurrentCanvas,
     ],
   );
 
@@ -7399,8 +7523,11 @@ export default function Workspace() {
               );
             }}
             onClose={() => setProjectOpen(false)}
-            onDeleteCanvas={(projectId, file) =>
-              void deleteCanvasFile(projectId, file)
+            onDeleteEntry={(projectId, entry) =>
+              void deleteProjectEntry(projectId, entry)
+            }
+            onRenameEntry={(projectId, entry, nextPath) =>
+              void renameProjectEntry(projectId, entry, nextPath)
             }
             onImportFolder={() => void importFolderIntoProject()}
             onCleanupUnused={() => void scanUnusedContent()}

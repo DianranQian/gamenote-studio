@@ -16,7 +16,7 @@
     "mcp": "node mcp/server.ts",
     "test:e2e": "playwright test",
     "test:mcp": "node --test tests/mcp.test.ts",
-    "test:meta": "node --test tests/node-count.test.ts tests/electron-security.test.ts tests/domain-modules.test.ts tests/links.test.ts tests/deadline.test.ts tests/graph-layout.test.ts tests/docs-screenshots.test.ts tests/node-packs-readonly.test.ts tests/design-tokens.test.ts",
+    "test:meta": "node --test tests/node-count.test.ts tests/electron-security.test.ts tests/domain-modules.test.ts tests/links.test.ts tests/deadline.test.ts tests/graph-layout.test.ts tests/docs-screenshots.test.ts tests/node-packs-readonly.test.ts tests/design-tokens.test.ts tests/project-paths.test.ts",
     "test": "npm run test:mcp && npm run test:meta"
   },
   "dependencies": {

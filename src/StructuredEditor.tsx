@@ -42,6 +42,7 @@ import { BuildPreview } from './BoardEditor';
 import { SkillTreeCanvas } from './SkillTreeCanvas';
 import { FlowCanvas } from './FlowCanvas';
 import { DiagramCanvas } from './DiagramCanvas';
+import { ProfileCanvas } from './ProfileCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -82,6 +83,21 @@ const DIAGRAM_CANVAS_TYPES = new Set([
   'storyboard',
   'branch',
 ]);
+
+/** 用通用档案卡预览的分区型节点。 */
+const PROFILE_CANVAS_TYPES = new Set([
+  'scene',
+  'foreshadow',
+  'shot',
+  'question',
+  'glossary',
+  'campaign',
+  'npc',
+  'clue',
+]);
+
+/** 这些卡片有头像 / 立绘槽位。 */
+const AVATAR_TYPES = new Set(['npc', 'campaign']);
 
 export function StructuredEditor({
   node,
@@ -696,6 +712,13 @@ export function StructuredEditor({
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
             data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : PROFILE_CANVAS_TYPES.has(draftNode.type ?? '') ? (
+          <ProfileCanvas
+            data={draft as unknown as SheetData}
+            variant={draftNode.type ?? 'generic'}
+            withAvatar={AVATAR_TYPES.has(draftNode.type ?? '')}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : DIAGRAM_CANVAS_TYPES.has(draftNode.type ?? '') ? (

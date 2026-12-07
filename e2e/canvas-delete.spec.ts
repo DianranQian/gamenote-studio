@@ -41,7 +41,7 @@ test.describe('画布文件管理', () => {
     await row.hover();
     page.once('dialog', (dialog) => void dialog.accept());
     await row.locator('.asset-delete').click();
-    await expect(page.locator('.toast')).toContainText('已删除画布');
+    await expect(page.locator('.toast')).toContainText('已删除「要删除的画布.gnote.json」');
     await expect(row).toHaveCount(0);
     await expect
       .poll(() => readFixtureFile(page, path))

@@ -103,6 +103,31 @@ test.describe('领域模块的节点与编辑器', () => {
     ).toBeVisible();
   });
 
+  test('NPC 档案卡有头像槽和重点分区，双击可改字', async ({ page }) => {
+    await placeNode(page, /^NPC 卡/, 1);
+    const npc = page.locator('.react-flow__node-npc').last();
+    await npc.dblclick();
+    const editor = page.getByRole('dialog', { name: 'NPC 编辑器' });
+    await expect(editor).toBeVisible();
+
+    const card = editor.locator('.profile-card');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.profile-avatar')).toBeVisible();
+    // 「核心动机」「隐藏秘密」是重点分区，排版上单独强调。
+    await expect(card.locator('.profile-section.is-key')).toHaveCount(2);
+    await expect(card).toContainText('核心动机');
+    await expect(card).toContainText('隐藏秘密');
+
+    // 双击就地改字，回车提交。
+    await card.locator('.profile-title strong').dblclick();
+    const input = card.locator('.profile-inline-input');
+    await input.fill('守夜人 · 小周');
+    await input.press('Enter');
+    await expect(card.locator('.profile-title strong')).toHaveText(
+      '守夜人 · 小周',
+    );
+  });
+
   test('镜头卡与团务记录都能编辑', async ({ page }) => {
     await placeNode(page, /^镜头卡/, 1);
     await page.locator('.react-flow__node-shot').last().dblclick();
