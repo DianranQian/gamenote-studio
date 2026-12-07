@@ -94,6 +94,12 @@ import { desktopOpenExternal } from './lib/desktop';
 import { daysUntil, deadlineTone } from './lib/deadline';
 import { readFrames } from './lib/storyboard';
 import { readTerms } from './lib/glossary';
+import {
+  fileCategory,
+  fileExtension,
+  formatBytes,
+  readLocalFile,
+} from './lib/file-meta';
 import { useProjectAsset } from './project-assets';
 import { useInViewport, usePageVisible } from './lib/visibility';
 import { disposeRenderer, disposeScene } from './lib/three-dispose';
@@ -383,14 +389,60 @@ export const FileNodeView = memo(function FileNodeView({
   selected,
 }: NodeProps<FileNode>) {
   const { updateNodeData } = useReactFlow();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
+  // 音频 / 视频的临时地址只在这次打开期间有效，不写进画布。
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+    },
+    [mediaUrl],
+  );
+
   const ref = data.ref;
-  const name = data.name || t('未选择文件');
-  const extension = name.includes('.')
-    ? (name.split('.').pop() ?? '').toUpperCase()
-    : '';
+  const name = data.name || '';
+  const extension = fileExtension(name);
+  const category = fileCategory(data.mime, name);
+  const size = formatBytes(data.size);
+  const Icon =
+    category === 'image'
+      ? ImageIcon
+      : category === 'audio'
+        ? Music4
+        : category === 'video'
+          ? Film
+          : category === 'doc'
+            ? FileText
+            : Paperclip;
+
+  const applyFile = async (file: File) => {
+    const meta = await readLocalFile(file);
+    if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
+      setMediaUrl((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return URL.createObjectURL(file);
+      });
+    } else {
+      setMediaUrl((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return null;
+      });
+    }
+    // 本地文件拿不到项目路径，ref 要清掉，免得指向别的文件。
+    // preview 显式赋值：换成非图片时要把旧缩略图清掉。
+    updateNodeData(id, { ...meta, preview: meta.preview, ref: undefined });
+  };
+
+  const pick = () => inputRef.current?.click();
 
   return (
-    <div className={`node-card file-node ${selected ? 'is-selected' : ''}`}>
+    <div
+      className={`node-card file-node ${selected ? 'is-selected' : ''} ${
+        dragOver ? 'is-drop-target' : ''
+      }`}
+    >
       <NodeResizer
         minWidth={220}
         minHeight={110}
@@ -401,24 +453,113 @@ export const FileNodeView = memo(function FileNodeView({
       <div className="node-head">
         <Paperclip size={14} />
         <span>{t('文件附件')}</span>
-        {ref && (
+        {ref ? (
           <em className="node-head-hint">{t('项目文件')}</em>
+        ) : name ? (
+          <button
+            className="node-action nodrag"
+            onClick={pick}
+            title={t('替换文件')}
+            aria-label={t('替换文件')}
+          >
+            <RefreshCw size={11} />
+          </button>
+        ) : null}
+      </div>
+      <div
+        className="file-body nodrag"
+        onClick={(event) => {
+          const target = event.target as HTMLElement;
+          if (target.closest('input, button, audio, video, img')) return;
+          if (!name) pick();
+        }}
+        onDragOver={(event) => {
+          if ([...event.dataTransfer.items].some((item) => item.kind === 'file')) {
+            event.preventDefault();
+            setDragOver(true);
+          }
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(event) => {
+          const file = event.dataTransfer.files?.[0];
+          if (!file) return; // 项目资源由画布统一处理
+          event.preventDefault();
+          event.stopPropagation();
+          setDragOver(false);
+          void applyFile(file);
+        }}
+      >
+        {!name ? (
+          <button type="button" className="file-empty" onClick={pick}>
+            <Paperclip size={16} />
+            {t('点击选择文件，或把文件拖到这里')}
+          </button>
+        ) : (
+          <>
+            <span className="file-badge">{extension || t('文件')}</span>
+            <input
+              className="file-name-input"
+              value={name}
+              onChange={(event) =>
+                updateNodeData(id, { name: event.target.value })
+              }
+            />
+            <button
+              type="button"
+              className="file-clear"
+              title={t('清除文件')}
+              onClick={() =>
+                updateNodeData(id, {
+                  name: '',
+                  ref: undefined,
+                  mime: undefined,
+                  size: undefined,
+                  preview: undefined,
+                })
+              }
+            >
+              <X size={11} />
+            </button>
+          </>
+        )}
+
+        {category === 'image' && data.preview && (
+          <img
+            className="file-preview"
+            src={data.preview}
+            alt={name}
+            draggable={false}
+          />
+        )}
+        {category === 'audio' && mediaUrl && (
+          <audio className="file-media" controls src={mediaUrl} />
+        )}
+        {category === 'video' && mediaUrl && (
+          <video className="file-media" controls src={mediaUrl} />
+        )}
+        {!data.preview && !mediaUrl && name && (
+          <span className="file-kind">
+            <Icon size={12} />
+            {[extension, size].filter(Boolean).join(' · ')}
+          </span>
+        )}
+
+        {ref?.path && (
+          <span className="file-path" title={ref.path}>
+            {ref.path}
+          </span>
         )}
       </div>
-      <div className="file-body nodrag">
-        <span className="file-badge">{extension || t('文件')}</span>
-        <input
-          className="file-name-input"
-          value={data.name ?? ''}
-          placeholder={t('把文件拖到节点上，或直接写文件名')}
-          onChange={(event) =>
-            updateNodeData(id, { name: event.target.value })
-          }
-        />
-        <span className="file-path" title={ref?.path ?? ''}>
-          {ref?.path ?? t('尚未关联文件')}
-        </span>
-      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void applyFile(file);
+        }}
+      />
       <Handle type="source" position={Position.Right} className="port" />
     </div>
   );

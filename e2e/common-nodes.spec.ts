@@ -68,6 +68,48 @@ test.describe('通用节点：附件 / 待办 / 倒计时', () => {
     await expect(node.locator('.checklist-row')).toHaveCount(3);
   });
 
+  test('附件节点按类型预览，检查器可替换和清除', async ({ page }) => {
+    await placeNode(page, /^文件附件/);
+    const node = page.locator('.react-flow__node-file').first();
+
+    // 图片：缩略图 + 类型徽章。
+    await node
+      .locator('input[type=file]')
+      .setInputFiles('examples/gamenote-design/assets/images/sprite-walk.png');
+    await expect(node.locator('.file-name-input')).toHaveValue(
+      'sprite-walk.png',
+    );
+    await expect(node.locator('.file-badge')).toHaveText('PNG');
+    await expect(node.locator('.file-preview')).toBeVisible();
+
+    // 检查器：文件名、来源与大小。
+    if (!(await page.locator('.inspector').isVisible())) {
+      await page.getByTitle('检查器').click();
+    }
+    const inspector = page.locator('.inspector');
+    await expect(inspector.locator('.inspector-file-name')).toHaveText(
+      'sprite-walk.png',
+    );
+    await expect(inspector.locator('.inspector-source-path')).toHaveText(
+      '本地文件 · 未关联项目路径',
+    );
+
+    // 换成文本文件：预览消失，显示扩展名与大小。
+    await node.locator('input[type=file]').setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('hello world'),
+    });
+    await expect(node.locator('.file-preview')).toHaveCount(0);
+    await expect(node.locator('.file-kind')).toContainText('TXT');
+    await expect(node.locator('.file-kind')).toContainText('11 B');
+
+    // 清除后回到空状态。
+    await inspector.getByRole('button', { name: '清除文件' }).click();
+    await expect(node.locator('.file-empty')).toBeVisible();
+    await expect(node.locator('.file-name-input')).toHaveCount(0);
+  });
+
   test('倒计时按日期显示剩余天数并支持标记完成', async ({ page }) => {
     await placeNode(page, /^日期倒计时/);
     const node = page.locator('.react-flow__node-deadline').first();
@@ -89,8 +131,15 @@ test.describe('通用节点：附件 / 待办 / 倒计时', () => {
     await placeNode(page, /^文件附件/);
     const node = page.locator('.react-flow__node-file').first();
     await expect(node).toBeVisible();
-    await expect(node.locator('.file-path')).toHaveText('尚未关联文件');
-    await node.locator('.file-name-input').fill('设计文档.pdf');
+    // 空状态直接告诉用户怎么加文件，不再只显示一行占位符。
+    await expect(node.locator('.file-empty')).toContainText('点击选择文件');
+    await expect(node.locator('.file-path')).toHaveCount(0);
+    await node.locator('.file-empty').click();
+    await node.locator('input[type=file]').setInputFiles({
+      name: '设计文档.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 test'),
+    });
     await expect(node.locator('.file-badge')).toHaveText('PDF');
 
     await page.getByTitle('保存到项目文件夹').click();

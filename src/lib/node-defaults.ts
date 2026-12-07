@@ -411,7 +411,7 @@ export function createNodeWith(
         type: 'file',
         position,
         style,
-        data: { name: t('未选择文件') },
+        data: { name: '' },
       };
     case 'checklist':
       return {

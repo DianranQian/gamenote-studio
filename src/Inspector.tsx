@@ -4,6 +4,11 @@ import { ArrowLeftRight, Bot, Boxes, Copy, Grid3x3, Image as ImageIcon, PersonSt
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
 import { isFileCapableNode } from './lib/node-files';
 import {
+  fileExtension,
+  formatBytes,
+  readLocalFile,
+} from './lib/file-meta';
+import {
   NOTE_COLORS,
   NODE_LABELS,
   type AppNode,
@@ -18,6 +23,7 @@ import {
   type MarkdownData,
   type Level3DData,
   type Model3DData,
+  type FileData,
   type NoteData,
   type Sprite2DData,
   type TextData,
@@ -971,6 +977,68 @@ export function Inspector({
               <p className="inspector-hint">
                 {t('正文里写 [[节点标题]] 就能建立引用，改标题后引用会跟着更新。')}
               </p>
+            </div>
+          )}
+
+          {node.type === 'file' && (
+            <div className="inspector-section">
+              <div className="inspector-label">{t('文件')}</div>
+              <div className="inspector-file-name">
+                {(node.data as FileData).name || t('未选择文件')}
+              </div>
+              <code
+                className="inspector-source-path"
+                title={(node.data as FileData).ref?.path}
+              >
+                {(node.data as FileData).ref?.path ??
+                  t('本地文件 · 未关联项目路径')}
+              </code>
+              <div className="inspector-file-meta">
+                {[
+                  fileExtension((node.data as FileData).name),
+                  formatBytes((node.data as FileData).size),
+                  (node.data as FileData).mime,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
+              </div>
+              <div className="inspector-file-actions">
+                <label className="ghost-button">
+                  <input
+                    type="file"
+                    hidden
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (!file) return;
+                      void readLocalFile(file).then((meta) =>
+                        onData(node.id, {
+                          ...meta,
+                          preview: meta.preview,
+                          ref: undefined,
+                        }),
+                      );
+                    }}
+                  />
+                  <RefreshCw size={13} />
+                  {t('替换文件')}
+                </label>
+                <button
+                  className="ghost-button"
+                  onClick={() =>
+                    onData(node.id, {
+                      name: '',
+                      ref: undefined,
+                      mime: undefined,
+                      size: undefined,
+                      preview: undefined,
+                    })
+                  }
+                >
+                  <Trash2 size={13} />
+                  {t('清除文件')}
+                </button>
+              </div>
             </div>
           )}
 

@@ -18930,3 +18930,95 @@ html[data-theme='dark'] .export-preview {
   width: auto;
   max-width: 100%;
 }
+
+/* 文件附件：选择 / 预览 / 详情 ---------------------------------------- */
+
+.file-node.is-drop-target {
+  border-color: #9aa7b8;
+  background: rgba(154, 167, 184, 0.08);
+  box-shadow: 0 0 0 2px rgba(154, 167, 184, 0.28);
+}
+
+.file-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 10px;
+  text-align: left;
+}
+
+.file-empty:hover {
+  border-color: #9aa7b8;
+  color: var(--ink-soft);
+}
+
+.file-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+.file-clear:hover {
+  background: rgba(194, 93, 88, 0.1);
+  color: var(--danger);
+}
+
+.file-preview {
+  width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--surface-3);
+}
+
+.file-media {
+  width: 100%;
+  max-height: 120px;
+  border-radius: 8px;
+}
+
+.file-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.inspector-file-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-file-meta {
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.inspector-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.inspector-file-actions .ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

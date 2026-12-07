@@ -609,6 +609,8 @@ export type FileData = {
   ref?: SourceRef;
   size?: number;
   mime?: string;
+  /** 图片的缩略图（data URL）；其它类型不存。 */
+  preview?: string;
 };
 export type FileNode = Node<FileData, 'file'>;
 
