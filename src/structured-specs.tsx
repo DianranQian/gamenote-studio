@@ -10,6 +10,7 @@ import type {
   SheetData,
   SheetRow,
   SheetSection,
+  StoryboardFrame,
   SkillItem,
   SkillTreeData,
   TimelineData,
@@ -28,6 +29,7 @@ import {
 import { MASTERY_LEVELS } from './lib/mastery';
 import { SERIES_COLORS } from './lib/design-tokens';
 import { CAMERA_MOVES, SHOT_SIZES } from './lib/shot';
+import { createFrame, readFrames, totalSeconds } from './lib/storyboard';
 
 const FLOW_KINDS: { id: FlowStep['kind']; label: string }[] = [
   { id: 'start', label: '开始' },
@@ -1052,6 +1054,137 @@ const DIAGRAM_META: Record<
   },
 };
 
+function storyboardSpec(data: StructuredData): StructuredSpec {
+  const frames = readFrames(data);
+  return {
+    title: t('分镜板编辑器'),
+    subtitle: t('镜头顺序、景别、时长与声音'),
+    typeClass: 'type-game',
+    topFields: titleField,
+    items: frames,
+    itemsKey: 'frames',
+    itemLabel: (item) => (item as StoryboardFrame).title || t('未命名镜头'),
+    itemMeta: (item) => {
+      const frame = item as StoryboardFrame;
+      return `${frame.shotSize ?? '—'} · ${frame.seconds ?? 0}s`;
+    },
+    itemSearch: (item) => {
+      const frame = item as StoryboardFrame;
+      return [
+        frame.title,
+        frame.shotSize,
+        frame.cameraMove,
+        frame.dialogue,
+        frame.sound,
+        frame.note,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+    addLabel: t('添加镜头'),
+    emptyLabel: t('还没有镜头'),
+    createItem: () => createFrame(frames.length),
+    renderFields: (item, update) => {
+      const frame = item as StoryboardFrame;
+      return (
+        <>
+          <StructuredField label={t('镜头标题')}>
+            <input
+              data-field="title"
+              value={frame.title}
+              placeholder={t('例如：镜头 01 · 全景')}
+              onChange={(event) => update({ title: event.target.value })}
+            />
+          </StructuredField>
+          <StructuredFieldsRow>
+            <StructuredField label={t('景别')}>
+              <select
+                data-field="shotSize"
+                value={frame.shotSize ?? ''}
+                onChange={(event) => update({ shotSize: event.target.value })}
+              >
+                <option value="">{t('未设置')}</option>
+                {SHOT_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {t(size)}
+                  </option>
+                ))}
+              </select>
+            </StructuredField>
+            <StructuredField label={t('运镜')}>
+              <select
+                data-field="cameraMove"
+                value={frame.cameraMove ?? ''}
+                onChange={(event) => update({ cameraMove: event.target.value })}
+              >
+                <option value="">{t('未设置')}</option>
+                {CAMERA_MOVES.map((move) => (
+                  <option key={move} value={move}>
+                    {t(move)}
+                  </option>
+                ))}
+              </select>
+            </StructuredField>
+          </StructuredFieldsRow>
+          <StructuredField label={t('预计时长（秒）')}>
+            <input
+              data-field="seconds"
+              className="number"
+              type="number"
+              min={0}
+              step={0.5}
+              value={frame.seconds ?? 0}
+              onChange={(event) =>
+                update({ seconds: Number(event.target.value) || 0 })
+              }
+            />
+          </StructuredField>
+          <StructuredField label={t('台词 / 画外音')}>
+            <textarea
+              data-field="dialogue"
+              rows={2}
+              value={frame.dialogue ?? ''}
+              onChange={(event) => update({ dialogue: event.target.value })}
+            />
+          </StructuredField>
+          <StructuredField label={t('音效 / BGM')}>
+            <input
+              data-field="sound"
+              value={frame.sound ?? ''}
+              onChange={(event) => update({ sound: event.target.value })}
+            />
+          </StructuredField>
+          <StructuredField label={t('备注')}>
+            <textarea
+              data-field="note"
+              rows={2}
+              value={frame.note ?? ''}
+              onChange={(event) => update({ note: event.target.value })}
+            />
+          </StructuredField>
+        </>
+      );
+    },
+    renderExtras: (value) => {
+      const board = value as unknown as { frames?: StoryboardFrame[] };
+      const list = readFrames(board);
+      return (
+        <div className="structured-extras">
+          <p className="structured-hint">
+            {t('共 {count} 个镜头 · {seconds}', {
+              count: list.length,
+              seconds: `${totalSeconds(list).toFixed(1)} 秒`,
+            })}
+          </p>
+          <p className="structured-hint">
+            {t('分镜板不靠连线表示顺序：拖动卡片或点左右箭头调整。')}
+          </p>
+        </div>
+      );
+    },
+  };
+}
+
 function diagramSpec(nodeType: string, data: StructuredData): StructuredSpec {
   const diagram = data as unknown as DiagramData;
   const diagramItems = diagram.items ?? [];
@@ -1349,9 +1482,10 @@ export function buildStructuredSpec(
     case 'userflow':
     case 'componenttree':
     case 'outline':
-    case 'storyboard':
     case 'branch':
       return diagramSpec(type, data);
+    case 'storyboard':
+      return storyboardSpec(data);
     case 'character':
     case 'quest':
     case 'item':

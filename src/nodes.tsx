@@ -21,6 +21,7 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
+  Clapperboard,
   ChevronRight,
   Copy,
   ExternalLink,
@@ -66,6 +67,7 @@ import type {
   NoteNode,
   PackNodeData,
   Sprite2DNode,
+  StoryboardNode,
   TextNode,
   UiNode,
   VideoNode,
@@ -88,6 +90,7 @@ import { UiWireframe } from './ui-wireframe';
 import { useCanvasMeta } from './canvas-meta';
 import { desktopOpenExternal } from './lib/desktop';
 import { daysUntil, deadlineTone } from './lib/deadline';
+import { readFrames } from './lib/storyboard';
 import { useProjectAsset } from './project-assets';
 import { useInViewport, usePageVisible } from './lib/visibility';
 import { disposeRenderer, disposeScene } from './lib/three-dispose';
@@ -2950,6 +2953,58 @@ const PackNodeView = memo(function PackNodeView({
   );
 });
 
+const StoryboardNodeView = memo(function StoryboardNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<StoryboardNode>) {
+  const openEditor = useEditor();
+  const frames = readFrames(data);
+  return (
+    <div
+      className={`node-card storyboard-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        openEditor(id);
+      }}
+      title={t('拖动移动 · 双击打开编辑器')}
+    >
+      <NodeResizer
+        minWidth={260}
+        minHeight={160}
+        isVisible={selected}
+        color="#d98a7d"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Clapperboard size={14} />
+        <span>{data.title || t('分镜板')}</span>
+        <em className="node-head-hint">
+          {t('{count} 个镜头', { count: frames.length })}
+        </em>
+      </div>
+      <div className="storyboard-thumbs">
+        {frames.slice(0, 4).map((frame, index) => (
+          <div className="storyboard-thumb" key={frame.id}>
+            {frame.image ? (
+              <img src={frame.image} alt="" draggable={false} />
+            ) : (
+              <span>{index + 1}</span>
+            )}
+          </div>
+        ))}
+        {frames.length > 4 && (
+          <span className="storyboard-thumb-more">+{frames.length - 4}</span>
+        )}
+        {frames.length === 0 && (
+          <p className="storyboard-thumbs-empty">{t('双击添加镜头')}</p>
+        )}
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
 export const nodeTypes = {
   missing: wrapNode(MissingNodeView),
   packnode: wrapNode(PackNodeView),
@@ -3008,6 +3063,6 @@ export const nodeTypes = {
   npc: wrapNode(SheetNodeView),
   clue: wrapNode(SheetNodeView),
   outline: wrapNode(DiagramNodeView),
-  storyboard: wrapNode(DiagramNodeView),
+  storyboard: wrapNode(StoryboardNodeView),
   branch: wrapNode(DiagramNodeView),
 } as NodeTypes;

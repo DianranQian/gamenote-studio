@@ -1158,20 +1158,38 @@ export function createNodeWith(
         type: 'storyboard',
         position,
         style,
-        data: buildDiagram(
-          '分镜板 · 开场',
-          [
-            { label: '镜头 01 · 全景', x: 8, y: 50, kind: 'start' },
-            { label: '镜头 02 · 中景', x: 30, y: 50, kind: 'default' },
-            { label: '镜头 03 · 特写', x: 52, y: 50, kind: 'default' },
-            { label: '镜头 04 · 转场', x: 74, y: 50, kind: 'end' },
+        data: {
+          title: '分镜板 · 开场',
+          frames: [
+            {
+              id: `frame-${crypto.randomUUID()}`,
+              title: '镜头 01 · 全景',
+              shotSize: '全景',
+              cameraMove: '推',
+              seconds: 4,
+              dialogue: '（无）',
+              sound: '海浪、远处汽笛',
+            },
+            {
+              id: `frame-${crypto.randomUUID()}`,
+              title: '镜头 02 · 中景',
+              shotSize: '中景',
+              cameraMove: '固定',
+              seconds: 3,
+              dialogue: '“你终于来了。”',
+              sound: '雨声',
+            },
+            {
+              id: `frame-${crypto.randomUUID()}`,
+              title: '镜头 03 · 特写',
+              shotSize: '特写',
+              cameraMove: '摇',
+              seconds: 2.5,
+              dialogue: '（无）',
+              sound: '心跳',
+            },
           ],
-          [
-            { from: 0, to: 1 },
-            { from: 1, to: 2, label: '情绪升温' },
-            { from: 2, to: 3 },
-          ],
-        ),
+        },
       };
     case 'question':
       return {

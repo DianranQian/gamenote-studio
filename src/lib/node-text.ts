@@ -352,6 +352,22 @@ export function nodeBodyText(node: AppNode): string {
     case 'terrain':
     case 'building':
       return sheetSummary(data);
+    case 'storyboard': {
+      const frames = Array.isArray(data.frames) ? data.frames : [];
+      if (!frames.length && Array.isArray(data.items)) {
+        return diagramSummary(data);
+      }
+      return frames
+        .map((frame, index) => {
+          const bag = frame as Bag;
+          const extra = [str(bag.dialogue), str(bag.sound)]
+            .filter(Boolean)
+            .join(' · ');
+          const head = `${index + 1}. ${str(bag.title)}`;
+          return extra ? `${head} — ${extra}` : head;
+        })
+        .join('\n');
+    }
     default:
       // 结构化图（循环 / 关系 / 架构 / 状态机 / ERD / 用户流程 / 组件树）。
       if (Array.isArray(data.items)) return diagramSummary(data);

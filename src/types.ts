@@ -413,6 +413,29 @@ export type TestCaseStep = {
   status?: 'pending' | 'passed' | 'failed';
 };
 
+/** 分镜的一帧：画面 + 镜头语言 + 声音。 */
+export type StoryboardFrame = {
+  id: string;
+  /** 分镜草图 / 参考图，data URL 或图片地址。 */
+  image?: string;
+  title: string;
+  shotSize?: string;
+  cameraMove?: string;
+  /** 预计时长（秒）。 */
+  seconds?: number;
+  /** 台词 / 画外音。 */
+  dialogue?: string;
+  /** 音效 / BGM。 */
+  sound?: string;
+  note?: string;
+};
+
+export type StoryboardData = {
+  title: string;
+  frames: StoryboardFrame[];
+  ref?: SourceRef;
+};
+
 export type SheetData = {
   title: string;
   subtitle: string;
@@ -610,7 +633,7 @@ export type ErdNode = Node<DiagramData, 'erd'>;
 export type UserFlowNode = Node<DiagramData, 'userflow'>;
 export type ComponentTreeNode = Node<DiagramData, 'componenttree'>;
 export type OutlineNode = Node<DiagramData, 'outline'>;
-export type StoryboardNode = Node<DiagramData, 'storyboard'>;
+export type StoryboardNode = Node<StoryboardData, 'storyboard'>;
 export type BranchNode = Node<DiagramData, 'branch'>;
 export type FormulaNode = Node<FormulaData, 'formula'>;
 
@@ -653,7 +676,6 @@ export type DiagramNode =
   | UserFlowNode
   | ComponentTreeNode
   | OutlineNode
-  | StoryboardNode
   | BranchNode;
 
 export type GameBoardNode =
@@ -665,6 +687,7 @@ export type GameBoardNode =
   | TimelineNode
   | SheetNode
   | DiagramNode
+  | StoryboardNode
   | FormulaNode;
 
 /**

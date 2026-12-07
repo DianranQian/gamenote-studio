@@ -17453,3 +17453,321 @@ html[data-theme='dark'] .export-preview {
 .script-blank {
   height: 9px;
 }
+
+/* 分镜板：镜头卡片流 -------------------------------------------------- */
+
+.storyboard-canvas {
+  pointer-events: auto;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.storyboard-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.storyboard-head strong {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 14px;
+}
+
+.storyboard-head small {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.storyboard-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+.storyboard-add:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.storyboard-strip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px 4px 12px;
+  overflow: auto;
+}
+
+.storyboard-frame {
+  flex: none;
+  width: 196px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+}
+
+.storyboard-frame.is-dragging {
+  opacity: 0.5;
+}
+
+.storyboard-image {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-4);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.storyboard-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.storyboard-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.storyboard-image-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+}
+
+.storyboard-number {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(30, 20, 12, 0.55);
+  color: #fff;
+  font-size: 8.5px;
+}
+
+.storyboard-image-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(30, 20, 12, 0.55);
+  color: #fff;
+}
+
+.storyboard-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px 4px;
+}
+
+.storyboard-editable {
+  border-radius: 4px;
+  cursor: text;
+}
+
+.storyboard-editable:hover {
+  background: var(--surface-4);
+}
+
+.storyboard-editable.is-title {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.storyboard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.storyboard-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-faint);
+  font-size: 8px;
+}
+
+.storyboard-sound {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px 6px;
+}
+
+.storyboard-sound > div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.storyboard-sound svg {
+  flex: none;
+}
+
+.storyboard-sound .storyboard-editable {
+  color: var(--ink-soft);
+}
+
+.storyboard-note {
+  margin: 0;
+  padding: 0 8px 6px;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+  line-height: 1.5;
+}
+
+.storyboard-frame-foot {
+  display: flex;
+  gap: 2px;
+  margin-top: auto;
+  padding: 4px 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.storyboard-frame-foot button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+.storyboard-frame-foot button:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.storyboard-frame-foot button:disabled {
+  opacity: 0.3;
+}
+
+.storyboard-frame-foot .storyboard-remove {
+  margin-left: auto;
+}
+
+.storyboard-frame-foot .storyboard-remove:hover {
+  background: rgba(194, 93, 88, 0.1);
+  color: var(--danger);
+}
+
+.storyboard-new {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 150px;
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.storyboard-new:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.storyboard-inline-input {
+  min-width: 60px;
+  width: 100%;
+  padding: 1px 5px;
+  border: none;
+  border-radius: 5px;
+  outline: none;
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* 画布上的分镜缩略图 --------------------------------------------------- */
+
+.storyboard-node {
+  border-left: 4px solid #d98a7d;
+}
+
+.storyboard-thumbs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.storyboard-thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.storyboard-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.storyboard-thumb-more {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.storyboard-thumbs-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}

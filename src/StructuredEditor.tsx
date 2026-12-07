@@ -31,6 +31,7 @@ import type {
   GameBoardNode,
   SheetData,
   SkillTreeData,
+  StoryboardData,
   TimelineData,
   WorldMapData,
 } from './types';
@@ -47,6 +48,7 @@ import { QuestionCanvas } from './QuestionCanvas';
 import { SceneCanvas } from './SceneCanvas';
 import { ForeshadowCanvas } from './ForeshadowCanvas';
 import { ShotCanvas } from './ShotCanvas';
+import { StoryboardCanvas } from './StoryboardCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -84,7 +86,6 @@ const DIAGRAM_CANVAS_TYPES = new Set([
   'userflow',
   'componenttree',
   'outline',
-  'storyboard',
   'branch',
 ]);
 
@@ -713,6 +714,11 @@ export function StructuredEditor({
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
             data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'storyboard' ? (
+          <StoryboardCanvas
+            data={draft as unknown as StoryboardData}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : draftNode.type === 'shot' ? (

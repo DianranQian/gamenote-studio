@@ -186,6 +186,47 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(preview).toHaveCount(0);
   });
 
+  test('分镜板：镜头卡片流、分镜图、专业字段与就地改字', async ({ page }) => {
+    await placeNode(page, /^分镜板/, 0);
+    await page.locator('.react-flow__node-storyboard').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '分镜板编辑器' });
+    const board = editor.locator('.storyboard-canvas');
+    await expect(board).toBeVisible();
+    const cards = board.locator('.storyboard-frame:not(.storyboard-new)');
+    await expect(cards).toHaveCount(3);
+
+    // 分镜帧是 16:9 的图卡，可以上传画面。
+    const first = cards.first();
+    const image = first.locator('.storyboard-image');
+    const box = await image.boundingBox();
+    expect(box!.width / box!.height).toBeGreaterThan(1.6);
+    expect(box!.width / box!.height).toBeLessThan(1.9);
+    await first
+      .locator('input[type=file]')
+      .setInputFiles('examples/gamenote-design/assets/images/sprite-walk.png');
+    await expect(first.locator('.storyboard-image img')).toBeVisible();
+
+    // 双击标题就地改字。
+    await first.locator('.storyboard-editable.is-title').dblclick();
+    const input = first.locator('.storyboard-inline-input');
+    await input.fill('镜头 01 · 雨夜');
+    await input.press('Enter');
+    await expect(first).toContainText('镜头 01 · 雨夜');
+
+    // 右侧专业字段同步到卡片。
+    const fields = editor.locator('.structured-fields');
+    await fields.locator('[data-field="shotSize"]').selectOption('特写');
+    await expect(first.locator('.storyboard-chips')).toContainText('特写');
+    await fields.locator('[data-field="seconds"]').fill('7');
+    await expect(first.locator('.storyboard-chips')).toContainText('7s');
+
+    // 添加和删除镜头。
+    await board.locator('.storyboard-add').click();
+    await expect(cards).toHaveCount(4);
+    await cards.last().locator('.storyboard-remove').click();
+    await expect(cards).toHaveCount(3);
+  });
+
   test('伏笔编辑器：埋设点→线索→回收点，状态可点', async ({ page }) => {
     await placeNode(page, /^角色卡/, 0);
     await placeNode(page, /^故事大纲/, 1);
