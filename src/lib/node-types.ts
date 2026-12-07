@@ -46,6 +46,14 @@ export const BUILTIN_NODE_TYPES = [
   'building',
 ] as const;
 
+/** 节点库对外展示的节点种类（分组和节点包容器不算独立节点）。 */
+export const DESIGNABLE_NODE_KINDS = BUILTIN_NODE_TYPES.filter(
+  (kind) => kind !== 'group' && kind !== 'packnode',
+);
+
+/** 文档里用 N 表示的数量；永远从 BUILTIN_NODE_TYPES 派生。 */
+export const NODE_COUNT = DESIGNABLE_NODE_KINDS.length;
+
 /** 未知节点的占位类型；只活在当前画布，写盘时会还原成原类型。 */
 export const MISSING_NODE_TYPE = 'missing';
 

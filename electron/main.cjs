@@ -20,6 +20,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const { isTrustedHost, isTrustedOrigin, CSP } = require('./security.cjs');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const DEV_URL =
@@ -417,6 +418,15 @@ function startStaticServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (request, response) => {
       try {
+        // 只接受本机 Host / Origin，挡住 DNS rebinding。
+        if (
+          !isTrustedHost(request.headers.host, APP_PORT) ||
+          !isTrustedOrigin(request.headers.origin, APP_PORT)
+        ) {
+          response.writeHead(403, { 'Content-Type': 'text/plain' });
+          response.end('Forbidden');
+          return;
+        }
         const requestUrl = new URL(request.url || '/', APP_ORIGIN);
         let filePath = resolveStaticFile(requestUrl.pathname);
 
@@ -450,6 +460,9 @@ function startStaticServer() {
           'Content-Length': stats.size,
           'Cache-Control':
             extension === '.html' ? 'no-store' : 'public, max-age=3600',
+          'Content-Security-Policy': CSP,
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
         });
 
         if (request.method === 'HEAD') {

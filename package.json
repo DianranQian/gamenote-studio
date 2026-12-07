@@ -16,7 +16,8 @@
     "mcp": "node mcp/server.ts",
     "test:e2e": "playwright test",
     "test:mcp": "node --test tests/mcp.test.ts",
-    "test": "npm run test:mcp"
+    "test:meta": "node --test tests/node-count.test.ts tests/electron-security.test.ts",
+    "test": "npm run test:mcp && npm run test:meta"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.3",
@@ -54,7 +55,7 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   },
-  "description": "Local-first design workspace for games and software: an infinite canvas over your real project files, 35 node types, Windows/Linux desktop.",
+  "description": "Local-first design workspace for games and software: an infinite canvas over your real project files, Windows/Linux desktop.",
   "author": {
     "name": "GameNote Studio",
     "email": "hello@gamenote.studio"
