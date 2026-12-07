@@ -18,6 +18,7 @@ export const BUILTIN_NODE_TYPES = [
   'audio',
   'video',
   'canvas',
+  'link',
   'group',
   'ui',
   'flow',

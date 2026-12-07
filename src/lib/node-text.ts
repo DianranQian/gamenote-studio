@@ -264,6 +264,11 @@ export function nodeBodyText(node: AppNode): string {
     case 'audio':
     case 'video':
       return str(data.name);
+    case 'link': {
+      const title = str(data.title);
+      const url = str(data.url);
+      return [title, url].filter(Boolean).join('\n');
+    }
     case 'canvas':
       return translate('{nodes} 个节点 · {edges} 条连线', {
         nodes: num(data.nodeCount),

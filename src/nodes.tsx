@@ -17,11 +17,15 @@ import {
 import {
   Box,
   Boxes,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
+  ExternalLink,
   Film,
   FileText,
   Frame,
+  Globe2,
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
@@ -45,6 +49,7 @@ import type {
   ImageNode,
   Level2DNode,
   Level3DNode,
+  LinkNode,
   MarkdownNode,
   Model3DNode,
   NoteNode,
@@ -70,6 +75,7 @@ import { useMediaViewer } from './media-viewer-nav';
 import { useUiEditor } from './ui-editor-nav';
 import { UiWireframe } from './ui-wireframe';
 import { useCanvasMeta } from './canvas-meta';
+import { desktopOpenExternal } from './lib/desktop';
 import { useProjectAsset } from './project-assets';
 import { useInViewport, usePageVisible } from './lib/visibility';
 import { disposeRenderer, disposeScene } from './lib/three-dispose';
@@ -192,6 +198,128 @@ export const TextNodeView = memo(function TextNodeView({
       >
         <div className="node-read-title">{data.title || t('未命名文本')}</div>
         <div className="node-read-body">{data.body || t('双击编辑…')}</div>
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 网址链接                                                             */
+/* ------------------------------------------------------------------ */
+
+export const LinkNodeView = memo(function LinkNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<LinkNode>) {
+  const { updateNodeData } = useReactFlow();
+  const [copied, setCopied] = useState(false);
+  const rawUrl = typeof data.url === 'string' ? data.url : '';
+  const normalized = (() => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+  })();
+  let domain = '';
+  try {
+    domain = normalized
+      ? new URL(normalized).hostname.replace(/^www\./, '')
+      : '';
+  } catch {
+    domain = '';
+  }
+  const open = () => {
+    if (!normalized) return;
+    void desktopOpenExternal(normalized).then((opened) => {
+      if (!opened) window.open(normalized, '_blank', 'noopener');
+    });
+  };
+
+  const copy = async () => {
+    if (!normalized) return;
+    try {
+      await navigator.clipboard.writeText(normalized);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      // 剪贴板不可用时仍可以从输入框手动复制。
+    }
+  };
+
+  return (
+    <div className={`node-card link-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer
+        minWidth={240}
+        minHeight={120}
+        isVisible={selected}
+        color="#7fa9b8"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Globe2 size={14} />
+        <span>{t('网址链接')}</span>
+        <button
+          className="node-action nodrag"
+          onClick={open}
+          disabled={!normalized}
+        >
+          {t('打开')}
+        </button>
+      </div>
+      <div className="link-body nodrag">
+        <div className="link-domain">
+          <span className="link-avatar">
+            {(domain[0] ?? '?').toUpperCase()}
+          </span>
+          <div className="link-domain-copy">
+            <input
+              className="link-title-input"
+              value={data.title ?? ''}
+              placeholder={domain || t('网站标题')}
+              onChange={(event) =>
+                updateNodeData(id, { title: event.target.value })
+              }
+            />
+            <span>{domain || t('粘贴网址')}</span>
+          </div>
+        </div>
+        <div className="link-url-row">
+          <input
+            className="link-url-input"
+            value={rawUrl}
+            placeholder="https://…"
+            onChange={(event) =>
+              updateNodeData(id, { url: event.target.value })
+            }
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                open();
+              }
+            }}
+          />
+          <button
+            className="link-mini"
+            onClick={() => void copy()}
+            title={t('复制网址')}
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+          <button
+            className="link-mini"
+            onClick={open}
+            disabled={!normalized}
+            title={t('在浏览器打开')}
+          >
+            <ExternalLink size={12} />
+          </button>
+        </div>
+        {data.description && (
+          <p className="link-desc">{data.description}</p>
+        )}
       </div>
       <Handle type="source" position={Position.Right} className="port" />
     </div>
@@ -2575,6 +2703,7 @@ export const nodeTypes = {
   missing: wrapNode(MissingNodeView),
   packnode: wrapNode(PackNodeView),
   text: wrapNode(TextNodeView),
+  link: wrapNode(LinkNodeView),
   note: wrapNode(NoteNodeView),
   heading: wrapNode(HeadingNodeView),
   comment: wrapNode(CommentNodeView),

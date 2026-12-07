@@ -68,6 +68,7 @@ export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
   audio: '音频',
   video: '视频',
   canvas: '画布',
+  link: '网址链接',
   ui: 'UI 布局',
   flow: '流程图',
   dialogue: '对话剧情',
@@ -112,6 +113,7 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   audio: { width: 320, height: 170 },
   video: { width: 360, height: 260 },
   canvas: { width: 360, height: 250 },
+  link: { width: 320, height: 150 },
   ui: { width: 440, height: 320 },
   flow: { width: 430, height: 360 },
   dialogue: { width: 390, height: 320 },
@@ -336,6 +338,18 @@ export function createNodeWith(
         position,
         style,
         data: { label: t('子画布'), nodeCount: 0, edgeCount: 0 },
+      };
+    case 'link':
+      return {
+        id,
+        type: 'link',
+        position,
+        style,
+        data: {
+          url: 'https://github.com/DianranQian/gamenote-studio',
+          title: t('游戏手记仓库'),
+          description: t('本地优先的设计工作台'),
+        },
       };
     case 'ui':
       return {

@@ -4511,6 +4511,119 @@ html[data-theme='dark'] .comment-node {
 }
 
 /* ------------------------------------------------------------------ */
+.node-card.link-node {
+  border-left: 4px solid #7fa9b8;
+}
+
+.link-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.link-domain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.link-avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #b7d4dc, #7fa9b8);
+  color: #fff;
+  font-family: var(--font-hand);
+  font-size: 14px;
+}
+
+.link-domain-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.link-title-input {
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 13px;
+}
+
+.link-domain-copy span {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-url-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.link-url-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  outline: none;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+}
+
+.link-url-input:focus {
+  border-color: #7fa9b8;
+  box-shadow: 0 0 0 2px rgba(127, 169, 184, 0.22);
+}
+
+.link-mini {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+}
+
+.link-mini:hover:not(:disabled) {
+  border-color: #7fa9b8;
+  color: #4f7f8f;
+}
+
+.link-mini:disabled {
+  opacity: 0.35;
+}
+
+.link-desc {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+  line-height: 1.6;
+}
+
 /* UI 布局节点                                                          */
 /* ------------------------------------------------------------------ */
 

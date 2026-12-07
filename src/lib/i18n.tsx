@@ -231,6 +231,17 @@ const EN: Record<string, string> = {
   '还没有步骤。点下面按钮或选一个模板。':
     'No steps yet. Add one below or pick a template.',
   起始日期: 'Start date',
+  网址链接: 'Web link',
+  游戏手记仓库: 'GameNote repository',
+  本地优先的设计工作台: 'Local-first design workspace',
+  未命名链接: 'Untitled link',
+  网站标题: 'Site title',
+  粘贴网址: 'Paste a URL',
+  打开: 'Open',
+  复制网址: 'Copy URL',
+  在浏览器打开: 'Open in browser',
+  '引用网页：标题、域名、图标，一键在浏览器打开。':
+    'Reference a web page: title, domain and icon, with one click to open it in the browser.',
   分区: 'Section',
   未接取: 'Not accepted',
   进行中: 'In progress',

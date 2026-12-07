@@ -16,6 +16,7 @@ export type NodeKind =
   | 'audio'
   | 'video'
   | 'canvas'
+  | 'link'
   | 'ui'
   | 'flow'
   | 'dialogue'
@@ -483,6 +484,14 @@ export type FormulaData = {
   ref?: SourceRef;
 };
 
+export type LinkData = {
+  url: string;
+  title?: string;
+  description?: string;
+  ref?: SourceRef;
+};
+export type LinkNode = Node<LinkData, 'link'>;
+
 export type TextNode = Node<TextData, 'text'>;
 export type NoteNode = Node<NoteData, 'note'>;
 export type HeadingNode = Node<HeadingData, 'heading'>;
@@ -584,6 +593,7 @@ export type AppNode = (
   | AudioNode
   | VideoNode
   | CanvasNode
+  | LinkNode
   | GroupNode
   | UiNode
   | GameBoardNode
