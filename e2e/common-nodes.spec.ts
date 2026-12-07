@@ -172,7 +172,8 @@ test.describe('通用节点：附件 / 待办 / 倒计时', () => {
 
     const future = new Date();
     future.setDate(future.getDate() + 30);
-    const iso = future.toISOString().slice(0, 10);
+    // 用本地日历拼日期：toISOString 是 UTC，晚上会差一天。
+    const iso = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
     await card.locator('.deadline-date-input').fill(iso);
     await expect(card.locator('.deadline-main strong')).toHaveText('还有 30 天');
 

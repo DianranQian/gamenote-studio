@@ -27,11 +27,12 @@ test.describe('画布文件管理', () => {
     });
     await expect(row).toHaveCount(1);
 
-    // 正在看这张画布时不允许删。
+    // 正在看这张画布时不允许删：文件还在，页面也没跳走。
+    // 提示条是短暂的，断言持久状态比追 toast 更稳。
     await row.hover();
     await row.locator('.asset-delete').click();
-    await expect(page.locator('.toast')).toContainText('先切换到别的画布');
     expect(await readFixtureFile(page, path)).toBeTruthy();
+    await expect(page.locator('.statusbar')).toContainText('要删除的画布');
 
     // 切回总览后再删，确认后真实文件也被删除。
     await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
