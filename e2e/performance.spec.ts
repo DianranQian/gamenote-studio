@@ -269,4 +269,29 @@ test.describe('大画布与渲染开销', () => {
       .poll(async () => countDraws(page), { timeout: 10_000 })
       .toBeGreaterThan(resumed);
   });
+
+  test('1000 个节点仍能打开、选中并新增节点', async ({ page }) => {
+    test.setTimeout(240_000);
+    await openStressProject(page, 1000, 20);
+    // 画布按视口裁剪节点，DOM 里只保留可见的一部分；数量看状态栏。
+    await expect(page.locator('.statusbar')).toContainText('1000 个节点', {
+      timeout: 120_000,
+    });
+    expect(await page.locator('.react-flow__node').count()).toBeGreaterThan(0);
+
+    const first = page.locator('.react-flow__node').first();
+    await first.click();
+    await expect(first).toHaveClass(/selected/);
+
+    await page.getByTitle(/打开节点库/).first().click();
+    await page.locator('.node-library-item', { hasText: '便签' }).first().click();
+    const box = await page.locator('.canvas-wrap').boundingBox();
+    await page.mouse.click(
+      box!.x + box!.width * 0.5,
+      box!.y + box!.height * 0.5,
+    );
+    await expect(page.locator('.statusbar')).toContainText('1001 个节点', {
+      timeout: 30_000,
+    });
+  });
 });
