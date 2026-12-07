@@ -75,7 +75,7 @@ npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 
 要求 Node 22+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
 
-更多文档：[参与开发](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [画布文件格式](docs/canvas-format.md)
+更多文档：[参与开发](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [画布文件格式](docs/canvas-format.md) · [截图索引](docs/screenshots.md)
 
 ### 端到端测试怎么跑起来的
 

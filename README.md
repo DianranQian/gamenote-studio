@@ -75,7 +75,7 @@ npm run desktop:dev    # run the Vite dev server, then open the Electron shell
 
 Node 22+ is required. The browser build is best in Chrome / Edge because project folder access uses the File System Access API.
 
-More docs: [CONTRIBUTING](CONTRIBUTING.md) · [CHANGELOG](CHANGELOG.md) · [canvas file format](docs/canvas-format.md)
+More docs: [CONTRIBUTING](CONTRIBUTING.md) · [CHANGELOG](CHANGELOG.md) · [canvas file format](docs/canvas-format.md) · [screenshot index](docs/screenshots.md)
 
 ### How the end-to-end tests work
 
