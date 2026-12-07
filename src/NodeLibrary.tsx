@@ -11,6 +11,7 @@ import { useI18n } from './lib/i18n';
 import { packText } from './lib/node-packs';
 import { useNodePacks } from './node-pack-store';
 import { resolvePackIcon } from './lib/pack-icons';
+import { PACK_ACCENT } from './lib/design-tokens';
 import {
   DOMAIN_MODULES,
   MODULE_KINDS,
@@ -109,7 +110,7 @@ export function NodeLibrary({
           label: name,
           description,
           icon: resolvePackIcon(definition.icon),
-          accent: '#8b7cc4',
+          accent: PACK_ACCENT,
           search: [
             name,
             definition.kind,

@@ -38,6 +38,7 @@ import { FormulaCanvas } from './FormulaCanvas';
 import { translate as t } from './lib/i18n';
 import { EditorShell } from './EditorShell';
 import { useEditorDraft } from './lib/editor-draft';
+import { SHEET_ACCENTS } from './lib/design-tokens';
 
 type BoardEditorProps = {
   node: GameBoardNode;
@@ -1229,7 +1230,6 @@ function TimelineForm({
 /* 角色 / 任务 / 物品 / 用户故事 / API / 测试用例                       */
 /* ------------------------------------------------------------------ */
 
-const SHEET_ACCENTS = ['#cf755e', '#e2a94a', '#7d9d62', '#7fa9b8', '#a27f9b'];
 
 function SheetForm({ node, data, onChange }: FormProps<SheetData>) {
   const update = (patch: Partial<SheetData>) => onChange(node.id, patch);

@@ -50,8 +50,9 @@ import type {
 import { useBoardEditor } from './board-editor-nav';
 import { useDiagramEdit } from './diagram-edit-nav';
 import { translate as t } from './lib/i18n';
+import { TONE_COLORS } from './lib/design-tokens';
 
-const TONES = ['#cf755e', '#e2a94a', '#7d9d62', '#7fa9b8', '#a27f9b'];
+const TONES = TONE_COLORS;
 
 /* ------------------------------------------------------------------ */
 /* 共用外壳                                                             */

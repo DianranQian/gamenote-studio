@@ -36,9 +36,12 @@ import {
   Music4,
   Paperclip,
   Pause,
+  Pencil,
   PersonStanding,
   Play,
   Plus,
+  RefreshCw,
+  RotateCcw,
   StickyNote,
   Type,
   X,
@@ -193,8 +196,9 @@ export const TextNodeView = memo(function TextNodeView({
           className="node-action nodrag"
           onClick={() => openEditor(id)}
           title={t('打开文本编辑器')}
+          aria-label={t('打开文本编辑器')}
         >
-          {t('编辑')}
+          <Pencil size={11} />
         </button>
       </div>
       <div
@@ -274,8 +278,10 @@ export const LinkNodeView = memo(function LinkNodeView({
           className="node-action nodrag"
           onClick={open}
           disabled={!normalized}
+          title={t('打开链接')}
+          aria-label={t('打开链接')}
         >
-          {t('打开')}
+          <ExternalLink size={11} />
         </button>
       </div>
       <div className="link-body nodrag">
@@ -528,8 +534,10 @@ export const DeadlineNodeView = memo(function DeadlineNodeView({
         <button
           className="node-action nodrag"
           onClick={() => updateNodeData(id, { done: !data.done })}
+          title={data.done ? t('取消完成') : t('标记完成')}
+          aria-label={data.done ? t('已完成') : t('标记完成')}
         >
-          {data.done ? t('已完成') : t('标记完成')}
+          <Check size={11} />
         </button>
       </div>
       <div className="deadline-body nodrag">
@@ -591,8 +599,9 @@ export const NoteNodeView = memo(function NoteNodeView({
           className="node-action nodrag"
           onClick={() => openEditor(id)}
           title={t('打开便签编辑器')}
+          aria-label={t('打开便签编辑器')}
         >
-          {t('编辑')}
+          <Pencil size={11} />
         </button>
       </div>
       <div
@@ -789,8 +798,9 @@ export const CommentNodeView = memo(function CommentNodeView({
           className="node-action nodrag comment-resolve"
           onClick={() => updateNodeData(id, { ...data, resolved: !data.resolved })}
           title={data.resolved ? t('重新打开评论') : t('标记为已解决')}
+          aria-label={data.resolved ? t('重新打开评论') : t('标记为已解决')}
         >
-          {data.resolved ? t('重开') : t('解决')}
+          {data.resolved ? <RotateCcw size={11} /> : <Check size={11} />}
         </button>
       </div>
       {editing ? (
@@ -863,8 +873,9 @@ export const ImageNodeView = memo(function ImageNodeView({
             className="node-action nodrag"
             onClick={chooseFile}
             title={t('替换图片')}
+            aria-label={t('替换图片')}
           >
-            {t('替换')}
+            <RefreshCw size={11} />
           </button>
         )}
       </div>
@@ -1122,17 +1133,17 @@ export const Sprite2DNodeView = memo(function Sprite2DNodeView({
               className="node-action nodrag"
               onClick={() => openEditor(id)}
               title={t('打开精灵动画编辑器')}
+              aria-label={t('打开精灵动画编辑器')}
             >
               <Maximize2 size={11} />
-              {t('编辑')}
             </button>
             <button
               className="node-action nodrag"
               onClick={() => setPlaying((value) => !value)}
               title={playing ? t('暂停动画') : t('播放动画')}
+              aria-label={playing ? t('暂停动画') : t('播放动画')}
             >
               {playing ? <Pause size={11} /> : <Play size={11} />}
-              {playing ? t('暂停') : t('播放')}
             </button>
             <button
               className="node-action nodrag"

@@ -10,12 +10,12 @@ import { Download, Plus, RotateCcw, X } from 'lucide-react';
 import { evaluate } from 'mathjs';
 import type { FormulaData, FormulaSeries } from './types';
 import { translate as t } from './lib/i18n';
+import { SERIES_COLORS } from './lib/design-tokens';
 
 /* ------------------------------------------------------------------ */
 /* 数值曲线画布：自适应坐标轴、拖拽采样点、悬停读数、多曲线对比           */
 /* ------------------------------------------------------------------ */
 
-const SERIES_COLORS = ['#cf755e', '#7d9d62', '#7fa9b8', '#a27f9b', '#e2a94a'];
 const MARGIN = { top: 18, right: 18, bottom: 30, left: 48 };
 
 type PlotSeries = {
