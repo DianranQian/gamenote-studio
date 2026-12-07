@@ -59,12 +59,15 @@ npm install
 npm run dev            # http://127.0.0.1:5173
 npm run build          # 类型检查 + 生产构建
 npm run test:mcp       # MCP 服务读写测试（13 条）
-npm run test:e2e       # Playwright：冒烟 + 标题文字 + 评论 + 图片 + 2D/3D 关卡 + 性能 + 导出
+npm run test:meta      # 节点数量口径 + Electron 本地服务安全
+npm run test:e2e       # Playwright 全量测试
 npm run desktop        # 构建后直接用 Electron 打开
 npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 ```
 
 要求 Node 22+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
+
+更多文档：[参与开发](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [画布文件格式](docs/canvas-format.md)
 
 ### 端到端测试怎么跑起来的
 

@@ -15,6 +15,7 @@ import {
   MARKDOWN_BODY_KEY,
   NODE_LABELS,
 } from './node-defaults';
+import { safeFileBase } from './file-names';
 
 export { JSON_CONTENT_KINDS, MARKDOWN_BODY_KEY };
 
@@ -70,52 +71,9 @@ export function contentPathFor(
   node: AppNode,
   format: NodeContentFormat,
 ): string {
-  const title = fileSafeTitle(titleForNode(node));
+  const title = safeFileBase(titleForNode(node));
   const short = shortNodeId(node.id);
   return `nodes/${title}_${short}.${format}`;
-}
-
-const RESERVED_FILE_NAMES = new Set([
-  'con',
-  'prn',
-  'aux',
-  'nul',
-  'com1',
-  'com2',
-  'com3',
-  'com4',
-  'com5',
-  'com6',
-  'com7',
-  'com8',
-  'com9',
-  'lpt1',
-  'lpt2',
-  'lpt3',
-  'lpt4',
-  'lpt5',
-  'lpt6',
-  'lpt7',
-  'lpt8',
-  'lpt9',
-]);
-
-/** 文件名里的标题：把各系统不接受的字符换成空格，并限制长度。 */
-function fileSafeTitle(raw: string): string {
-  let title = Array.from(raw, (char) => {
-    const code = char.codePointAt(0) ?? 0;
-    return code < 32 || code === 127 ? ' ' : char;
-  })
-    .join('')
-    .replace(/[<>:"/\\|?*]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    // Windows 不允许文件名以点或空格结尾。
-    .replace(/[. ]+$/g, '');
-  if (!title) return '';
-  if (title.length > 60) title = title.slice(0, 60).trim();
-  if (RESERVED_FILE_NAMES.has(title.toLowerCase())) title = `_${title}`;
-  return title;
 }
 
 function firstLine(value: unknown): string {
@@ -147,7 +105,7 @@ function titleForNode(node: AppNode): string {
   } else if (typeof data.name === 'string') {
     raw = data.name;
   }
-  return fileSafeTitle(raw) || NODE_LABELS[type] || 'node';
+  return safeFileBase(raw, NODE_LABELS[type] || 'node');
 }
 
 /** 稳定短 ID：同一个节点每次保存都得到同一段后缀，重名也不互相覆盖。 */

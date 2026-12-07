@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a node, editor or workflow improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题
+      description: 现在哪里不顺手？最好带上使用场景。
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望怎么做
+      description: 具体到某个节点或某个交互也可以。
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关区域
+      options:
+        - 画布 / 连线
+        - 某个节点编辑器
+        - 项目文件 / 保存 / 历史版本
+        - 导出 / 导入
+        - MCP / AI
+        - 桌面端
+        - 文档 / 其它
+    validations:
+      required: true

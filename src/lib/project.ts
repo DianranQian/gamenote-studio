@@ -340,6 +340,66 @@ function sortEntries(entries: ProjectEntry[]): ProjectEntry[] {
   });
 }
 
+/**
+ * 把外部文件夹的内容复制进项目里的目标目录。
+ *
+ * - 只读源目录，写入目标目录；
+ * - 和资源扫描用同一套忽略规则（缓存 / 构建产物 / .git 等）；
+ * - 有深度和文件数上限，选错目录时不会无限递归。
+ */
+export async function copyDirectoryContents(
+  source: FileSystemDirectoryHandle,
+  target: FileSystemDirectoryHandle,
+  options: { maxFiles?: number; maxDepth?: number } = {},
+): Promise<{ copied: number; skipped: number; truncated: boolean }> {
+  const maxFiles = options.maxFiles ?? 20_000;
+  const maxDepth = options.maxDepth ?? 40;
+  const state = { copied: 0, skipped: 0, truncated: false };
+
+  const walk = async (
+    from: FileSystemDirectoryHandle,
+    to: FileSystemDirectoryHandle,
+    depth: number,
+  ): Promise<void> => {
+    if (depth > maxDepth || state.copied >= maxFiles) {
+      state.truncated = true;
+      return;
+    }
+    for await (const [name, handle] of (from as IterableDirectory).entries()) {
+      if (handle.kind === 'directory') {
+        if (isIgnoredDir(name)) {
+          state.skipped += 1;
+          continue;
+        }
+        const next = await to.getDirectoryHandle(name, { create: true });
+        await walk(handle as FileSystemDirectoryHandle, next, depth + 1);
+      } else {
+        if (isIgnoredFile(name)) {
+          state.skipped += 1;
+          continue;
+        }
+        const file = await (handle as FileSystemFileHandle).getFile();
+        if (file.size > 256 * 1024 * 1024) {
+          state.skipped += 1;
+          continue;
+        }
+        const fileHandle = await to.getFileHandle(name, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(file);
+        await writable.close();
+        state.copied += 1;
+        if (state.copied >= maxFiles) {
+          state.truncated = true;
+          return;
+        }
+      }
+    }
+  };
+
+  await walk(source, target, 0);
+  return state;
+}
+
 export async function scanProject(
   root: FileSystemDirectoryHandle,
   id: string = crypto.randomUUID(),

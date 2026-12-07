@@ -61,6 +61,7 @@ type ProjectPanelProps = {
   onDeleteCanvas?: (projectId: string, file: ProjectFile) => void;
   onClose: () => void;
   onCleanupUnused?: () => void;
+  onImportFolder?: () => void;
   unusedPaths?: Set<string>;
 };
 
@@ -207,6 +208,7 @@ export function ProjectPanel({
   onDeleteCanvas,
   onClose,
   onCleanupUnused,
+  onImportFolder,
   unusedPaths,
 }: ProjectPanelProps) {
   const { t } = useI18n();
@@ -373,6 +375,15 @@ export function ProjectPanel({
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                     />
+                    {onImportFolder && (
+                      <button
+                        className="icon-button slim"
+                        onClick={onImportFolder}
+                        title={t('导入文件夹到项目')}
+                      >
+                        <FolderPlus size={13} />
+                      </button>
+                    )}
                     {onCleanupUnused && (
                       <button
                         className="icon-button slim"

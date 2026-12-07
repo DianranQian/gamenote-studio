@@ -173,6 +173,18 @@ const EN: Record<string, string> = {
   按钮: 'Button',
   清理未使用资源: 'Clean unused resources',
   删除这张画布: 'Delete this canvas',
+  导入文件夹到项目: 'Import a folder into the project',
+  不能把项目文件夹导入到它自己:
+    'Cannot import the project folder into itself',
+  '把「{name}」复制到项目根目录？原文件夹不会被移动。':
+    'Copy “{name}” into the project root? The original folder is not moved.',
+  '项目里已有「{name}」，要合并吗？同名文件会被覆盖。':
+    '“{name}” already exists in the project. Merge? Files with the same name will be overwritten.',
+  '已导入 {count} 个文件，达到上限后停止（跳过 {skipped} 个缓存项）':
+    'Imported {count} files, then stopped at the limit ({skipped} cache entries skipped)',
+  '已导入 {count} 个文件（跳过 {skipped} 个缓存项）':
+    'Imported {count} files ({skipped} cache entries skipped)',
+  导入文件夹失败: 'Could not import the folder',
   '先切换到别的画布，再删除这张画布':
     'Switch to another canvas before deleting this one',
   '画布「{name}」还被当前画布上的 {count} 个节点引用。确定删除吗？此操作不可逆。':

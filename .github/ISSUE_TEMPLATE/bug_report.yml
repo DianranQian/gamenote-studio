@@ -1,0 +1,51 @@
+name: Bug report
+description: Something broke or behaves unexpectedly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先确认不是项目文件本身的问题。涉及数据丢失时，请保留 `canvas.gnote.json` 和 `.gamenote/history/` 的副本。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际行为，以及你期望的行为。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 双击……
+        3. 看到……
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 设置面板底部或安装包文件名里的版本号。
+      placeholder: 0.1.5
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      options:
+        - Linux AppImage
+        - Linux deb
+        - Windows 安装版
+        - Windows 免安装版
+        - 浏览器（Chrome / Edge）
+        - macOS
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截图 / 控制台输出
+      description: 有截图最好；控制台报错可以直接贴。

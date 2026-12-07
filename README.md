@@ -59,12 +59,15 @@ npm install
 npm run dev            # http://127.0.0.1:5173
 npm run build          # type-check + production build
 npm run test:mcp       # MCP server read/write tests (13)
-npm run test:e2e       # Playwright: smoke + headings + comments + images + 2D/3D levels + performance + export
+npm run test:meta      # node-count consistency + Electron local-server security
+npm run test:e2e       # full Playwright suite
 npm run desktop        # build, then open the Electron shell
 npm run desktop:dev    # run the Vite dev server, then open the Electron shell
 ```
 
 Node 22+ is required. The browser build is best in Chrome / Edge because project folder access uses the File System Access API.
+
+More docs: [CONTRIBUTING](CONTRIBUTING.md) · [CHANGELOG](CHANGELOG.md) · [canvas file format](docs/canvas-format.md)
 
 ### How the end-to-end tests work
 

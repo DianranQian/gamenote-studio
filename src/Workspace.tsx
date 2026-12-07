@@ -115,6 +115,7 @@ import {
   readAsset,
   readProjectPath,
   removeProjectPath,
+  copyDirectoryContents,
   readSnapshot,
   listHistorySnapshots,
   listHistoryFiles,
@@ -174,6 +175,7 @@ import {
   type CanvasDocument,
 } from './lib/canvas-file';
 import { formatStamp, readDiskStamp, syncTimeLabel } from './lib/mcp-sync';
+import { safeFileBase } from './lib/file-names';
 import {
   buildNodeContentFiles,
   contentFormatForNode,
@@ -3257,7 +3259,7 @@ export default function Workspace() {
       let canvasEntry: ProjectFile | null = null;
 
       if (project?.handle) {
-        const safe = label.replace(/[\\/:*?"<>|]/g, '-').slice(0, 40) || t('新画布');
+        const safe = safeFileBase(label, t('新画布'));
         const fileName = `${safe}.gnote.json`;
         path = `canvases/${fileName}`;
         try {
@@ -3410,6 +3412,73 @@ export default function Workspace() {
       : { x: 0, y: 0 };
     askCanvasName(center, { open: true });
   }, [askCanvasName, screenToFlowPosition, guardLayout]);
+
+  /** 把一个外部文件夹复制进当前项目（浏览器 API 拿不到源目录的父级，所以不能真正“移动”）。 */
+  const importFolderIntoProject = useCallback(async () => {
+    const project = activeProject;
+    if (!project?.handle) {
+      showToast(t('先接入一个项目文件夹'));
+      return;
+    }
+    const source = await pickDirectory('read');
+    if (!source) return;
+    if (await source.isSameEntry(project.handle)) {
+      showToast(t('不能把项目文件夹导入到它自己'));
+      return;
+    }
+    const name = source.name;
+    if (
+      !window.confirm(
+        t('把「{name}」复制到项目根目录？原文件夹不会被移动。', { name }),
+      )
+    ) {
+      return;
+    }
+    setProjectBusy(true);
+    try {
+      let target: FileSystemDirectoryHandle | null = null;
+      try {
+        target = await project.handle.getDirectoryHandle(name);
+        if (
+          !window.confirm(
+            t('项目里已有「{name}」，要合并吗？同名文件会被覆盖。', { name }),
+          )
+        ) {
+          return;
+        }
+      } catch {
+        target = await project.handle.getDirectoryHandle(name, {
+          create: true,
+        });
+      }
+      const result = await copyDirectoryContents(source, target);
+      const refreshed = withSampleAlias(
+        await scanProject(project.handle, project.id),
+      );
+      setProjects((current) =>
+        current.map((entry) =>
+          entry.id === project.id ? refreshed : entry,
+        ),
+      );
+      showToast(
+        result.truncated
+          ? t('已导入 {count} 个文件，达到上限后停止（跳过 {skipped} 个缓存项）', {
+              count: result.copied,
+              skipped: result.skipped,
+            })
+          : t('已导入 {count} 个文件（跳过 {skipped} 个缓存项）', {
+              count: result.copied,
+              skipped: result.skipped,
+            }),
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : t('导入文件夹失败'),
+      );
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [activeProject, setProjects, showToast]);
 
   /** 删除一张画布文件；当前正在看的画布必须先切走。 */
   const deleteCanvasFile = useCallback(
@@ -7117,6 +7186,7 @@ export default function Workspace() {
             onDeleteCanvas={(projectId, file) =>
               void deleteCanvasFile(projectId, file)
             }
+            onImportFolder={() => void importFolderIntoProject()}
             onCleanupUnused={() => void scanUnusedContent()}
             unusedPaths={
               unusedScan && unusedScan.projectId === activeProjectId
