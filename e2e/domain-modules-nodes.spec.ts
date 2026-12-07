@@ -186,6 +186,61 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(preview).toHaveCount(0);
   });
 
+  test('战役总览：备战信息、进度轴、关联阵容与双击改字', async ({ page }) => {
+    await placeNode(page, /^角色卡/, 0);
+    await placeNode(page, /^战役卡/, 1);
+    await page.locator('.react-flow__node-campaign').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '战役编辑器' });
+    const board = editor.locator('.campaign-board');
+    await expect(board).toBeVisible();
+
+    // 备战信息、目标和进度轴。
+    await expect(board.locator('.campaign-fact')).toHaveCount(3);
+    await expect(board.locator('.campaign-brief-row.is-goal')).toContainText(
+      '查清灯塔',
+    );
+    await expect(board.locator('.campaign-act')).toHaveCount(3);
+    await expect(board.locator('.campaign-act').nth(1)).toHaveClass(/is-active/);
+
+    // 点圆点推进状态：已完成的下一档回到未开始。
+    await board
+      .locator('.campaign-act')
+      .first()
+      .locator('.campaign-act-dot')
+      .click();
+    await expect(board.locator('.campaign-act').first()).toHaveClass(/is-todo/);
+
+    // 双击改核心目标。
+    await board
+      .locator('.campaign-brief-row.is-goal .campaign-editable')
+      .dblclick();
+    const input = board.locator('.campaign-inline-input');
+    await input.fill('把货单带回镇上。');
+    await input.press('Control+Enter');
+    await expect(board.locator('.campaign-brief-row.is-goal')).toContainText(
+      '把货单带回镇上。',
+    );
+
+    // 关联出场角色。
+    await board.getByRole('button', { name: '关联节点' }).click();
+    await board
+      .locator('.campaign-cast-picker button')
+      .filter({ hasText: '无名旅人' })
+      .click();
+    await expect(board.locator('.campaign-cast-chip')).toContainText('无名旅人');
+
+    // 右侧战役字段同步到封面。
+    const fields = editor.locator('.structured-fields');
+    await fields.locator('[data-field="playerCount"]').fill('4 人');
+    await expect(
+      board.locator('.campaign-fact', { hasText: '玩家人数' }),
+    ).toContainText('4 人');
+    await fields.locator('[data-field="villain"]').fill('议员');
+    await expect(board.locator('.campaign-brief-row.is-villain')).toContainText(
+      '议员',
+    );
+  });
+
   test('术语表：字典表格、搜索筛选、双击改字与导出', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await placeNode(page, /^术语表/, 0);

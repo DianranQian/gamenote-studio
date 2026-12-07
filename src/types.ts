@@ -430,6 +430,14 @@ export type StoryboardFrame = {
   note?: string;
 };
 
+/** 战役进度轴上的一步。 */
+export type CampaignAct = {
+  id: string;
+  title: string;
+  note?: string;
+  status: 'todo' | 'active' | 'done';
+};
+
 /** 术语表的一条：缩写、全称、定义和禁用写法。 */
 export type GlossaryTerm = {
   id: string;
@@ -482,6 +490,15 @@ export type SheetData = {
   plantRef?: string;
   payoffRef?: string;
   carrierRef?: string;
+  /** 战役卡专用：备战信息与总体目标。 */
+  playerCount?: string;
+  levelRange?: string;
+  campaignDuration?: string;
+  goal?: string;
+  villain?: string;
+  houseRules?: string;
+  /** 战役进度轴：序章、章节、终局。 */
+  acts?: CampaignAct[];
   /** 镜头卡专用：景别、机位 / 运动与预计时长。 */
   shotSize?: string;
   cameraMove?: string;

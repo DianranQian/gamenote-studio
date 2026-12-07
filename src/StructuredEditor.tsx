@@ -51,6 +51,7 @@ import { ForeshadowCanvas } from './ForeshadowCanvas';
 import { ShotCanvas } from './ShotCanvas';
 import { StoryboardCanvas } from './StoryboardCanvas';
 import { GlossaryCanvas } from './GlossaryCanvas';
+import { CampaignCanvas } from './CampaignCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -92,12 +93,7 @@ const DIAGRAM_CANVAS_TYPES = new Set([
 ]);
 
 /** 用通用档案卡预览的分区型节点。 */
-const PROFILE_CANVAS_TYPES = new Set([
-  'question',
-  'campaign',
-  'npc',
-  'clue',
-]);
+const PROFILE_CANVAS_TYPES = new Set(['question', 'npc', 'clue']);
 
 /** 这些卡片有头像 / 立绘槽位。 */
 const AVATAR_TYPES = new Set(['npc', 'campaign']);
@@ -715,6 +711,13 @@ export function StructuredEditor({
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
             data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'campaign' ? (
+          <CampaignCanvas
+            data={draft as unknown as SheetData}
+            related={related}
+            onOpenRelated={onOpenRelated}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : draftNode.type === 'glossary' ? (

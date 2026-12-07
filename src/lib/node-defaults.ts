@@ -1255,19 +1255,31 @@ export function createNodeWith(
         style,
         data: {
           title: '沉默的灯塔',
-          subtitle: '战役 · 第 1 章',
+          subtitle: '战役 · 海港悬疑',
           tags: ['悬疑', '3 名玩家'],
           accent: '#7d9d62',
+          playerCount: '3–5 人',
+          levelRange: 'Lv.3–5',
+          campaignDuration: '4 次团 · 每次 4 小时',
+          goal: '查清灯塔停摆的真相，把失踪的货单带回镇上。',
+          villain: '真正的走私头目：镇议员本人。',
+          houseRules: '线索卡可以互换；在灯塔里长休需要额外代价。',
+          acts: [
+            { id: `act-${crypto.randomUUID()}`, title: '序章 · 码头', status: 'done' },
+            {
+              id: `act-${crypto.randomUUID()}`,
+              title: '第一章 · 灯塔',
+              status: 'active',
+              note: '守夜人隐瞒了货单的去向',
+            },
+            {
+              id: `act-${crypto.randomUUID()}`,
+              title: '终局 · 仓库',
+              status: 'todo',
+            },
+          ],
           sections: [
-            sheetSection('设定', [
-              ['世界观', '十九世纪的海港小镇'],
-              ['规则', '轻规则 · 2d6'],
-              ['玩家', '3 人 · 4 小时'],
-            ]),
-            sheetSection('进度', [
-              ['当前', '第三章 · 灯塔'],
-              ['主持笔记', '守夜人知道得比他说得多'],
-            ]),
+            sheetSection('主持笔记', [], '守夜人知道得比他说得多；议员会先发制人。'),
           ],
         },
       };

@@ -693,6 +693,69 @@ function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
       const current = value as unknown as SheetData;
       // 问答卡把最高频的两件事放在最上面：问题、答案，以及掌握程度。
       // 标签、主色这类低频操作不在这里出现，减少右侧的噪音。
+      // 战役卡先问清「谁、多久、要干什么、谁挡路」。
+      if (nodeType === 'campaign') {
+        return (
+          <>
+            {titleField(value, update)}
+            <StructuredFieldsRow>
+              <StructuredField label={t('玩家人数')}>
+                <input
+                  data-field="playerCount"
+                  value={current.playerCount ?? ''}
+                  placeholder={t('例如：3–5 人')}
+                  onChange={(event) =>
+                    update({ playerCount: event.target.value })
+                  }
+                />
+              </StructuredField>
+              <StructuredField label={t('推荐等级')}>
+                <input
+                  data-field="levelRange"
+                  value={current.levelRange ?? ''}
+                  placeholder={t('例如：Lv.3–5')}
+                  onChange={(event) =>
+                    update({ levelRange: event.target.value })
+                  }
+                />
+              </StructuredField>
+            </StructuredFieldsRow>
+            <StructuredField label={t('预计时长')}>
+              <input
+                data-field="campaignDuration"
+                value={current.campaignDuration ?? ''}
+                placeholder={t('例如：4 次团 · 每次 4 小时')}
+                onChange={(event) =>
+                  update({ campaignDuration: event.target.value })
+                }
+              />
+            </StructuredField>
+            <StructuredField label={t('核心目标')}>
+              <textarea
+                data-field="goal"
+                rows={2}
+                value={current.goal ?? ''}
+                onChange={(event) => update({ goal: event.target.value })}
+              />
+            </StructuredField>
+            <StructuredField label={t('主要反派')}>
+              <input
+                data-field="villain"
+                value={current.villain ?? ''}
+                onChange={(event) => update({ villain: event.target.value })}
+              />
+            </StructuredField>
+            <StructuredField label={t('特殊规则 / 房规')}>
+              <textarea
+                data-field="houseRules"
+                rows={3}
+                value={current.houseRules ?? ''}
+                onChange={(event) => update({ houseRules: event.target.value })}
+              />
+            </StructuredField>
+          </>
+        );
+      }
       // 镜头卡把影视语言放在最上面：景别、机位 / 运动、时长。
       if (nodeType === 'shot') {
         return (
