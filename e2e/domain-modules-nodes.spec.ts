@@ -3,7 +3,7 @@ import { openSampleProject } from './helpers';
 
 /**
  * 四个领域模块：节点能放进画布，并且打开对应编辑器。
- * - 章节 / 剧本 / 知识卡 / 团务记录 → 文本编辑器
+ * - 章节 / 剧本 / 知识卡 / 团务记录 → 各自命名的长文编辑器
  * - 场景卡等 → 结构化编辑器
  * - 故事大纲 / 分镜板 / 剧情分支 → 带画布预览的结构化编辑器
  */
@@ -51,11 +51,11 @@ test.describe('领域模块的节点与编辑器', () => {
     ).toHaveCount(0);
   });
 
-  test('章节打开文本编辑器，改标题后卡片同步', async ({ page }) => {
+  test('章节打开章节编辑器，改标题后卡片同步', async ({ page }) => {
     await placeNode(page, /^章节/, 0);
     const node = page.locator('.react-flow__node-chapter').last();
     await node.dblclick();
-    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    const editor = page.getByRole('dialog', { name: '章节编辑器' });
     await expect(editor).toBeVisible();
     await editor.getByPlaceholder('标题').fill('第一章 · 雾港');
     await editor.getByPlaceholder('写下正文……').fill('雨落在旧码头上。');
@@ -108,7 +108,7 @@ test.describe('领域模块的节点与编辑器', () => {
     await placeNode(page, /^章节/, 1);
     const chapter = page.locator('.react-flow__node-chapter').last();
     await chapter.dblclick();
-    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    const editor = page.getByRole('dialog', { name: '章节编辑器' });
     const area = editor.locator('.writing-area');
     await expect(area).toBeVisible();
     const foot = editor.locator('.editor-foot');
@@ -150,7 +150,7 @@ test.describe('领域模块的节点与编辑器', () => {
   test('剧本编辑器：格式快捷输入与预览', async ({ page }) => {
     await placeNode(page, /^剧本/, 0);
     await page.locator('.react-flow__node-script').last().dblclick();
-    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    const editor = page.getByRole('dialog', { name: '剧本编辑器' });
     const area = editor.locator('.writing-area');
     const preview = editor.locator('.script-preview');
 
@@ -184,6 +184,34 @@ test.describe('领域模块的节点与编辑器', () => {
     // 仅编辑模式隐藏预览。
     await editor.getByRole('button', { name: '编辑', exact: true }).click();
     await expect(preview).toHaveCount(0);
+  });
+
+  test('知识卡：Markdown 预览、代码块、公式与 [[ 引用', async ({ page }) => {
+    await placeNode(page, /^角色卡/, 0);
+    await placeNode(page, /^知识卡/, 1);
+    await page.locator('.react-flow__node-knowledge').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '知识卡编辑器' });
+    const area = editor.locator('.writing-area');
+    const preview = editor.locator('.knowledge-preview');
+    await expect(preview).toBeVisible();
+
+    await area.fill(
+      '# 记忆曲线\n\n复习**越早越好**。\n\n```ts\nconst a = 1;\n```\n\n公式 $E = mc^2$。',
+    );
+    await expect(preview.locator('h1')).toHaveText('记忆曲线');
+    await expect(preview.locator('strong')).toHaveText('越早越好');
+    await expect(preview.locator('pre code')).toContainText('const a = 1;');
+    // 公式是真正排版出来的，不是原样显示 $...$。
+    await expect(preview.locator('.katex').first()).toBeVisible();
+
+    // [[ 引用画布上的节点。
+    await area.press('Control+End');
+    await area.pressSequentially('\n\n[[', { delay: 60 });
+    await editor
+      .locator('.ref-suggest')
+      .getByRole('option', { name: '无名旅人' })
+      .click();
+    await expect(area).toHaveValue(/\[\[无名旅人\]\]/);
   });
 
   test('分镜板：镜头卡片流、分镜图、专业字段与就地改字', async ({ page }) => {
@@ -534,7 +562,7 @@ test.describe('领域模块的节点与编辑器', () => {
     await placeNode(page, /^团务记录/, 2);
     const session = page.locator('.react-flow__node-session').last();
     await session.dblclick();
-    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    const editor = page.getByRole('dialog', { name: '团务记录编辑器' });
     await expect(editor).toBeVisible();
     await editor.getByPlaceholder('标题').fill('第 3 次跑团');
     await editor.getByRole('button', { name: '完成' }).click();

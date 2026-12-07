@@ -19,6 +19,7 @@ import {
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
+import { NODE_LABELS } from './lib/node-defaults';
 import {
   NOTE_COLORS,
   type AppNode,
@@ -79,8 +80,9 @@ export function TextEditor({
   const isText = TEXT_LIKE_TYPES.has(node.type ?? '');
   const isNote = node.type === 'note';
   const isMarkdown = node.type === 'markdown';
+  const isKnowledge = node.type === 'knowledge';
   const isScript = node.type === 'script';
-  const [scriptMode, setScriptMode] = useState<'edit' | 'split'>('split');
+  const [sideMode, setSideMode] = useState<'edit' | 'split'>('split');
   const ref = (node.data as { ref?: { path: string } }).ref;
 
   const initial = useMemo<TextDraft>(() => {
@@ -375,8 +377,12 @@ export function TextEditor({
 
   if (!isText && !isNote && !isMarkdown) return null;
 
-  const label = isText ? t('文本') : isNote ? t('便签') : 'Markdown';
-  const Icon = isText ? Type : isNote ? StickyNote : FileText;
+  const label = isNote
+    ? t('便签')
+    : isMarkdown
+      ? 'Markdown'
+      : t(NODE_LABELS[node.type as keyof typeof NODE_LABELS] ?? '文本');
+  const Icon = isNote ? StickyNote : isMarkdown ? FileText : Type;
   const count = draft.body
     ? draft.body.length
     : isNote
@@ -415,9 +421,9 @@ export function TextEditor({
             onClose={() => setAiOpen(false)}
             onApply={(proposal) => {
               if (proposal.format !== 'md') return;
-              if (isText) update({ body: proposal.text });
-              else if (isNote) update({ text: proposal.text });
-              else update({ source: proposal.text });
+              if (isNote) update({ text: proposal.text });
+              else if (isMarkdown) update({ source: proposal.text });
+              else update({ body: proposal.text });
             }}
           />
         ) : undefined
@@ -554,17 +560,43 @@ export function TextEditor({
               <div className="script-modes">
                 <button
                   type="button"
-                  className={scriptMode === 'edit' ? 'active' : ''}
+                  className={sideMode === 'edit' ? 'active' : ''}
                   title={t('仅编辑')}
-                  onClick={() => setScriptMode('edit')}
+                  onClick={() => setSideMode('edit')}
                 >
                   {t('编辑')}
                 </button>
                 <button
                   type="button"
-                  className={scriptMode === 'split' ? 'active' : ''}
+                  className={sideMode === 'split' ? 'active' : ''}
                   title={t('编辑与格式预览')}
-                  onClick={() => setScriptMode('split')}
+                  onClick={() => setSideMode('split')}
+                >
+                  {t('预览')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isKnowledge && (
+            <div className="writing-toolbar knowledge-toolbar">
+              <span className="writing-toolbar-hint">
+                {t('Markdown 预览 · 支持代码块与 $公式$')}
+              </span>
+              <div className="script-modes">
+                <button
+                  type="button"
+                  className={sideMode === 'edit' ? 'active' : ''}
+                  title={t('仅编辑')}
+                  onClick={() => setSideMode('edit')}
+                >
+                  {t('编辑')}
+                </button>
+                <button
+                  type="button"
+                  className={sideMode === 'split' ? 'active' : ''}
+                  title={t('编辑与格式预览')}
+                  onClick={() => setSideMode('split')}
                 >
                   {t('预览')}
                 </button>
@@ -598,7 +630,7 @@ export function TextEditor({
 
           <div
             className={`writing-work ${
-              isScript && scriptMode === 'split' ? 'is-split' : ''
+              (isScript || isKnowledge) && sideMode === 'split' ? 'is-split' : ''
             }`}
           >
           <textarea
@@ -665,7 +697,14 @@ export function TextEditor({
               }
             }}
           />
-          {isScript && scriptMode === 'split' && (
+          {isKnowledge && sideMode === 'split' && (
+            <div
+              className="editor-preview md-preview knowledge-preview"
+              aria-label={t('Markdown 预览')}
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.body) }}
+            />
+          )}
+          {isScript && sideMode === 'split' && (
             <div className="script-preview" aria-label={t('剧本预览')}>
               {scriptBlocks(draft.body).map((block, index) =>
                 block.kind === 'blank' ? (

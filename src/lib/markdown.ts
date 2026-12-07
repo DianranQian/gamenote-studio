@@ -1,3 +1,5 @@
+import katex from 'katex';
+
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -65,12 +67,38 @@ function renderTable(block: string): string {
 }
 
 
+/** 渲染一条 TeX；出错时返回 null，让原文原样保留。 */
+function renderMath(tex: string, display: boolean): string | null {
+  try {
+    return katex.renderToString(tex, {
+      displayMode: display,
+      throwOnError: false,
+      strict: false,
+      trust: false,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** 行内 $...$ 的保守判断：带数学符号或字母，且两端不留空格。 */
+function looksLikeMath(tex: string): boolean {
+  if (!tex.trim() || /^\s|\s$/.test(tex)) return false;
+  return /[\\^_=+{}[\]]|[a-zA-Z]/.test(tex);
+}
+
 /**
  * 极简 Markdown 渲染：只覆盖画布节点展示需要的子集。
- * 先整体转义，再做结构化替换，最后把代码块占位符换回来。
+ * 先整体转义，再做结构化替换，最后把代码块和公式占位符换回来。
  */
 export function renderMarkdown(source: string): string {
   const codeBlocks: string[] = [];
+  const mathBlocks: string[] = [];
+  const keepMath = (html: string, display = false) => {
+    const index = mathBlocks.length;
+    mathBlocks.push(html);
+    return `\uE000MATH${display ? 'D' : ''}${index}\uE000`;
+  };
 
   let text = source.replace(
     /```[^\n]*\n?([\s\S]*?)```/g,
@@ -80,6 +108,19 @@ export function renderMarkdown(source: string): string {
       return `\u0000CODE${index}\u0000`;
     },
   );
+
+  // 块级公式 $$...$$ 先抽出来，避免被行内规则拆坏。
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, tex: string) => {
+    const html = renderMath(tex.trim(), true);
+    return html ? keepMath(html, true) : match;
+  });
+
+  // 行内公式 $...$；货币等普通文本保持原样。
+  text = text.replace(/(?<!\\)\$([^$\n]+?)\$/g, (match, tex: string) => {
+    if (!looksLikeMath(tex)) return match;
+    const html = renderMath(tex, false);
+    return html ? keepMath(html) : match;
+  });
 
   text = escapeHtml(text);
 
@@ -112,10 +153,17 @@ export function renderMarkdown(source: string): string {
     .map((block) => {
       const trimmed = block.trim();
       if (!trimmed) return '';
+      // 单独成段的块级公式不要再包一层段落。
+      if (/^\uE000MATHD/.test(trimmed)) return trimmed;
       if (/^<(h[1-6]|ul|pre|blockquote|table)/.test(trimmed)) return trimmed;
       return `<p>${trimmed.replace(/\n/g, '<br/>')}</p>`;
     })
     .join('');
+
+  text = text.replace(
+    /\uE000MATH(D?)(\d+)\uE000/g,
+    (_match, _display: string, index: string) => mathBlocks[Number(index)] ?? '',
+  );
 
   return text.replace(/\u0000CODE(\d+)\u0000/g, (_match, index: string) => {
     return codeBlocks[Number(index)] ?? '';
