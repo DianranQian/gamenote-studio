@@ -17337,3 +17337,119 @@ html[data-theme='dark'] .export-preview {
 .shot-note-editing {
   padding: 0 14px 12px;
 }
+
+/* 剧本模式：编辑 + 格式预览 -------------------------------------------- */
+
+.writing-work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.writing-work.is-split {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.writing-work.is-split .editor-area.writing-area {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  padding: 20px 24px;
+  overflow: auto;
+}
+
+.writing-work.is-split .script-preview {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  overflow: auto;
+}
+
+.script-toolbar > button {
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.script-modes {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.script-modes button {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.script-modes button.active {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.script-preview {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 28px 40px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: 0 8px 24px rgba(101, 74, 46, 0.08);
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.script-line {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.script-line.is-scene {
+  margin-top: 12px;
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.script-line.is-character {
+  margin-top: 10px;
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.script-line.is-dialogue {
+  width: 72%;
+  margin: 0 auto;
+}
+
+.script-line.is-parenthetical {
+  width: 60%;
+  margin: 0 auto;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.script-line.is-transition {
+  margin-top: 8px;
+  color: var(--ink-faint);
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.script-blank {
+  height: 9px;
+}

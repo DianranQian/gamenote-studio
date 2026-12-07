@@ -33,6 +33,7 @@ import { AiDraftPanel } from './AiDraftPanel';
 import { useEditorDraft } from './lib/editor-draft';
 import type { AiConfig } from './lib/ai';
 import { addTodayWords, loadTodayWords } from './lib/writing-stats';
+import { scriptBlocks, scriptEnterPrefix } from './lib/screenplay';
 
 type TextEditorProps = {
   node: AppNode;
@@ -78,6 +79,8 @@ export function TextEditor({
   const isText = TEXT_LIKE_TYPES.has(node.type ?? '');
   const isNote = node.type === 'note';
   const isMarkdown = node.type === 'markdown';
+  const isScript = node.type === 'script';
+  const [scriptMode, setScriptMode] = useState<'edit' | 'split'>('split');
   const ref = (node.data as { ref?: { path: string } }).ref;
 
   const initial = useMemo<TextDraft>(() => {
@@ -511,6 +514,64 @@ export function TextEditor({
             </span>
           </div>
 
+          {isScript && (
+            <div className="writing-toolbar script-toolbar" role="toolbar" aria-label={t('剧本格式')}>
+              <button
+                type="button"
+                title={t('场景标题')}
+                onClick={() => insertAtCaret('内景 · 地点 · 日\n\n')}
+              >
+                {t('场景')}
+              </button>
+              <button
+                type="button"
+                title={t('动作描述')}
+                onClick={() => insertAtCaret('\n')}
+              >
+                {t('动作')}
+              </button>
+              <button
+                type="button"
+                title={t('角色名（居中）')}
+                onClick={() => insertAtCaret('\n\n角色名\n')}
+              >
+                {t('角色')}
+              </button>
+              <button
+                type="button"
+                title={t('对白（缩进）')}
+                onClick={() => insertAtCaret('\n　　　　')}
+              >
+                {t('对白')}
+              </button>
+              <button
+                type="button"
+                title={t('转场（右对齐）')}
+                onClick={() => insertAtCaret('\n\n切至：')}
+              >
+                {t('转场')}
+              </button>
+              <div className="script-modes">
+                <button
+                  type="button"
+                  className={scriptMode === 'edit' ? 'active' : ''}
+                  title={t('仅编辑')}
+                  onClick={() => setScriptMode('edit')}
+                >
+                  {t('编辑')}
+                </button>
+                <button
+                  type="button"
+                  className={scriptMode === 'split' ? 'active' : ''}
+                  title={t('编辑与格式预览')}
+                  onClick={() => setScriptMode('split')}
+                >
+                  {t('预览')}
+                </button>
+              </div>
+            </div>
+          )}
+
           {refMenu && (
             <div className="ref-suggest" role="listbox" aria-label={t('引用节点')}>
               <span className="ref-suggest-label">{t('引用节点')}</span>
@@ -535,6 +596,11 @@ export function TextEditor({
             </div>
           )}
 
+          <div
+            className={`writing-work ${
+              isScript && scriptMode === 'split' ? 'is-split' : ''
+            }`}
+          >
           <textarea
             ref={areaRef}
             className="editor-area writing-area"
@@ -548,6 +614,35 @@ export function TextEditor({
               detectRef(draft.body, event.currentTarget.selectionStart)
             }
             onKeyDown={(event) => {
+              // 剧本模式：回车按当前行的元素类型跳到下一行。
+              if (
+                isScript &&
+                !refMenu &&
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !event.metaKey &&
+                !event.ctrlKey
+              ) {
+                const area = event.currentTarget;
+                const caret = area.selectionStart;
+                const lineStart = draft.body.lastIndexOf('\n', caret - 1) + 1;
+                const lineText = draft.body.slice(lineStart, caret);
+                const prefix = scriptEnterPrefix(lineText);
+                if (prefix !== '\n') {
+                  event.preventDefault();
+                  const next =
+                    draft.body.slice(0, caret) +
+                    prefix +
+                    draft.body.slice(area.selectionEnd);
+                  update({ body: next });
+                  const pos = caret + prefix.length;
+                  requestAnimationFrame(() => {
+                    area.focus();
+                    area.setSelectionRange(pos, pos);
+                  });
+                  return;
+                }
+              }
               if (!refMenu) return;
               if (event.key === 'ArrowDown') {
                 event.preventDefault();
@@ -570,6 +665,20 @@ export function TextEditor({
               }
             }}
           />
+          {isScript && scriptMode === 'split' && (
+            <div className="script-preview" aria-label={t('剧本预览')}>
+              {scriptBlocks(draft.body).map((block, index) =>
+                block.kind === 'blank' ? (
+                  <div className="script-blank" key={index} />
+                ) : (
+                  <p className={`script-line is-${block.kind}`} key={index}>
+                    {block.text}
+                  </p>
+                ),
+              )}
+            </div>
+          )}
+          </div>
         </>
       )}
 

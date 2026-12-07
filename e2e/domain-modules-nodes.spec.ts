@@ -147,6 +147,45 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(chapter).toContainText('无名旅人');
   });
 
+  test('剧本编辑器：格式快捷输入与预览', async ({ page }) => {
+    await placeNode(page, /^剧本/, 0);
+    await page.locator('.react-flow__node-script').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    const area = editor.locator('.writing-area');
+    const preview = editor.locator('.script-preview');
+
+    // 场景标题：写进正文，预览里是加粗的场景行。
+    await editor.getByTitle('场景标题').click();
+    await expect(area).toHaveValue(/内景/);
+    await expect(preview.locator('.script-line.is-scene')).toHaveCount(1);
+
+    // 角色名后回车自动进入对白缩进。
+    await area.fill('老周');
+    await area.press('Enter');
+    await expect(area).toHaveValue('老周\n　　　　');
+
+    // 对白后回车回到动作行。
+    await area.pressSequentially('你们来晚了。');
+    await area.press('Enter');
+    const value = await area.inputValue();
+    expect(value.endsWith('\n')).toBe(true);
+    expect(value.endsWith('\n　　　　')).toBe(false);
+
+    // 预览里角色名居中、对白缩进。
+    await expect(preview.locator('.script-line.is-character')).toContainText('老周');
+    await expect(preview.locator('.script-line.is-dialogue')).toContainText(
+      '你们来晚了',
+    );
+
+    // 转场右对齐。
+    await editor.getByTitle('转场（右对齐）').click();
+    await expect(preview.locator('.script-line.is-transition')).toHaveCount(1);
+
+    // 仅编辑模式隐藏预览。
+    await editor.getByRole('button', { name: '编辑', exact: true }).click();
+    await expect(preview).toHaveCount(0);
+  });
+
   test('伏笔编辑器：埋设点→线索→回收点，状态可点', async ({ page }) => {
     await placeNode(page, /^角色卡/, 0);
     await placeNode(page, /^故事大纲/, 1);
