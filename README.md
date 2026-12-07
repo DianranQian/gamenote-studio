@@ -8,6 +8,10 @@ A local-first design workspace for games and software. One infinite canvas holds
 
 The look is a storybook notebook: cream paper, warm ink, honey / coral / leaf accents, dashed seams and slightly irregular cards. Settings also include dark and plain-light themes, plus a compact density that narrows the side panels.
 
+![GameNote Studio in action](docs/screenshots/demo.gif)
+
+_A short loop: pan the canvas, select a node, drop a new one from the library, then open the relationship graph._
+
 ![GameNote Studio canvas](docs/screenshots/hero.jpg)
 
 | Paper | Dark | Plain |
