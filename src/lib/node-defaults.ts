@@ -221,6 +221,7 @@ function buildDiagram(
     y: number;
     kind?: DiagramItemKind;
     note?: string;
+    condition?: string;
   }[],
   links: { from: number; to: number; label?: string }[],
 ): DiagramData {
@@ -231,6 +232,7 @@ function buildDiagram(
     y: item.y,
     kind: item.kind ?? 'default',
     note: item.note,
+    ...(item.condition ? { condition: item.condition } : {}),
   }));
   return {
     title,
@@ -1349,8 +1351,20 @@ export function createNodeWith(
           '剧情分支 · 灯塔',
           [
             { label: '玩家抵达', x: 8, y: 50, kind: 'start' },
-            { label: '相信守夜人', x: 32, y: 26, kind: 'decision' },
-            { label: '强行搜查', x: 32, y: 74, kind: 'decision' },
+            {
+              label: '相信守夜人',
+              x: 32,
+              y: 26,
+              kind: 'decision',
+              condition: '守夜人信任 ≥ 3',
+            },
+            {
+              label: '强行搜查',
+              x: 32,
+              y: 74,
+              kind: 'decision',
+              condition: '持有仓库钥匙',
+            },
             { label: '灯塔真相', x: 60, y: 26, kind: 'default' },
             { label: '对峙', x: 60, y: 74, kind: 'default' },
             { label: '结局', x: 88, y: 50, kind: 'end' },

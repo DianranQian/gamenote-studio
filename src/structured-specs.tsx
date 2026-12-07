@@ -53,6 +53,7 @@ const DIAGRAM_KINDS: { id: DiagramItemKind; label: string }[] = [
   { id: 'start', label: '起点' },
   { id: 'end', label: '终点' },
   { id: 'decision', label: '判断' },
+  { id: 'merge', label: '汇合' },
   { id: 'entity', label: '实体' },
   { id: 'service', label: '服务' },
   { id: 'screen', label: '页面' },
@@ -1464,6 +1465,7 @@ function diagramSpec(nodeType: string, data: StructuredData): StructuredSpec {
           </StructuredField>
           <StructuredField label={t('类型')}>
             <select
+              data-field="kind"
               value={entry.kind}
               onChange={(event) => update({ kind: event.target.value })}
             >
@@ -1526,6 +1528,18 @@ function diagramSpec(nodeType: string, data: StructuredData): StructuredSpec {
               />
             </StructuredField>
           </StructuredFieldsRow>
+          {(entry.kind === 'decision' || entry.kind === 'merge') && (
+            <StructuredField label={t('判定条件')}>
+              <input
+                data-field="condition"
+                value={entry.condition ?? ''}
+                placeholder={t('例如：好感度 > 50 / 持有仓库钥匙')}
+                onChange={(event) =>
+                  update({ condition: event.target.value })
+                }
+              />
+            </StructuredField>
+          )}
           <StructuredField label={t('备注')}>
             <textarea
               rows={3}

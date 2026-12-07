@@ -135,6 +135,7 @@ export function DiagramCanvas({
   const [editing, setEditing] = useState<
     | { kind: 'node'; id: string; value: string }
     | { kind: 'link'; id: string; value: string }
+    | { kind: 'condition'; id: string; value: string }
     | null
   >(null);
   // 正在为哪个节点挑选关联节点；null 表示没有打开选择器。
@@ -445,6 +446,16 @@ export function DiagramCanvas({
     setEditing(null);
   };
 
+  const commitCondition = (id: string) => {
+    if (editing?.kind !== 'condition') return;
+    onChange({
+      items: items.map((item) =>
+        item.id === id ? { ...item, condition: editing.value } : item,
+      ),
+    });
+    setEditing(null);
+  };
+
   const commitLink = (id: string) => {
     if (editing?.kind !== 'link') return;
     onChange({
@@ -610,7 +621,11 @@ export function DiagramCanvas({
               editing.value,
               (value) => setEditing({ kind: 'link', id: link.id, value }),
               () => commitLink(link.id),
-              nodeType === 'statemachine' ? t('转移条件') : t('连线文字'),
+              items.find((item) => item.id === link.from)?.kind === 'decision'
+                ? t('分支条件：是 / 否 / 持有钥匙…')
+                : nodeType === 'statemachine'
+                  ? t('转移条件')
+                  : t('连线文字'),
             )}
           </foreignObject>
         ) : (
@@ -836,6 +851,35 @@ export function DiagramCanvas({
                   <strong>{item.label || t('未命名')}</strong>
                 )}
                 {item.note && <small>{item.note}</small>}
+                {(item.condition ||
+                  item.kind === 'decision' ||
+                  item.kind === 'merge') &&
+                  (editing?.kind === 'condition' && editing.id === item.id ? (
+                    inlineInput(
+                      editing.value,
+                      (value) =>
+                        setEditing({ kind: 'condition', id: item.id, value }),
+                      () => commitCondition(item.id),
+                    )
+                  ) : (
+                    <small
+                      className="diagram-node-condition"
+                      title={t('双击修改判定条件')}
+                      onDoubleClick={(event) => {
+                        event.stopPropagation();
+                        setEditing({
+                          kind: 'condition',
+                          id: item.id,
+                          value: item.condition ?? '',
+                        });
+                      }}
+                    >
+                      {item.condition ||
+                        (item.kind === 'decision'
+                          ? t('双击设置判定条件')
+                          : t('双击添加汇合说明'))}
+                    </small>
+                  ))}
                 {(item.refs?.length ||
                   associating === item.id ||
                   related.length > 0) && (

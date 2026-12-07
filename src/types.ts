@@ -532,6 +532,7 @@ export type DiagramItemKind =
   | 'start'
   | 'end'
   | 'decision'
+  | 'merge'
   | 'entity'
   | 'service'
   | 'screen'
@@ -548,6 +549,8 @@ export type DiagramItem = {
   refs?: string[];
   /** 自定义强调色；不填时用类型默认配色。 */
   color?: string;
+  /** 判断节点的判定条件，例如「好感度 > 50」「持有仓库钥匙」。 */
+  condition?: string;
 };
 
 export type DiagramLink = {

@@ -8684,12 +8684,41 @@ html[data-theme='dark'] .comment-node {
   left: 50%;
   top: 50%;
   z-index: 0;
-  width: 72px;
-  height: 72px;
-  border: 1.5px solid #cf755e;
+  width: 74px;
+  height: 74px;
+  border: 1.5px solid #d99b2e;
   border-radius: 8px;
-  background: var(--surface-1);
+  background: #fdf4d9;
   transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* 判断节点更醒目，和普通节点拉开对比 */
+.diagram-canvas-node.kind-decision strong {
+  color: #8f6a24;
+  font-weight: 600;
+}
+
+.diagram-canvas-node.kind-merge {
+  border: 1.5px dashed #7fa9b8;
+  border-radius: 999px;
+  background: #eef5f7;
+}
+
+.diagram-node-condition {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 2px;
+  border-radius: 3px;
+  color: #a8771f;
+  font-size: 8px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.diagram-node-condition:hover {
+  background: var(--surface-3);
 }
 
 .diagram-canvas-node.kind-decision strong,

@@ -543,6 +543,68 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(climax.locator('.diagram-node-ref')).toContainText('无名旅人');
   });
 
+  test('剧情分支：判定条件可改，连线写条件，汇合节点可用', async ({ page }) => {
+    await placeNode(page, /^剧情分支/, 0);
+    await page.locator('.react-flow__node-branch').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '剧情分支编辑器' });
+    const board = editor.locator('.design-canvas');
+
+    // 判断节点上直接显示条件，双击就地改。
+    const decision = board.locator('.diagram-canvas-node', {
+      hasText: '相信守夜人',
+    });
+    await expect(decision.locator('.diagram-node-condition')).toHaveText(
+      '守夜人信任 ≥ 3',
+    );
+    await decision.locator('.diagram-node-condition').dblclick();
+    const input = board.locator('.canvas-inline-input');
+    await input.fill('守夜人信任 ≥ 5');
+    await input.press('Enter');
+    await expect(decision.locator('.diagram-node-condition')).toHaveText(
+      '守夜人信任 ≥ 5',
+    );
+
+    // 从判断节点拉线：气泡直接提示写分支条件。
+    const port = decision.locator('.diagram-port.port-bottom');
+    const portBox = await port.boundingBox();
+    const target = board.locator('.diagram-canvas-node', { hasText: '结局' });
+    const targetBox = await target.boundingBox();
+    await page.mouse.move(
+      portBox!.x + portBox!.width / 2,
+      portBox!.y + portBox!.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      targetBox!.x + targetBox!.width / 2,
+      targetBox!.y + targetBox!.height / 2,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+    const bubble = board.locator('.canvas-inline-input');
+    await expect(bubble).toHaveAttribute('placeholder', /分支条件/);
+    await bubble.fill('否');
+    await bubble.press('Enter');
+    await expect(
+      board.locator('.diagram-edge-label-group', { hasText: '否' }),
+    ).toHaveCount(1);
+
+    // 右侧表单同步条件，并可把节点改成「汇合」。
+    await editor
+      .locator('.structured-item', { hasText: '相信守夜人' })
+      .locator('.structured-item-main')
+      .click();
+    const condition = editor.locator('[data-field="condition"]');
+    await expect(condition).toHaveValue('守夜人信任 ≥ 5');
+    await condition.fill('好感度 > 50');
+    await expect(decision.locator('.diagram-node-condition')).toHaveText(
+      '好感度 > 50',
+    );
+    await editor.locator('[data-field="kind"]').selectOption('merge');
+    await expect(
+      board.locator('.diagram-canvas-node.kind-merge'),
+    ).toHaveCount(1);
+  });
+
   test('场景设计板：氛围图、核心标签、戏剧结构与关联角色', async ({ page }) => {
     // 先放一张角色卡，后面把它关联进场景。
     await placeNode(page, /^角色卡/, 0);
