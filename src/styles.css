@@ -4886,11 +4886,36 @@ html[data-theme='dark'] .comment-node {
 }
 
 .link-desc {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--ink-faint);
+  font-size: 9px;
+  line-height: 1.55;
+  opacity: 0.85;
+}
+
+/* 网址只读展示：淡灰单行，超长省略，双击才编辑 */
+.link-url-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 2px;
+  border-radius: 4px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono, monospace);
   font-size: 9.5px;
-  line-height: 1.6;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.link-url-text:hover {
+  background: var(--surface-3);
+  color: var(--ink-soft);
 }
 
 /* 文件附件 / 待办 / 倒计时                                              */

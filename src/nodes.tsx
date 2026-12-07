@@ -234,6 +234,9 @@ export const LinkNodeView = memo(function LinkNodeView({
 }: NodeProps<LinkNode>) {
   const { updateNodeData } = useReactFlow();
   const [copied, setCopied] = useState(false);
+  // 网址默认只读展示，双击才进入编辑，避免整张卡片都是输入框。
+  const [editingUrl, setEditingUrl] = useState(false);
+  const [urlDraft, setUrlDraft] = useState('');
   const rawUrl = typeof data.url === 'string' ? data.url : '';
   const normalized = (() => {
     const trimmed = rawUrl.trim();
@@ -268,8 +271,22 @@ export const LinkNodeView = memo(function LinkNodeView({
     }
   };
 
+  const commitUrl = () => {
+    updateNodeData(id, { url: urlDraft });
+    setEditingUrl(false);
+  };
+
   return (
-    <div className={`node-card link-node ${selected ? 'is-selected' : ''}`}>
+    <div
+      className={`node-card link-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        // 双击卡片直接打开；输入框和按钮上的双击留给编辑。
+        const target = event.target as HTMLElement;
+        if (target.closest('input, textarea, button, .link-url-text')) return;
+        open();
+      }}
+      title={t('双击打开链接')}
+    >
       <NodeResizer
         minWidth={240}
         minHeight={120}
@@ -308,34 +325,43 @@ export const LinkNodeView = memo(function LinkNodeView({
           </div>
         </div>
         <div className="link-url-row">
-          <input
-            className="link-url-input"
-            value={rawUrl}
-            placeholder="https://…"
-            onChange={(event) =>
-              updateNodeData(id, { url: event.target.value })
-            }
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                open();
-              }
-            }}
-          />
+          {editingUrl ? (
+            <input
+              className="link-url-input"
+              autoFocus
+              value={urlDraft}
+              placeholder="https://…"
+              onChange={(event) => setUrlDraft(event.target.value)}
+              onBlur={commitUrl}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  commitUrl();
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setEditingUrl(false);
+                }
+              }}
+            />
+          ) : (
+            <span
+              className="link-url-text"
+              title={rawUrl || t('双击编辑网址')}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                setUrlDraft(rawUrl);
+                setEditingUrl(true);
+              }}
+            >
+              {rawUrl || t('双击编辑网址')}
+            </span>
+          )}
           <button
             className="link-mini"
             onClick={() => void copy()}
             title={t('复制网址')}
           >
             {copied ? <Check size={12} /> : <Copy size={12} />}
-          </button>
-          <button
-            className="link-mini"
-            onClick={open}
-            disabled={!normalized}
-            title={t('在浏览器打开')}
-          >
-            <ExternalLink size={12} />
           </button>
         </div>
         {data.description && (
