@@ -2248,6 +2248,11 @@ export default function Workspace() {
         // 写盘前先看磁盘有没有新改动；有就停下来让用户选，绝不静默覆盖。
         // 用户已经在冲突提示里选了「保留我的改动」时才允许强制覆盖。
         if (canvasEntry && !options?.overwrite) {
+          // MCP 轮询可能已经读过磁盘改动并记下了时间戳；此时仍不能直接写盘。
+          if (mcpPendingDoc) {
+            showToast(t('磁盘上的画布有外部改动，先处理冲突再写盘'));
+            return false;
+          }
           const diskStamp = await readDiskStamp(canvasEntry);
           if (diskStamp) {
             const formatted = formatStamp(diskStamp);
@@ -2405,6 +2410,7 @@ export default function Workspace() {
       routeStack,
       canvasPath,
       canvasEntry,
+      mcpPendingDoc,
       readCanvasContentFile,
       writeCanvasForProject,
       showToast,
