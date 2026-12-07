@@ -17,6 +17,9 @@ export type NodeKind =
   | 'video'
   | 'canvas'
   | 'link'
+  | 'file'
+  | 'checklist'
+  | 'deadline'
   | 'ui'
   | 'flow'
   | 'dialogue'
@@ -492,6 +495,35 @@ export type LinkData = {
 };
 export type LinkNode = Node<LinkData, 'link'>;
 
+/** 文件附件：引用项目里的 PDF / Word / 表格等，不在画布里复制内容。 */
+export type FileData = {
+  name: string;
+  /** 引用项目内文件时使用；直接拖入的文件只保留名字和大小。 */
+  ref?: SourceRef;
+  size?: number;
+  mime?: string;
+};
+export type FileNode = Node<FileData, 'file'>;
+
+export type ChecklistItem = { id: string; text: string; done: boolean };
+export type ChecklistData = {
+  title: string;
+  items: ChecklistItem[];
+  ref?: SourceRef;
+};
+export type ChecklistNode = Node<ChecklistData, 'checklist'>;
+
+/** 日期 / 倒计时：只存目标日期，剩余天数按当天算，不写死。 */
+export type DeadlineData = {
+  title: string;
+  /** ISO 日期，例如 2027-03-01。 */
+  date: string;
+  /** 完成 / 到期后置灰。 */
+  done?: boolean;
+  ref?: SourceRef;
+};
+export type DeadlineNode = Node<DeadlineData, 'deadline'>;
+
 export type TextNode = Node<TextData, 'text'>;
 export type NoteNode = Node<NoteData, 'note'>;
 export type HeadingNode = Node<HeadingData, 'heading'>;
@@ -594,6 +626,9 @@ export type AppNode = (
   | VideoNode
   | CanvasNode
   | LinkNode
+  | FileNode
+  | ChecklistNode
+  | DeadlineNode
   | GroupNode
   | UiNode
   | GameBoardNode

@@ -52,6 +52,7 @@ export const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'custom',
   'terrain',
   'building',
+  'checklist',
 ]);
 
 export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
@@ -69,6 +70,9 @@ export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
   video: '视频',
   canvas: '画布',
   link: '网址链接',
+  file: '文件附件',
+  checklist: '待办清单',
+  deadline: '日期倒计时',
   ui: 'UI 布局',
   flow: '流程图',
   dialogue: '对话剧情',
@@ -114,6 +118,9 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   video: { width: 360, height: 260 },
   canvas: { width: 360, height: 250 },
   link: { width: 320, height: 150 },
+  file: { width: 300, height: 150 },
+  checklist: { width: 320, height: 300 },
+  deadline: { width: 280, height: 160 },
   ui: { width: 440, height: 320 },
   flow: { width: 430, height: 360 },
   dialogue: { width: 390, height: 320 },
@@ -351,6 +358,43 @@ export function createNodeWith(
           description: t('本地优先的设计工作台'),
         },
       };
+    case 'file':
+      return {
+        id,
+        type: 'file',
+        position,
+        style,
+        data: { name: t('未选择文件') },
+      };
+    case 'checklist':
+      return {
+        id,
+        type: 'checklist',
+        position,
+        style,
+        data: {
+          title: t('待办清单'),
+          items: [
+            { id: uid('todo'), text: t('拆出第一版范围'), done: false },
+            { id: uid('todo'), text: t('整理参考资料'), done: true },
+            { id: uid('todo'), text: t('排期与负责人'), done: false },
+          ],
+        },
+      };
+    case 'deadline': {
+      const target = new Date();
+      target.setDate(target.getDate() + 14);
+      return {
+        id,
+        type: 'deadline',
+        position,
+        style,
+        data: {
+          title: t('里程碑'),
+          date: target.toISOString().slice(0, 10),
+        },
+      };
+    }
     case 'ui':
       return {
         id,

@@ -1568,6 +1568,55 @@ html[data-theme='dark'] .comment-node {
   border-bottom: 1.5px dashed var(--line);
 }
 
+.inspector-count {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.inspector-sublabel {
+  margin: 6px 0 4px;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.link-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.link-chip {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.link-chip.is-incoming {
+  border-style: dashed;
+}
+
+.link-chip.is-missing {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
 .inspector-source-path {
   display: block;
   margin: 0 0 9px;
@@ -4622,6 +4671,238 @@ html[data-theme='dark'] .comment-node {
   color: var(--ink-faint);
   font-size: 9.5px;
   line-height: 1.6;
+}
+
+/* 文件附件 / 待办 / 倒计时                                              */
+
+.node-head-hint {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 9px;
+  font-style: normal;
+}
+
+.node-card.file-node {
+  border-left: 4px solid #9aa7b8;
+}
+
+.file-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.file-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(154, 167, 184, 0.18);
+  color: #5e6c7d;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.file-name-input {
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 13px;
+}
+
+.file-path {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-card.checklist-node {
+  border-left: 4px solid #7d9d62;
+}
+
+.checklist-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  overflow-y: auto;
+}
+
+.checklist-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.checklist-row input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+  accent-color: #7d9d62;
+  cursor: pointer;
+}
+
+.checklist-text-input {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.checklist-row.is-done .checklist-text-input {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.checklist-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.checklist-row:hover .checklist-remove {
+  opacity: 1;
+}
+
+.checklist-remove:hover {
+  background: rgba(207, 117, 94, 0.14);
+  color: var(--danger);
+}
+
+.checklist-add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--font-hand);
+  font-size: 9.5px;
+}
+
+.checklist-add:hover {
+  border-color: #7d9d62;
+  color: #55703f;
+}
+
+.checklist-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.checklist-progress {
+  flex: none;
+  height: 3px;
+  background: rgba(125, 157, 98, 0.16);
+}
+
+.checklist-progress span {
+  display: block;
+  height: 100%;
+  background: #7d9d62;
+  transition: width 0.2s ease;
+}
+
+.node-card.deadline-node {
+  border-left: 4px solid #cf8b5e;
+}
+
+.deadline-node.tone-soon {
+  border-left-color: #e0a94a;
+}
+
+.deadline-node.tone-overdue {
+  border-left-color: #cf755e;
+  background: rgba(207, 117, 94, 0.06);
+}
+
+.deadline-node.tone-done {
+  border-left-color: var(--line-strong);
+  opacity: 0.72;
+}
+
+.deadline-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.deadline-title-input {
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 13px;
+}
+
+.deadline-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deadline-main strong {
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 17px;
+}
+
+.deadline-node.tone-soon .deadline-main strong {
+  color: #b8862f;
+}
+
+.deadline-node.tone-overdue .deadline-main strong {
+  color: #b5543c;
+}
+
+.deadline-date-input {
+  height: 26px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  outline: none;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 10px;
 }
 
 /* UI 布局节点                                                          */
@@ -14511,6 +14792,67 @@ html[data-theme='dark'] .export-preview {
 }
 
 .setting-pack-empty,
+.setting-module-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setting-module {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-1);
+  cursor: pointer;
+}
+
+.setting-module.is-on {
+  border-color: rgba(207, 117, 94, 0.4);
+  background: var(--accent-soft);
+}
+
+.setting-module-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-module-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.setting-module-copy strong em {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(123, 100, 80, 0.12);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+  font-style: normal;
+}
+
+.setting-module-copy small {
+  color: var(--ink-faint);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.setting-module-kept {
+  margin-top: 2px;
+  color: #b8862f;
+  font-size: 8.5px;
+}
+
 .setting-pack-warning {
   margin: 4px 0;
   color: var(--ink-faint);

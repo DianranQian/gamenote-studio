@@ -269,6 +269,25 @@ export function nodeBodyText(node: AppNode): string {
       const url = str(data.url);
       return [title, url].filter(Boolean).join('\n');
     }
+    case 'file': {
+      const name = str(data.name);
+      const path = nodeSourcePath(node);
+      return [name, path].filter(Boolean).join('\n');
+    }
+    case 'checklist': {
+      const items = rowsOf(data.items);
+      return items
+        .map((item) => `${item.done ? '[x]' : '[ ]'} ${str(item.text)}`)
+        .join('\n');
+    }
+    case 'deadline': {
+      const title = str(data.title);
+      const date = str(data.date);
+      const collected = [title, date].filter(Boolean).join(' · ');
+      return data.done
+        ? `${collected}\n${translate('已完成')}`
+        : collected;
+    }
     case 'canvas':
       return translate('{nodes} 个节点 · {edges} 条连线', {
         nodes: num(data.nodeCount),

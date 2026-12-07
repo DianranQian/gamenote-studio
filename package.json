@@ -16,7 +16,7 @@
     "mcp": "node mcp/server.ts",
     "test:e2e": "playwright test",
     "test:mcp": "node --test tests/mcp.test.ts",
-    "test:meta": "node --test tests/node-count.test.ts tests/electron-security.test.ts",
+    "test:meta": "node --test tests/node-count.test.ts tests/electron-security.test.ts tests/domain-modules.test.ts tests/links.test.ts tests/deadline.test.ts",
     "test": "npm run test:mcp && npm run test:meta"
   },
   "dependencies": {

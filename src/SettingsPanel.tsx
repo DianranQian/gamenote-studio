@@ -6,6 +6,7 @@ import {
   GitBranch,
   History,
   Languages,
+  Layers,
   ListOrdered,
   Lock,
   Palette,
@@ -36,6 +37,12 @@ import {
   packText,
   type LoadedNodePacks,
 } from './lib/node-packs';
+import {
+  DOMAIN_MODULES,
+  MODULE_KINDS,
+  PLANNED_MODULES,
+  type ModuleId,
+} from './lib/domain-modules';
 import {
   DEFAULT_UPDATE_SOURCE,
   UPDATE_CHANNELS,
@@ -68,6 +75,12 @@ type SettingsPanelProps = {
   nodePacks: LoadedNodePacks;
   packsBusy: boolean;
   onRescanPacks: () => void;
+  /** 领域模块开关；只影响节点库，不影响已有节点。 */
+  enabledModules: ModuleId[];
+  onToggleModule: (moduleId: ModuleId) => void;
+  /** 当前画布里被关掉模块的节点数量；用来说明数据还在。 */
+  disabledNodeCounts: Record<ModuleId, number>;
+  onRestoreAllModules: () => void;
   historySnapshots: { name: string; updatedAt: number }[];
   historyLoading: boolean;
   onRefreshHistory: () => void;
@@ -148,6 +161,10 @@ export function SettingsPanel({
   nodePacks,
   packsBusy,
   onRescanPacks,
+  enabledModules,
+  onToggleModule,
+  disabledNodeCounts,
+  onRestoreAllModules,
   historySnapshots,
   historyLoading,
   onRefreshHistory,
@@ -289,6 +306,74 @@ export function SettingsPanel({
                 </button>
               ))}
             </div>
+          </section>
+
+          <section className="setting-section">
+            <header className="setting-section-head">
+              <Layers size={15} />
+              <div>
+                <strong>{t('领域模块')}</strong>
+                <small>
+                  {t(
+                    '决定节点库里出现哪些节点。关掉的模块不会删掉画布上已有的节点。',
+                  )}
+                </small>
+              </div>
+            </header>
+
+            <div className="setting-module-list">
+              {DOMAIN_MODULES.map((module) => {
+                const on = enabledModules.includes(module.id);
+                const hidden = disabledNodeCounts[module.id] ?? 0;
+                return (
+                  <label
+                    key={module.id}
+                    className={`setting-module ${on ? 'is-on' : ''}`}
+                  >
+                    <span className="setting-module-copy">
+                      <strong>
+                        {t(module.name)}
+                        <em>{MODULE_KINDS[module.id].length}</em>
+                      </strong>
+                      <small>{t(module.summary)}</small>
+                      {!on && hidden > 0 && (
+                        <span className="setting-module-kept">
+                          {t('画布里还有 {count} 个该模块的节点，数据已保留', {
+                            count: hidden,
+                          })}
+                        </span>
+                      )}
+                    </span>
+                    <span className={`switch ${on ? 'on' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => onToggleModule(module.id)}
+                      />
+                      <span className="switch-knob" />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="setting-row">
+              <span className="setting-copy">
+                <strong>{t('规划中的模块')}</strong>
+                <small>
+                  {PLANNED_MODULES.map((item) => item.name).join(' · ')}
+                </small>
+              </span>
+              <button className="ghost-button" onClick={onRestoreAllModules}>
+                <RefreshCw size={13} />
+                {t('全部启用')}
+              </button>
+            </div>
+            <p className="setting-note">
+              {t(
+                '小说、分镜、知识管理等方向还没有实现，先在这里只做说明，不会出现在节点库里。',
+              )}
+            </p>
           </section>
 
           <section className="setting-section">

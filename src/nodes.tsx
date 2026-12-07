@@ -17,7 +17,9 @@ import {
 import {
   Box,
   Boxes,
+  CalendarClock,
   Check,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -32,17 +34,23 @@ import {
   LayoutTemplate,
   Maximize2,
   Music4,
+  Paperclip,
   Pause,
   PersonStanding,
   Play,
+  Plus,
   StickyNote,
   Type,
+  X,
 } from 'lucide-react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
   AudioNode,
   CanvasNode,
+  ChecklistNode,
+  DeadlineNode,
+  FileNode,
   CommentNode,
   GroupNode,
   HeadingNode,
@@ -76,6 +84,7 @@ import { useUiEditor } from './ui-editor-nav';
 import { UiWireframe } from './ui-wireframe';
 import { useCanvasMeta } from './canvas-meta';
 import { desktopOpenExternal } from './lib/desktop';
+import { daysUntil, deadlineTone } from './lib/deadline';
 import { useProjectAsset } from './project-assets';
 import { useInViewport, usePageVisible } from './lib/visibility';
 import { disposeRenderer, disposeScene } from './lib/three-dispose';
@@ -320,6 +329,237 @@ export const LinkNodeView = memo(function LinkNodeView({
         {data.description && (
           <p className="link-desc">{data.description}</p>
         )}
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 文件附件                                                             */
+/* ------------------------------------------------------------------ */
+
+export const FileNodeView = memo(function FileNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<FileNode>) {
+  const { updateNodeData } = useReactFlow();
+  const ref = data.ref;
+  const name = data.name || t('未选择文件');
+  const extension = name.includes('.')
+    ? (name.split('.').pop() ?? '').toUpperCase()
+    : '';
+
+  return (
+    <div className={`node-card file-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer
+        minWidth={220}
+        minHeight={110}
+        isVisible={selected}
+        color="#9aa7b8"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <Paperclip size={14} />
+        <span>{t('文件附件')}</span>
+        {ref && (
+          <em className="node-head-hint">{t('项目文件')}</em>
+        )}
+      </div>
+      <div className="file-body nodrag">
+        <span className="file-badge">{extension || t('文件')}</span>
+        <input
+          className="file-name-input"
+          value={data.name ?? ''}
+          placeholder={t('把文件拖到节点上，或直接写文件名')}
+          onChange={(event) =>
+            updateNodeData(id, { name: event.target.value })
+          }
+        />
+        <span className="file-path" title={ref?.path ?? ''}>
+          {ref?.path ?? t('尚未关联文件')}
+        </span>
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 待办清单                                                             */
+/* ------------------------------------------------------------------ */
+
+export const ChecklistNodeView = memo(function ChecklistNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<ChecklistNode>) {
+  const { updateNodeData } = useReactFlow();
+  const items = Array.isArray(data.items) ? data.items : [];
+  const done = items.filter((item) => item.done).length;
+
+  const toggle = (itemId: string) => {
+    updateNodeData(id, {
+      items: items.map((item) =>
+        item.id === itemId ? { ...item, done: !item.done } : item,
+      ),
+    });
+  };
+
+  return (
+    <div className={`node-card checklist-node ${selected ? 'is-selected' : ''}`}>
+      <NodeResizer
+        minWidth={240}
+        minHeight={160}
+        isVisible={selected}
+        color="#7d9d62"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <CheckSquare size={14} />
+        <span>{data.title || t('待办清单')}</span>
+        <em className="node-head-hint">
+          {done}/{items.length}
+        </em>
+      </div>
+      <div className="checklist-body nodrag">
+        {items.length === 0 && (
+          <p className="checklist-empty">{t('还没有条目，点下面加一条。')}</p>
+        )}
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className={`checklist-row ${item.done ? 'is-done' : ''}`}
+          >
+            <input
+              type="checkbox"
+              checked={item.done}
+              onChange={() => toggle(item.id)}
+              aria-label={item.text || t('未命名条目')}
+            />
+            <input
+              className="checklist-text-input"
+              value={item.text}
+              placeholder={t('未命名条目')}
+              onChange={(event) =>
+                updateNodeData(id, {
+                  items: items.map((entry) =>
+                    entry.id === item.id
+                      ? { ...entry, text: event.target.value }
+                      : entry,
+                  ),
+                })
+              }
+            />
+            <button
+              className="checklist-remove nodrag"
+              title={t('删除这条')}
+              onClick={() =>
+                updateNodeData(id, {
+                  items: items.filter((entry) => entry.id !== item.id),
+                })
+              }
+            >
+              <X size={11} />
+            </button>
+          </div>
+        ))}
+        <button
+          className="checklist-add nodrag"
+          onClick={() =>
+            updateNodeData(id, {
+              items: [
+                ...items,
+                {
+                  id: `todo-${crypto.randomUUID()}`,
+                  text: '',
+                  done: false,
+                },
+              ],
+            })
+          }
+        >
+          <Plus size={12} />
+          {t('加一条')}
+        </button>
+      </div>
+      <div className="checklist-progress" aria-hidden>
+        <span
+          style={{
+            width: items.length ? `${(done / items.length) * 100}%` : '0%',
+          }}
+        />
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* 日期倒计时                                                           */
+/* ------------------------------------------------------------------ */
+
+export const DeadlineNodeView = memo(function DeadlineNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<DeadlineNode>) {
+  const { updateNodeData } = useReactFlow();
+  const remaining = daysUntil(data.date ?? '');
+  const tone = deadlineTone(remaining, Boolean(data.done));
+
+  return (
+    <div
+      className={`node-card deadline-node tone-${tone} ${
+        selected ? 'is-selected' : ''
+      }`}
+    >
+      <NodeResizer
+        minWidth={220}
+        minHeight={120}
+        isVisible={selected}
+        color="#cf8b5e"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <CalendarClock size={14} />
+        <span>{t('日期倒计时')}</span>
+        <button
+          className="node-action nodrag"
+          onClick={() => updateNodeData(id, { done: !data.done })}
+        >
+          {data.done ? t('已完成') : t('标记完成')}
+        </button>
+      </div>
+      <div className="deadline-body nodrag">
+        <input
+          className="deadline-title-input"
+          value={data.title ?? ''}
+          placeholder={t('里程碑名称')}
+          onChange={(event) =>
+            updateNodeData(id, { title: event.target.value })
+          }
+        />
+        <div className="deadline-main">
+          <strong>
+            {remaining === null
+              ? '—'
+              : remaining === 0
+                ? t('今天')
+                : remaining > 0
+                  ? t('还有 {count} 天', { count: remaining })
+                  : t('已过期 {count} 天', { count: Math.abs(remaining) })}
+          </strong>
+          <input
+            type="date"
+            className="deadline-date-input"
+            value={data.date ?? ''}
+            onChange={(event) =>
+              updateNodeData(id, { date: event.target.value })
+            }
+          />
+        </div>
       </div>
       <Handle type="source" position={Position.Right} className="port" />
     </div>
@@ -2704,6 +2944,9 @@ export const nodeTypes = {
   packnode: wrapNode(PackNodeView),
   text: wrapNode(TextNodeView),
   link: wrapNode(LinkNodeView),
+  file: wrapNode(FileNodeView),
+  checklist: wrapNode(ChecklistNodeView),
+  deadline: wrapNode(DeadlineNodeView),
   note: wrapNode(NoteNodeView),
   heading: wrapNode(HeadingNodeView),
   comment: wrapNode(CommentNodeView),

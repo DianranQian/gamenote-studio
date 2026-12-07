@@ -1,0 +1,164 @@
+import { expect, test } from '@playwright/test';
+import { readFixtureFile } from './fixtures';
+import { findCanvasNode, openSampleProject } from './helpers';
+
+/** 开启内容文件化后，结构化节点的数据在 nodes/*.json 里。 */
+async function savedNodeData(page: import('@playwright/test').Page, type: string) {
+  const raw = await readFixtureFile(page, 'canvas.gnote.json');
+  const parsed = JSON.parse(raw as string);
+  const node = findCanvasNode(parsed, type);
+  const marker = (node?.data as { __content?: { path: string } } | undefined)
+    ?.__content;
+  if (!marker) return node?.data;
+  const content = await readFixtureFile(page, marker.path);
+  return JSON.parse(content as string);
+}
+
+/** 往画布中心放一个节点；放完等它出现。 */
+async function placeNode(page: import('@playwright/test').Page, label: RegExp) {
+  await page.getByTitle(/打开节点库/).first().click();
+  await page.locator('.node-library-item').filter({ hasText: label }).first().click();
+  await expect(page.locator('.placement-layer')).toBeVisible();
+  const box = await page.locator('.canvas-wrap').boundingBox();
+  await page.mouse.click(box!.x + box!.width * 0.5, box!.y + box!.height * 0.5);
+}
+
+test.describe('通用节点：附件 / 待办 / 倒计时', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openSampleProject(page);
+  });
+
+  test('待办清单勾选后会保存完成状态', async ({ page }) => {
+    await placeNode(page, /^待办清单/);
+    const node = page.locator('.react-flow__node-checklist').first();
+    await expect(node).toBeVisible();
+    await expect(node.locator('.checklist-row')).toHaveCount(3);
+    await expect(node.locator('.node-head-hint')).toHaveText('1/3');
+
+    await node
+      .locator('.checklist-row')
+      .first()
+      .locator('input[type=checkbox]')
+      .check();
+    await expect(node.locator('.node-head-hint')).toHaveText('2/3');
+
+    await page.getByTitle('保存到项目文件夹').click();
+    await expect(page.locator('.statusbar')).toContainText(
+      /已保存到画布|已写入内容文件/,
+    );
+    const saved = (await savedNodeData(page, 'checklist')) as {
+      items: { done: boolean }[];
+    };
+    expect(saved.items.filter((item) => item.done)).toHaveLength(2);
+  });
+
+  test('待办清单可以直接加条目和删条目', async ({ page }) => {
+    await placeNode(page, /^待办清单/);
+    const node = page.locator('.react-flow__node-checklist').first();
+    await node.locator('.checklist-add').click();
+    await expect(node.locator('.checklist-row')).toHaveCount(4);
+
+    const last = node.locator('.checklist-row').last();
+    await last.locator('.checklist-text-input').fill('补一版截图');
+    await expect(last.locator('.checklist-text-input')).toHaveValue('补一版截图');
+
+    await last.hover();
+    await last.locator('.checklist-remove').click();
+    await expect(node.locator('.checklist-row')).toHaveCount(3);
+  });
+
+  test('倒计时按日期显示剩余天数并支持标记完成', async ({ page }) => {
+    await placeNode(page, /^日期倒计时/);
+    const node = page.locator('.react-flow__node-deadline').first();
+    const card = node.locator('.deadline-node');
+    await expect(node).toBeVisible();
+    await expect(card.locator('.deadline-main strong')).toContainText('还有');
+
+    const future = new Date();
+    future.setDate(future.getDate() + 30);
+    const iso = future.toISOString().slice(0, 10);
+    await card.locator('.deadline-date-input').fill(iso);
+    await expect(card.locator('.deadline-main strong')).toHaveText('还有 30 天');
+
+    await card.getByRole('button', { name: '标记完成' }).click();
+    await expect(card).toHaveClass(/tone-done/);
+  });
+
+  test('附件节点可直接编辑文件名，并显示未关联提示', async ({ page }) => {
+    await placeNode(page, /^文件附件/);
+    const node = page.locator('.react-flow__node-file').first();
+    await expect(node).toBeVisible();
+    await expect(node.locator('.file-path')).toHaveText('尚未关联文件');
+    await node.locator('.file-name-input').fill('设计文档.pdf');
+    await expect(node.locator('.file-badge')).toHaveText('PDF');
+
+    await page.getByTitle('保存到项目文件夹').click();
+    await expect(page.locator('.statusbar')).toContainText(
+      /已保存到画布|已写入内容文件/,
+    );
+    const raw = await readFixtureFile(page, 'canvas.gnote.json');
+    const parsed = JSON.parse(raw as string);
+    expect(findCanvasNode(parsed, 'file')!.data.name).toBe('设计文档.pdf');
+  });
+});
+
+test.describe('领域模块', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openSampleProject(page);
+  });
+
+  test('关闭游戏研发模块后节点库不再列出角色卡，画布节点仍保留', async ({
+    page,
+  }) => {
+    const before = page.locator('.react-flow__node');
+    const count = await before.count();
+
+    await page.getByTitle('打开设置').click();
+    const moduleRow = page
+      .locator('.setting-module')
+      .filter({ hasText: '游戏研发' });
+    await moduleRow.locator('input').uncheck();
+    // 画布上本来就有游戏节点时，设置页会说明数据保留。
+    await expect(moduleRow.locator('input')).not.toBeChecked();
+    await page.getByTitle('关闭设置').click();
+
+    await expect(page.locator('.react-flow__node')).toHaveCount(count);
+    await page.getByTitle(/打开节点库/).first().click();
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^角色卡/ }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^文本/ }),
+    ).toHaveCount(1);
+
+    // 偏好会留在本机，刷新后仍然不显示。
+    await page.reload();
+    await page.getByTitle(/打开节点库/).first().click();
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^角色卡/ }),
+    ).toHaveCount(0);
+  });
+
+  test('全部启用后节点库恢复完整', async ({ page }) => {
+    await page.getByTitle('打开设置').click();
+    for (const name of ['游戏研发', '产品设计', '媒体预览', '自定义模组']) {
+      await page
+        .locator('.setting-module')
+        .filter({ hasText: name })
+        .locator('input')
+        .uncheck();
+    }
+    await page.getByRole('button', { name: '全部启用' }).click();
+    await page.getByTitle('关闭设置').click();
+
+    await page.getByTitle(/打开节点库/).first().click();
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^角色卡/ }),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^自定义模组/ }),
+    ).toHaveCount(1);
+  });
+});

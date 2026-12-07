@@ -232,6 +232,33 @@ const EN: Record<string, string> = {
     'No steps yet. Add one below or pick a template.',
   起始日期: 'Start date',
   网址链接: 'Web link',
+  关联引用: 'References',
+  引用了: 'Links to',
+  被引用: 'Linked from',
+  '打开「{name}」': 'Open “{name}”',
+  '找不到这个节点，可能已改名或删除':
+    'This node no longer exists — it may have been renamed or deleted.',
+  '正文里写 [[节点标题]] 就能建立引用，改标题后引用会跟着更新。':
+    'Write [[node title]] in the body to link nodes; references follow renames.',
+  文件附件: 'Attachment',
+  待办清单: 'Checklist',
+  日期倒计时: 'Countdown',
+  未选择文件: 'No file selected',
+  项目文件: 'Project file',
+  '把文件拖到节点上，或直接写文件名': 'Drop a file here, or type its name',
+  尚未关联文件: 'Not linked to a file',
+  '还没有条目，打开编辑器添加。': 'No items yet — open the editor to add some.',
+  未命名条目: 'Untitled item',
+  里程碑名称: 'Milestone name',
+  标记完成: 'Mark done',
+  '还有 {count} 天': '{count} days left',
+  '已过期 {count} 天': '{count} days overdue',
+  '引用项目里的 PDF、Word、表格等文件，不复制原件。':
+    'Reference PDFs, docs and sheets inside the project without copying them.',
+  '多条勾选任务，带完成进度，可当评审清单用。':
+    'Ticked tasks with progress, handy as a review checklist.',
+  '目标日期与剩余天数，临期会变色提醒。':
+    'Target date and days left, with a colour warning when it gets close.',
   游戏手记仓库: 'GameNote repository',
   本地优先的设计工作台: 'Local-first design workspace',
   未命名链接: 'Untitled link',

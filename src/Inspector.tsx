@@ -55,6 +55,10 @@ type InspectorProps = {
   onFileBacked?: (id: string, fileBacked: boolean | undefined) => void;
   sourcePath?: string;
   onReloadSource?: (id: string) => void;
+  /** 当前节点的引用（指向谁）与反向引用（谁指向它）。 */
+  outgoing?: { label: string; nodeId: string | null; alias?: string }[];
+  incoming?: { nodeId: string; label: string }[];
+  onOpenLinked?: (id: string) => void;
   onAi?: () => void;
   onOpenLevelEditor?: () => void;
   onOpenSceneEditor?: () => void;
@@ -297,6 +301,9 @@ export function Inspector({
   onFileBacked,
   sourcePath,
   onReloadSource,
+  outgoing = [],
+  incoming = [],
+  onOpenLinked,
   onAi,
   onOpenLevelEditor,
   onOpenSceneEditor,
@@ -905,6 +912,65 @@ export function Inspector({
                 <RefreshCw size={13} />
                 {t('重新读取源文件')}
               </button>
+            </div>
+          )}
+
+          {onOpenLinked && (outgoing.length > 0 || incoming.length > 0) && (
+            <div className="inspector-section">
+              <div className="inspector-label">
+                {t('关联引用')}
+                <span className="inspector-count">
+                  {outgoing.length + incoming.length}
+                </span>
+              </div>
+              {outgoing.length > 0 && (
+                <>
+                  <div className="inspector-sublabel">{t('引用了')}</div>
+                  <div className="link-chips">
+                    {outgoing.map((entry, index) => (
+                      <button
+                        key={`out-${entry.nodeId ?? entry.label}-${index}`}
+                        type="button"
+                        className={`link-chip ${
+                          entry.nodeId ? '' : 'is-missing'
+                        }`}
+                        disabled={!entry.nodeId}
+                        title={
+                          entry.nodeId
+                            ? t('打开「{name}」', { name: entry.label })
+                            : t('找不到这个节点，可能已改名或删除')
+                        }
+                        onClick={() =>
+                          entry.nodeId && onOpenLinked(entry.nodeId)
+                        }
+                      >
+                        {entry.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {incoming.length > 0 && (
+                <>
+                  <div className="inspector-sublabel">{t('被引用')}</div>
+                  <div className="link-chips">
+                    {incoming.map((entry) => (
+                      <button
+                        key={`in-${entry.nodeId}`}
+                        type="button"
+                        className="link-chip is-incoming"
+                        title={t('打开「{name}」', { name: entry.label })}
+                        onClick={() => onOpenLinked(entry.nodeId)}
+                      >
+                        {entry.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <p className="inspector-hint">
+                {t('正文里写 [[节点标题]] 就能建立引用，改标题后引用会跟着更新。')}
+              </p>
             </div>
           )}
 

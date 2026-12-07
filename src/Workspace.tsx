@@ -86,6 +86,20 @@ import {
   TOOL_SHORTCUTS,
 } from './node-catalog';
 import { NodeLibrary } from './NodeLibrary';
+import {
+  buildLinkIndex,
+  incomingLinks,
+  nodeTitle,
+  outgoingLinks,
+  rewriteReferences,
+} from './lib/links';
+import {
+  ALL_MODULE_IDS,
+  countDisabledNodes,
+  loadEnabledModules,
+  saveEnabledModules,
+  type ModuleId,
+} from './lib/domain-modules';
 import { PackNodeEditor } from './PackNodeEditor';
 import { NodePackProvider } from './node-pack-context';
 import { PackIcon } from './pack-icons';
@@ -951,6 +965,42 @@ function StatusBar({
   );
 }
 
+/** 可以把项目文件挂成「参考来源」但不吞掉内容的节点。 */
+const REF_ONLY_KINDS = new Set<string>([
+  'text',
+  'note',
+  'markdown',
+  'heading',
+  'comment',
+  'link',
+  'file',
+  'checklist',
+  'deadline',
+  'flow',
+  'dialogue',
+  'skilltree',
+  'worldmap',
+  'datatable',
+  'timeline',
+  'character',
+  'quest',
+  'item',
+  'userstory',
+  'api',
+  'testcase',
+  'custom',
+  'terrain',
+  'building',
+  'loop',
+  'relationship',
+  'architecture',
+  'statemachine',
+  'erd',
+  'userflow',
+  'componenttree',
+  'formula',
+]);
+
 const BOARD_WINDOW_TYPES = new Set([
   'flow',
   'dialogue',
@@ -1205,6 +1255,9 @@ export default function Workspace() {
     }
     return ['text', 'note', 'image', 'markdown', 'canvas'];
   });
+  const [enabledModules, setEnabledModules] = useState<ModuleId[]>(
+    loadEnabledModules,
+  );
   const pressingRef = useRef(false);
   const hydratingRef = useRef(new Set<string>());
   const clipboardRef = useRef<AppNode[]>([]);
@@ -3650,6 +3703,57 @@ export default function Workspace() {
     );
   }, [recentKinds]);
 
+  // 模块开关只保存偏好；画布内容永远不受影响。
+  useEffect(() => {
+    saveEnabledModules(enabledModules);
+  }, [enabledModules]);
+
+  const toggleModule = useCallback((moduleId: ModuleId) => {
+    setEnabledModules((current) =>
+      current.includes(moduleId)
+        ? current.filter((id) => id !== moduleId)
+        : ALL_MODULE_IDS.filter(
+            (id) => current.includes(id) || id === moduleId,
+          ),
+    );
+  }, []);
+
+  /** 项目里存在但当前模块被关掉的节点，用来提示「数据还在」。 */
+  // 引用索引只在节点集合变化时重建；正文改动也会触发，代价是 O(节点数)。
+  const linkIndex = useMemo(() => buildLinkIndex(nodes), [nodes]);
+  const selectedOutgoing = useMemo(
+    () => (selectedNode ? outgoingLinks(selectedNode, linkIndex, nodes) : []),
+    [selectedNode, linkIndex, nodes],
+  );
+  const selectedIncoming = useMemo(
+    () => (selectedNode ? incomingLinks(selectedNode.id, linkIndex, nodes) : []),
+    [selectedNode, linkIndex, nodes],
+  );
+
+  /** 从检查器的引用跳到目标节点：选中并把它移到视口中间。 */
+  const revealNode = useCallback(
+    (id: string) => {
+      const target = nodes.find((node) => node.id === id);
+      if (!target) return;
+      setNodes((current) =>
+        current.map((node) => ({ ...node, selected: node.id === id })),
+      );
+      setInspectorOpen(true);
+      void fitView({
+        nodes: [{ id }],
+        padding: '25%',
+        duration: 320,
+        maxZoom: 1.1,
+      });
+    },
+    [nodes, setNodes, fitView],
+  );
+
+  const disabledNodeCounts = useMemo(
+    () => countDisabledNodes(nodes, enabledModules),
+    [nodes, enabledModules],
+  );
+
   const chooseMode = useCallback(
     (next: EditMode) => {
       if (next === 'connect' && guardLayout()) return;
@@ -4291,16 +4395,28 @@ export default function Workspace() {
 
   const updateData = useCallback(
     (id: string, patch: Record<string, unknown>) => {
-      setNodes((current) =>
-        current.map((node) =>
-          node.id === id && node.draggable !== false
-            ? ({
-                ...node,
-                data: { ...node.data, ...patch },
-              } as AppNode)
-            : node,
-        ),
-      );
+      setNodes((current) => {
+        const target = current.find((node) => node.id === id);
+        if (!target || target.draggable === false) return current;
+
+        const nextTarget = {
+          ...target,
+          data: { ...target.data, ...patch },
+        } as AppNode;
+        const before = nodeTitle(target);
+        const after = nodeTitle(nextTarget);
+
+        const replaced = current.map((node) =>
+          node.id === id ? nextTarget : node,
+        );
+        // 改名就顺手把其它节点里的 [[旧标题]] 改成新标题，
+        // 引用因此不用用户自己找一遍。
+        if (before !== after && before.trim()) {
+          return rewriteReferences(replaced, [{ from: before, to: after }])
+            .nodes;
+        }
+        return replaced;
+      });
     },
     [setNodes],
   );
@@ -4884,6 +5000,34 @@ export default function Workspace() {
         }
       }
 
+      // 文件附件节点接受任意类型的项目文件，只记录引用，不复制内容。
+      if (dropNode?.type === 'file' && entry) {
+        updateData(dropNode.id, {
+          name: entry.name,
+          ref: { projectId: refProject?.id ?? '', path: entry.path },
+        });
+        showToast(t('已关联项目文件：{path}', { path: entry.path }));
+        return;
+      }
+
+      if (dropNode?.type === 'file') {
+        const dropped = files[0];
+        if (dropped) {
+          updateData(dropNode.id, {
+            name: dropped.name,
+            mime: dropped.type || undefined,
+            size: dropped.size,
+            ref: undefined,
+          });
+          showToast(
+            t('已记录文件名「{name}」；要建立真实引用，请把文件放进项目文件夹后从资源栏拖入', {
+              name: dropped.name,
+            }),
+          );
+          return;
+        }
+      }
+
       if (dropNode?.type === 'image') {
         const imageFile = files.find((file) =>
           file.type.startsWith('image/'),
@@ -4948,6 +5092,16 @@ export default function Workspace() {
           }
           return;
         }
+      }
+
+      // 把项目文件拖到已有节点上：只建立来源关联，不覆盖节点内容，
+      // 也不写回源文件。代码 / 文档文件因此可以挂在设计节点上做参考。
+      if (dropNode && entry && REF_ONLY_KINDS.has(dropNode.type ?? '')) {
+        updateData(dropNode.id, {
+          ref: { projectId: refProject?.id ?? '', path: entry.path },
+        });
+        showToast(t('已设为参考文件：{path}', { path: entry.path }));
+        return;
       }
 
       if (entry) {
@@ -7126,6 +7280,7 @@ export default function Workspace() {
           onPick={chooseTool}
           onPickPack={choosePackTool}
           onClose={() => setLibraryOpen(false)}
+          enabledModules={enabledModules}
         />
 
         <NodeLibrary
@@ -7138,6 +7293,7 @@ export default function Workspace() {
           onPick={pickNodeFromMenu}
           onPickPack={pickPackFromMenu}
           onClose={() => setNodeMenu(null)}
+          enabledModules={enabledModules}
         />
 
         {canvasPanelOpen && (
@@ -7585,6 +7741,9 @@ export default function Workspace() {
             onFileBacked={setNodeFileBacked}
             sourcePath={selectedNodeSource?.path}
             onReloadSource={(id) => void reloadNodeSource(id)}
+            outgoing={selectedOutgoing}
+            incoming={selectedIncoming}
+            onOpenLinked={revealNode}
             onAi={() => setAiOpen(true)}
             onOpenLevelEditor={() => {
               if (selectedNode) openEditorWindow(selectedNode.id);
@@ -7997,6 +8156,10 @@ export default function Workspace() {
           historyLoading={historyLoading}
           onRefreshHistory={() => void refreshHistorySnapshots()}
           onRestoreCanvasSnapshot={(name) => void restoreLatestSnapshot(name)}
+          enabledModules={enabledModules}
+          onToggleModule={toggleModule}
+          disabledNodeCounts={disabledNodeCounts}
+          onRestoreAllModules={() => setEnabledModules([...ALL_MODULE_IDS])}
         />
       )}
 

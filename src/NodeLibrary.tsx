@@ -3,7 +3,6 @@ import { Search, X } from 'lucide-react';
 import {
   NODE_BY_KIND,
   NODE_CATALOG,
-  NODE_CATEGORIES,
   type NodeCatalogItem,
 } from './node-catalog';
 import type { NodeKind } from './types';
@@ -12,8 +11,13 @@ import { useI18n } from './lib/i18n';
 import { packText } from './lib/node-packs';
 import { useNodePacks } from './node-pack-store';
 import { resolvePackIcon } from './lib/pack-icons';
+import {
+  DOMAIN_MODULES,
+  MODULE_KINDS,
+  type ModuleId,
+} from './lib/domain-modules';
 
-type Filter = (typeof NODE_CATEGORIES)[number]['id'] | 'packs';
+type Filter = ModuleId | 'all' | 'recent' | 'packs';
 
 type Props = {
   open: boolean;
@@ -23,6 +27,8 @@ type Props = {
   onPick: (kind: NodeKind) => void;
   onPickPack: (packId: string, kind: string) => void;
   onClose: () => void;
+  /** 已启用的领域模块；只影响这里列出什么，不影响画布上已有的节点。 */
+  enabledModules: ModuleId[];
   /** docked 是左侧常驻面板；popup 是右键在画布上弹出的快速新建面板。 */
   variant?: 'docked' | 'popup';
   position?: { x: number; y: number } | null;
@@ -36,6 +42,7 @@ export function NodeLibrary({
   onPick,
   onPickPack,
   onClose,
+  enabledModules,
   variant = 'docked',
   position,
 }: Props) {
@@ -44,18 +51,31 @@ export function NodeLibrary({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
+  // 节点库只看启用模块；禁用模块的节点仍在画布上正常显示，只是不再出现在这里。
+  const available = useMemo(() => {
+    const kinds = new Set(
+      enabledModules.flatMap((moduleId) => MODULE_KINDS[moduleId] ?? []),
+    );
+    return NODE_CATALOG.filter((item) => kinds.has(item.kind));
+  }, [enabledModules]);
+
   const items = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     const recent = recentKinds
       .map((kind) => NODE_BY_KIND.get(kind))
-      .filter((item): item is NodeCatalogItem => Boolean(item));
+      .filter((item): item is NodeCatalogItem => Boolean(item))
+      .filter((item) => available.some((entry) => entry.kind === item.kind));
 
     const source =
       filter === 'recent'
         ? recent
         : filter === 'all'
-          ? NODE_CATALOG
-          : NODE_CATALOG.filter((item) => item.category === filter);
+          ? available
+          : filter === 'packs'
+            ? []
+            : available.filter((item) =>
+                (MODULE_KINDS[filter] ?? []).includes(item.kind),
+              );
 
     if (!keyword) return source;
     return source.filter((item) =>
@@ -72,7 +92,7 @@ export function NodeLibrary({
         .toLowerCase()
         .includes(keyword),
     );
-  }, [filter, query, recentKinds, t]);
+  }, [available, filter, query, recentKinds, t]);
 
   const packItems = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -105,13 +125,20 @@ export function NodeLibrary({
     ).filter((item) => !keyword || item.search.includes(keyword));
   }, [lang, packs, query, t]);
 
-  const tabs = useMemo(
-    () =>
-      packs.length > 0
-        ? [...NODE_CATEGORIES, { id: 'packs' as const, label: '节点包' }]
-        : NODE_CATEGORIES,
-    [packs.length],
-  );
+  // 只给真正有节点的模块一个标签页，避免点进去是空的。
+  const tabs = useMemo<{ id: Filter; label: string }[]>(() => {
+    const modules = DOMAIN_MODULES.filter(
+      (module) => MODULE_KINDS[module.id].length > 0,
+    ).map((module) => ({ id: module.id as Filter, label: module.name }));
+    const base: { id: Filter; label: string }[] = [
+      { id: 'all', label: '全部' },
+      { id: 'recent', label: '最近' },
+      ...modules,
+    ];
+    return packs.length > 0
+      ? [...base, { id: 'packs', label: '节点包' }]
+      : base;
+  }, [packs.length]);
 
   const visiblePackItems =
     filter === 'all' || filter === 'packs' ? packItems : [];
@@ -137,7 +164,7 @@ export function NodeLibrary({
         <div>
           <strong>{popup ? t('新建节点') : t('节点库')}</strong>
           <span>
-            {NODE_CATALOG.length + packItems.length} {t('种节点')}
+            {available.length + packItems.length} {t('种节点')}
           </span>
         </div>
         <button
