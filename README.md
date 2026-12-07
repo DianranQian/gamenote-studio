@@ -103,21 +103,21 @@ npm run desktop:build
 
 Linux artifacts land in `release/`:
 
-- `GameNote-Studio-0.1.5-x86_64.AppImage`: single file, run directly.
-- `GameNote-Studio-0.1.5-amd64.deb`: Debian / Ubuntu installer.
+- `GameNote-Studio-0.1.6-x86_64.AppImage`: single file, run directly.
+- `GameNote-Studio-0.1.6-amd64.deb`: Debian / Ubuntu installer.
 - `linux-unpacked/gamenote-studio`: unpacked directory build for debugging.
 
 AppImage needs the executable bit on first run:
 
 ```bash
-chmod +x release/GameNote-Studio-0.1.5-x86_64.AppImage
-./release/GameNote-Studio-0.1.5-x86_64.AppImage
+chmod +x release/GameNote-Studio-0.1.6-x86_64.AppImage
+./release/GameNote-Studio-0.1.6-x86_64.AppImage
 ```
 
 Without FUSE:
 
 ```bash
-./release/GameNote-Studio-0.1.5-x86_64.AppImage --appimage-extract-and-run
+./release/GameNote-Studio-0.1.6-x86_64.AppImage --appimage-extract-and-run
 ```
 
 ### Windows
@@ -138,8 +138,8 @@ npm run desktop:build:win
 
 Artifacts:
 
-- `GameNote-Studio-Setup-0.1.5-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
-- `GameNote-Studio-0.1.5-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
+- `GameNote-Studio-Setup-0.1.6-x64.exe`: installer with install directory and desktop / Start menu shortcuts.
+- `GameNote-Studio-0.1.6-x64.zip`: portable build; unzip and run `GameNoteStudio.exe`.
 
 The installers are not code-signed yet, so Windows may show “Windows protected your PC”. Choose More info → Run anyway.
 

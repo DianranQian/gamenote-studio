@@ -36,7 +36,9 @@ test.describe('节点包基础', () => {
       `${JSON.stringify(canvas, null, 2)}\n`,
     );
 
-    await page.getByTitle('MCP 协作').click();
+    // MCP 入口收在顶栏「更多」菜单里。
+    await page.getByTitle('更多').click();
+    await page.getByRole('button', { name: 'MCP 协作' }).click();
     await expect(page.locator('.mcp-panel')).toBeVisible();
     await page.getByRole('button', { name: '从磁盘载入' }).click();
 

@@ -105,21 +105,21 @@ npm run desktop:build
 
 Linux 产物在 `release/`：
 
-- `GameNote-Studio-0.1.5-x86_64.AppImage`：单文件，直接运行。
-- `GameNote-Studio-0.1.5-amd64.deb`：Debian / Ubuntu 安装包。
+- `GameNote-Studio-0.1.6-x86_64.AppImage`：单文件，直接运行。
+- `GameNote-Studio-0.1.6-amd64.deb`：Debian / Ubuntu 安装包。
 - `linux-unpacked/gamenote-studio`：免安装的目录版，适合快速排查。
 
 AppImage 第一次运行前需要加执行权限：
 
 ```bash
-chmod +x release/GameNote-Studio-0.1.5-x86_64.AppImage
-./release/GameNote-Studio-0.1.5-x86_64.AppImage
+chmod +x release/GameNote-Studio-0.1.6-x86_64.AppImage
+./release/GameNote-Studio-0.1.6-x86_64.AppImage
 ```
 
 如果系统没有 FUSE，可以用：
 
 ```bash
-./release/GameNote-Studio-0.1.5-x86_64.AppImage --appimage-extract-and-run
+./release/GameNote-Studio-0.1.6-x86_64.AppImage --appimage-extract-and-run
 ```
 
 ### Windows
@@ -140,8 +140,8 @@ npm run desktop:build:win
 
 产物：
 
-- `GameNote-Studio-Setup-0.1.5-x64.exe`：安装版，可以改安装目录，创建桌面和开始菜单快捷方式。
-- `GameNote-Studio-0.1.5-x64.zip`：免安装版，解压后运行 `GameNoteStudio.exe`。
+- `GameNote-Studio-Setup-0.1.6-x64.exe`：安装版，可以改安装目录，创建桌面和开始菜单快捷方式。
+- `GameNote-Studio-0.1.6-x64.zip`：免安装版，解压后运行 `GameNoteStudio.exe`。
 
 安装包目前没有代码签名，Windows 第一次运行可能提示“Windows 已保护你的电脑”。点“更多信息”→“仍要运行”即可。
 

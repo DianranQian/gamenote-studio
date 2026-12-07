@@ -103,6 +103,8 @@ export async function seedFixture(
   await page.evaluate(
     async ({ folder, entries }) => {
       const root = await navigator.storage.getDirectory();
+      // OPFS 在同一浏览器的用例之间会残留：先清空，保证每条用例从干净工程开始。
+      await root.removeEntry(folder, { recursive: true }).catch(() => undefined);
       const project = await root.getDirectoryHandle(folder, { create: true });
       for (const [relative, payload] of Object.entries(entries)) {
         const parts = relative.split('/');

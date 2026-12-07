@@ -220,7 +220,6 @@ export const TextNodeView = memo(function TextNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title={t('拖动移动 · 双击打开编辑器')}
       >
         <div className="node-read-title">{data.title || t('未命名文本')}</div>
         <div className="node-read-body">{data.body || t('双击编辑…')}</div>
@@ -885,7 +884,6 @@ export const NoteNodeView = memo(function NoteNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title={t('拖动移动 · 双击打开编辑器')}
       >
         <div className="note-read-text">{data.text || t('双击写点什么…')}</div>
       </div>
@@ -2170,7 +2168,6 @@ export const MarkdownNodeView = memo(function MarkdownNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title={t('拖动移动 · 双击打开编辑器')}
         dangerouslySetInnerHTML={{ __html: renderMarkdown(data.source) }}
       />
       <Handle type="source" position={Position.Right} className="port" />
@@ -3079,7 +3076,6 @@ export const Level2DNodeView = memo(function Level2DNodeView({
           event.stopPropagation();
           openEditor(id);
         }}
-        title={t('拖动移动 · 双击打开编辑器')}
       >
         <canvas ref={canvasRef} />
       </div>
@@ -3178,7 +3174,6 @@ const PackNodeView = memo(function PackNodeView({
         event.stopPropagation();
         openEditor(id);
       }}
-      title={t('拖动移动 · 双击打开编辑器')}
     >
       <NodeResizer
         minWidth={240}
@@ -3239,7 +3234,6 @@ const GlossaryNodeView = memo(function GlossaryNodeView({
         event.stopPropagation();
         openEditor(id);
       }}
-      title={t('拖动移动 · 双击打开编辑器')}
     >
       <NodeResizer
         minWidth={260}
@@ -3285,7 +3279,6 @@ const StoryboardNodeView = memo(function StoryboardNodeView({
         event.stopPropagation();
         openEditor(id);
       }}
-      title={t('拖动移动 · 双击打开编辑器')}
     >
       <NodeResizer
         minWidth={260}

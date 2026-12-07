@@ -28,10 +28,8 @@ export async function openSampleProject(page: Page): Promise<void> {
   await seedFixture(page);
   await page.reload();
 
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: '项目管理' })
-    .click();
+  // 顶栏项目按钮：窄窗口下文字会隐藏，按 title 找最稳。
+  await page.getByRole('banner').getByTitle(/^项目管理/).click();
   await page.getByRole('button', { name: '接入示例文件夹' }).click();
   await expect(page.locator('.manager-backdrop')).toHaveCount(0);
 

@@ -12,13 +12,9 @@ test.describe('资源库文件操作', () => {
     }
   });
 
-  /** 展开一个根级文件夹并返回它的行。 */
+  /** 根级文件夹默认就是展开的，这里只取到它的行。 */
   async function folder(page: import('@playwright/test').Page, name: string) {
-    const row = page.locator('.asset-row.folder', { hasText: name }).first();
-    if ((await row.getAttribute('title')) && !(await row.locator('svg').first().getAttribute('data-open'))) {
-      await row.click();
-    }
-    return row;
+    return page.locator('.asset-row.folder', { hasText: name }).first();
   }
 
   test('改名后磁盘路径跟着变，旧文件消失', async ({ page }) => {

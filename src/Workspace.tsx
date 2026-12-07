@@ -63,7 +63,6 @@ import {
   RefreshCw,
   Save,
   SendToBack,
-  Settings2,
   SlidersHorizontal,
   Sparkles,
   Trash2,
@@ -6919,17 +6918,6 @@ export default function Workspace() {
           <Redo2 size={16} />
         </button>
         <span className="topbar-divider" />
-        <button
-          className={`icon-button ${layoutLocked ? 'active' : ''}`}
-          onClick={toggleLayoutLock}
-          title={
-            layoutLocked
-              ? t('布局已锁定：节点位置固定，点击解锁')
-              : t('锁定布局：固定所有节点的位置与尺寸')
-          }
-        >
-          {layoutLocked ? <Lock size={16} /> : <Unlock size={16} />}
-        </button>
         <span className="topbar-divider" />
         <div className="mind-menu">
           <button
@@ -7133,12 +7121,61 @@ export default function Workspace() {
           {moreMenuOpen && (
             <div className="more-popover">
               <button
+                className={`more-item ${layoutLocked ? 'active' : ''}`}
+                onClick={toggleLayoutLock}
+              >
+                {layoutLocked ? <Lock size={14} /> : <Unlock size={14} />}
+                {layoutLocked ? t('解锁布局') : t('锁定布局')}
+              </button>
+              <button
                 className={`more-item ${showIndex ? 'active' : ''}`}
                 onClick={() => setShowIndex((value) => !value)}
               >
                 <ListOrdered size={14} />
                 {showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
               </button>
+              <div className="more-section">
+                <header>
+                  <FileJson size={13} />
+                  <strong>{t('数据')}</strong>
+                </header>
+                <button
+                  className={`more-item ${contentFilesEnabled ? 'active' : ''}`}
+                  onClick={toggleContentFiles}
+                >
+                  <FileJson size={14} />
+                  {t('节点内容文件化')}
+                  <em className="more-item-state">
+                    {contentFilesEnabled ? t('开') : t('关')}
+                  </em>
+                </button>
+                <button
+                  className="more-item is-danger"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    clearCanvas();
+                  }}
+                >
+                  <Trash2 size={14} />
+                  {t('清空当前画布')}
+                </button>
+              </div>
+              <div className="more-section">
+                <header>
+                  <Cable size={13} />
+                  <strong>{t('协作')}</strong>
+                </header>
+                <button
+                  className={`more-item ${mcpOpen ? 'active' : ''}`}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setMcpOpen((value) => !value);
+                  }}
+                >
+                  <Cable size={14} />
+                  {t('MCP 协作')}
+                </button>
+              </div>
               <div className="more-section">
                 <header>
                   <EyeOff size={13} />
@@ -7207,23 +7244,6 @@ export default function Workspace() {
           <FolderOpen size={15} />
           <span className="button-label">{t('资源')}</span>
         </button>
-        <button
-          className="ghost-button new-project-button"
-          onClick={openCreateProject}
-          disabled={projectBusy}
-          title={t('新建一个设计项目（在你选择的文件夹里创建子目录）')}
-        >
-          <FolderPlus size={14} />
-          <span className="button-label">{t('新建项目')}</span>
-        </button>
-        <button
-          className="ghost-button"
-          onClick={() => setManagerOpen(true)}
-          title={t('项目管理')}
-        >
-          <Settings2 size={14} />
-          <span className="button-label">{t('管理')}</span>
-        </button>
         <span className="topbar-divider" />
         <button
           className="ghost-button new-canvas-button"
@@ -7250,27 +7270,9 @@ export default function Workspace() {
           <span className="button-label">{t('生成画布')}</span>
         </button>
         <span className="topbar-divider" />
-        <button
-          className={`ghost-button content-file-button ${
-            contentFilesEnabled ? 'active' : ''
-          }`}
-          onClick={toggleContentFiles}
-          title={
-            contentFilesEnabled
-              ? t('节点内容文件化：开启，保存时写入 nodes/')
-              : t('节点内容文件化：关闭，内容内联在画布 JSON')
-          }
-        >
-          <FileJson size={14} />
-          <span className="button-label">{t('文件化')}</span>
-        </button>
         <button className="ghost-button" onClick={saveNow} title={t('保存到项目文件夹')}>
           <Save size={14} />
           <span className="button-label">{t('保存')}</span>
-        </button>
-        <button className="ghost-button" onClick={clearCanvas} title={t('清空当前画布')}>
-          <Trash2 size={14} />
-          <span className="button-label">{t('清空')}</span>
         </button>
         <button
           className={`ghost-button export-button ${exportOpen ? 'active' : ''}`}
@@ -7288,13 +7290,6 @@ export default function Workspace() {
         >
           <SlidersHorizontal size={14} />
           <span className="button-label">{t('设置')}</span>
-        </button>
-        <button
-          className={`icon-button ${mcpOpen ? 'active' : ''}`}
-          onClick={() => setMcpOpen((value) => !value)}
-          title={t('MCP 协作')}
-        >
-          <Cable size={16} />
         </button>
         <button
           className={`icon-button ${aiOpen ? 'active' : ''}`}
