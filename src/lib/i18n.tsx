@@ -234,6 +234,7 @@ const EN: Record<string, string> = {
   网址链接: 'Web link',
   关系图谱: 'Relationship graph',
   关闭关系图谱: 'Close relationship graph',
+  恢复到自适应大小: 'Fit to panel',
   '当前画布的引用与连线，孤立节点也会显示出来。':
     'References and connections in this canvas, including orphan nodes.',
   未知模块: 'Unknown module',

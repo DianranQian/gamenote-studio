@@ -112,6 +112,36 @@ test.describe('README 截图', () => {
     await shot(page, 'structured-editor');
   });
 
+  test('关系图谱', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openThemed(page, 'paper');
+    await page.getByTitle('关系图谱').click();
+    await expect(
+      page.getByRole('dialog', { name: '关系图谱' }),
+    ).toBeVisible();
+    await shot(page, 'graph-panel');
+  });
+
+  test('领域模块设置', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openThemed(page, 'paper');
+    await page.getByTitle('打开设置').click();
+    await expect(page.locator('.setting-module-list')).toBeVisible();
+    // 滚到「领域模块」这一段，让标题、五个开关和底部说明一起入镜。
+    await page.evaluate(() => {
+      const body = document.querySelector('.settings-body');
+      const section = document.querySelector('.setting-module-list')
+        ?.closest('.setting-section');
+      if (body && section) {
+        const delta =
+          (section as HTMLElement).getBoundingClientRect().top -
+          body.getBoundingClientRect().top;
+        body.scrollTop += delta - 12;
+      }
+    });
+    await shot(page, 'domain-modules');
+  });
+
   test('项目管理', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await openThemed(page, 'paper');

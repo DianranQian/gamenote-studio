@@ -57,16 +57,18 @@ export function layoutGraph(
 
   const cx = width / 2;
   const cy = height / 2;
-  const radius = Math.max(80, Math.min(width, height) / 2 - 90);
+  // 用椭圆而不是正圆：面板通常是宽的，正圆会把左右两侧空出来。
+  const rx = Math.max(80, width / 2 - 110);
+  const ry = Math.max(60, height / 2 - 70);
   const positions = new Map<string, { x: number; y: number }>();
 
   nodeInputs.forEach((node, index) => {
     const angle = (index / count) * Math.PI * 2 - Math.PI / 2;
-    // 两圈错开，避免节点全部压在一个环上。
-    const ring = index % 2 === 0 ? radius : radius * 0.62;
+    // 外圈 + 内圈错开，避免节点全挤在一个环上。
+    const ring = index % 2 === 0 ? 1 : 0.6;
     positions.set(node.id, {
-      x: cx + Math.cos(angle) * ring,
-      y: cy + Math.sin(angle) * ring,
+      x: cx + Math.cos(angle) * rx * ring,
+      y: cy + Math.sin(angle) * ry * ring,
     });
   });
 
@@ -93,7 +95,8 @@ export function layoutGraph(
           sumX += other.x;
           sumY += other.y;
         }
-        const pull = 0.28 / (step + 1);
+        // 收敛要轻：太重会把所有节点压成一团，标签互相遮挡。
+        const pull = 0.16 / (step + 1);
         positions.set(node.id, {
           x: point.x + (sumX / linked.length - point.x) * pull,
           y: point.y + (sumY / linked.length - point.y) * pull,
@@ -101,6 +104,13 @@ export function layoutGraph(
       }
     }
   }
+
+  // 标签重叠比留白更影响可读性：按固定顺序做几次推开，
+  // 不引入随机数，保证同样输入得到同样的形状。
+  separatePositions(positions, nodeInputs.map((node) => node.id), {
+    width,
+    height,
+  });
 
   const degree = new Map<string, number>();
   for (const edge of edges) {
@@ -116,6 +126,52 @@ export function layoutGraph(
     edges,
     isolated: nodeInputs.filter((node) => !degree.get(node.id)).length,
   };
+}
+
+/** 节点标签的估算尺寸，用于去重叠；比实际标签略大，留出呼吸空间。 */
+const LABEL_W = 124;
+const LABEL_H = 30;
+
+function separatePositions(
+  positions: Map<string, { x: number; y: number }>,
+  order: string[],
+  bounds: { width: number; height: number },
+): void {
+  const passes = 12;
+  for (let pass = 0; pass < passes; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < order.length; i += 1) {
+      for (let j = i + 1; j < order.length; j += 1) {
+        const a = positions.get(order[i])!;
+        const b = positions.get(order[j])!;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const overlapX = LABEL_W - Math.abs(dx);
+        const overlapY = LABEL_H - Math.abs(dy);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+
+        // 沿重叠更小的轴推开，位移更自然，也不会把节点甩到屏幕外。
+        if (overlapX < overlapY) {
+          const push = (dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx)) *
+            (overlapX / 2 + 2);
+          a.x -= push;
+          b.x += push;
+        } else {
+          const push = (dy === 0 ? 1 : Math.sign(dy)) * (overlapY / 2 + 2);
+          a.y -= push;
+          b.y += push;
+        }
+        moved = true;
+      }
+    }
+    // 推开后钳回可视区域，避免节点被挤出面板。
+    for (const id of order) {
+      const point = positions.get(id)!;
+      point.x = Math.min(Math.max(point.x, 70), bounds.width - 70);
+      point.y = Math.min(Math.max(point.y, 30), bounds.height - 30);
+    }
+    if (!moved) break;
+  }
 }
 
 /** 按模块分组着色；未知模块用中性灰，不伪装成某个领域。 */

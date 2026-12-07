@@ -1630,6 +1630,22 @@ html[data-theme='dark'] .comment-node {
   font-size: 9px;
 }
 
+.graph-zoom-value {
+  min-width: 40px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-zoom-value:hover {
+  background: var(--surface-3);
+  color: var(--ink-soft);
+}
+
 .graph-stage {
   position: relative;
   flex: 1;
@@ -14957,15 +14973,15 @@ html[data-theme='dark'] .export-preview {
 .setting-module-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .setting-module {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 11px;
+  padding: 6px 11px;
   border: 1.5px solid var(--line);
   border-radius: 10px;
   background: var(--surface-1);
@@ -15005,8 +15021,8 @@ html[data-theme='dark'] .export-preview {
 
 .setting-module-copy small {
   color: var(--ink-faint);
-  font-size: 9px;
-  line-height: 1.5;
+  font-size: 8.5px;
+  line-height: 1.35;
 }
 
 .setting-module-kept {

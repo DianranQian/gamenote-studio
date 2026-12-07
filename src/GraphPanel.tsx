@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Network, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useI18n } from './lib/i18n';
 import {
@@ -7,6 +7,7 @@ import {
   type GraphEdgeInput,
   type GraphNodeInput,
 } from './lib/graph-layout';
+import { DOMAIN_MODULES } from './lib/domain-modules';
 
 export type GraphPanelProps = {
   nodes: GraphNodeInput[];
@@ -16,15 +17,36 @@ export type GraphPanelProps = {
   onClose: () => void;
 };
 
-const WORLD_W = 1600;
-const WORLD_H = 1000;
-
 export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProps) {
   const { t } = useI18n();
-  const [zoom, setZoom] = useState(0.6);
+  // null 表示「自动贴合面板」，用户按过缩放键后才变成固定倍数。
+  const [zoomOverride, setZoomOverride] = useState<number | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('all');
   const frameRef = useRef<HTMLDivElement>(null);
+  // 舞台有多大就画多大，别让图缩在一个角落里或者被裁掉。
+  const [stage, setStage] = useState({ width: 900, height: 480 });
+
+  useEffect(() => {
+    const element = frameRef.current;
+    if (!element) return;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      if (width > 120 && height > 120) {
+        setStage({ width, height });
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const moduleName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const module of DOMAIN_MODULES) map.set(module.id, module.name);
+    return map;
+  }, []);
 
   const modules = useMemo(() => {
     const seen = new Map<string, number>();
@@ -52,14 +74,27 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
   );
 
   const layout = useMemo(
-    () => layoutGraph(visibleNodes, visibleEdges, { width: WORLD_W, height: WORLD_H }),
-    [visibleNodes, visibleEdges],
+    () => layoutGraph(visibleNodes, visibleEdges, stage),
+    [visibleNodes, visibleEdges, stage],
   );
 
   const byId = useMemo(
     () => new Map(layout.nodes.map((node) => [node.id, node])),
     [layout.nodes],
   );
+
+  /** 让图刚好填满舞台：节点少就放大，节点多就缩小，但不超过 1.4 倍。 */
+  const fitZoom = useMemo(() => {
+    if (layout.nodes.length === 0) return 1;
+    const xs = layout.nodes.map((node) => node.x);
+    const ys = layout.nodes.map((node) => node.y);
+    const spanX = Math.max(...xs) - Math.min(...xs) + 160;
+    const spanY = Math.max(...ys) - Math.min(...ys) + 80;
+    const fit = Math.min(stage.width / spanX, stage.height / spanY);
+    return Math.max(0.45, Math.min(1.4, fit));
+  }, [layout.nodes, stage]);
+
+  const zoom = zoomOverride ?? fitZoom;
 
   /** 悬停时高亮相连的连线，其余淡出。 */
   const neighbours = useMemo(() => {
@@ -103,7 +138,10 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
           <div className="graph-filters">
             <button
               className={`graph-filter ${filter === 'all' ? 'active' : ''}`}
-              onClick={() => setFilter('all')}
+              onClick={() => {
+                setFilter('all');
+                setZoomOverride(null);
+              }}
             >
               {t('全部')}
               <em>{nodes.length}</em>
@@ -112,10 +150,13 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
               <button
                 key={moduleId || 'none'}
                 className={`graph-filter ${filter === moduleId ? 'active' : ''}`}
-                onClick={() => setFilter(moduleId)}
+                onClick={() => {
+                  setFilter(moduleId);
+                  setZoomOverride(null);
+                }}
               >
                 <i style={{ background: moduleColor(moduleId) }} />
-                {moduleId || t('未知模块')}
+                {moduleName.get(moduleId) ?? t('未知模块')}
                 <em>{count}</em>
               </button>
             ))}
@@ -124,15 +165,25 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
             <button
               className="icon-button"
               title={t('缩小')}
-              onClick={() => setZoom((value) => Math.max(0.25, value - 0.1))}
+              onClick={() =>
+                setZoomOverride(Math.max(0.25, zoom - 0.15))
+              }
             >
               <ZoomOut size={14} />
             </button>
-            <span>{Math.round(zoom * 100)}%</span>
+            <button
+              className="graph-zoom-value"
+              title={t('恢复到自适应大小')}
+              onClick={() => setZoomOverride(null)}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
             <button
               className="icon-button"
               title={t('放大')}
-              onClick={() => setZoom((value) => Math.min(1.6, value + 0.1))}
+              onClick={() =>
+                setZoomOverride(Math.min(2, zoom + 0.15))
+              }
             >
               <ZoomIn size={14} />
             </button>
@@ -148,15 +199,15 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
             <div
               className="graph-world"
               style={{
-                width: WORLD_W,
-                height: WORLD_H,
+                width: stage.width,
+                height: stage.height,
                 transform: `translate(-50%, -50%) scale(${zoom})`,
               }}
             >
               <svg
                 className="graph-edges"
-                width={WORLD_W}
-                height={WORLD_H}
+                width={stage.width}
+                height={stage.height}
                 aria-hidden
               >
                 {layout.edges.map((edge, index) => {
