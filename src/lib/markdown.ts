@@ -128,10 +128,23 @@ export function renderMarkdown(source: string): string {
   text = text.replace(/^## (.*)$/gm, '<h2>$1</h2>');
   text = text.replace(/^# (.*)$/gm, '<h1>$1</h1>');
   text = text.replace(/^&gt; (.*)$/gm, '<blockquote>$1</blockquote>');
+  text = text.replace(/^\s*---\s*$/gm, '<hr/>');
 
   text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+  // 图片必须在链接之前处理，否则 ![]() 会被拆成 ! 加一个链接。
+  text = text.replace(
+    /!\[([^\]]*)\]\(([^)\s]+)\)/g,
+    (match, alt: string, src: string) => {
+      const safe = /^(https?:|data:image\/|blob:|\/|\.\/)/i.test(src)
+        ? src
+        : '';
+      if (!safe) return match;
+      return `<img src="${safe}" alt="${alt}" loading="lazy" />`;
+    },
+  );
 
   text = text.replace(
     /\[([^\]]+)\]\(([^)]+)\)/g,
@@ -155,7 +168,7 @@ export function renderMarkdown(source: string): string {
       if (!trimmed) return '';
       // 单独成段的块级公式不要再包一层段落。
       if (/^\uE000MATHD/.test(trimmed)) return trimmed;
-      if (/^<(h[1-6]|ul|pre|blockquote|table)/.test(trimmed)) return trimmed;
+      if (/^<(h[1-6]|ul|pre|blockquote|table|hr)/.test(trimmed)) return trimmed;
       return `<p>${trimmed.replace(/\n/g, '<br/>')}</p>`;
     })
     .join('');

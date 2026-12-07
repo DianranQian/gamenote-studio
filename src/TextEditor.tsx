@@ -8,6 +8,8 @@ import {
   FolderOpen,
   Italic,
   Link2,
+  Minus,
+  Clock,
   List,
   Pencil,
   Quote,
@@ -81,6 +83,7 @@ export function TextEditor({
   const isNote = node.type === 'note';
   const isMarkdown = node.type === 'markdown';
   const isKnowledge = node.type === 'knowledge';
+  const isSession = node.type === 'session';
   const isScript = node.type === 'script';
   const [sideMode, setSideMode] = useState<'edit' | 'split'>('split');
   const ref = (node.data as { ref?: { path: string } }).ref;
@@ -312,6 +315,21 @@ export function TextEditor({
     });
   };
 
+  /** 把粘贴 / 拖入的图片写成 Markdown 内嵌图，离线也能显示。 */
+  const insertImage = (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      window.alert(t('图片请小于 2 MB'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const name = file.name?.replace(/\.[^.]+$/, '') || t('图片');
+      insertAtCaret(`\n![${name}](${reader.result})\n`);
+    };
+    reader.readAsDataURL(file);
+  };
+
   /** 给选区加 Markdown 包裹（粗体、斜体）。 */
   const wrapSelection = (before: string, after = '', placeholder = '') => {
     const area = areaRef.current;
@@ -515,6 +533,31 @@ export function TextEditor({
             >
               <Wand2 size={14} />
             </button>
+            {isSession && (
+              <>
+                <button
+                  type="button"
+                  title={t('插入时间戳')}
+                  onClick={() =>
+                    insertAtCaret(
+                      `\n- **${new Date().toLocaleTimeString('zh-CN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}** `,
+                    )
+                  }
+                >
+                  <Clock size={14} />
+                </button>
+                <button
+                  type="button"
+                  title={t('插入分割线')}
+                  onClick={() => insertAtCaret('\n\n---\n\n')}
+                >
+                  <Minus size={14} />
+                </button>
+              </>
+            )}
             <span className="writing-toolbar-hint">
               {t('Markdown 语法 · 纯文本保存')}
             </span>
@@ -578,7 +621,7 @@ export function TextEditor({
             </div>
           )}
 
-          {isKnowledge && (
+          {(isKnowledge || isSession) && (
             <div className="writing-toolbar knowledge-toolbar">
               <span className="writing-toolbar-hint">
                 {t('Markdown 预览 · 支持代码块与 $公式$')}
@@ -630,7 +673,9 @@ export function TextEditor({
 
           <div
             className={`writing-work ${
-              (isScript || isKnowledge) && sideMode === 'split' ? 'is-split' : ''
+              (isScript || isKnowledge || isSession) && sideMode === 'split'
+                ? 'is-split'
+                : ''
             }`}
           >
           <textarea
@@ -645,6 +690,29 @@ export function TextEditor({
             onClick={(event) =>
               detectRef(draft.body, event.currentTarget.selectionStart)
             }
+            onPaste={(event) => {
+              const file = [...event.clipboardData.files].find((item) =>
+                item.type.startsWith('image/'),
+              );
+              if (file) {
+                event.preventDefault();
+                insertImage(file);
+              }
+            }}
+            onDrop={(event) => {
+              const file = [...event.dataTransfer.files].find((item) =>
+                item.type.startsWith('image/'),
+              );
+              if (file) {
+                event.preventDefault();
+                insertImage(file);
+              }
+            }}
+            onDragOver={(event) => {
+              if ([...event.dataTransfer.items].some((item) => item.kind === 'file')) {
+                event.preventDefault();
+              }
+            }}
             onKeyDown={(event) => {
               // 剧本模式：回车按当前行的元素类型跳到下一行。
               if (
@@ -697,7 +765,7 @@ export function TextEditor({
               }
             }}
           />
-          {isKnowledge && sideMode === 'split' && (
+          {(isKnowledge || isSession) && sideMode === 'split' && (
             <div
               className="editor-preview md-preview knowledge-preview"
               aria-label={t('Markdown 预览')}

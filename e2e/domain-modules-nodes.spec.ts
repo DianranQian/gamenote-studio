@@ -682,6 +682,43 @@ test.describe('领域模块的节点与编辑器', () => {
     );
   });
 
+  test('团务记录：Markdown 预览、时间戳、分割线与粘贴图片', async ({ page }) => {
+    await placeNode(page, /^团务记录/, 0);
+    await page.locator('.react-flow__node-session').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '团务记录编辑器' });
+    const area = editor.locator('.writing-area');
+    const preview = editor.locator('.knowledge-preview');
+    await expect(preview).toBeVisible();
+
+    // 时间戳与分割线。
+    await editor.getByTitle('插入时间戳').click();
+    await expect(area).toHaveValue(/- \*\*\d{2}:\d{2}\*\*/);
+    await editor.getByTitle('插入分割线').click();
+    await expect(area).toHaveValue(/---/);
+    await expect(preview.locator('hr')).toHaveCount(1);
+
+    // Markdown 标题与列表。
+    await area.fill('# 第 3 次团\n\n- 找到货单');
+    await expect(preview.locator('h1')).toHaveText('第 3 次团');
+    await expect(preview.locator('li')).toContainText('找到货单');
+
+    // 粘贴图片：构造一个带 clipboardData 的 paste 事件。
+    await page.evaluate(() => {
+      const base64 =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const file = new File([bytes], 'shot.png', { type: 'image/png' });
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      const target = document.querySelector('.writing-area')!;
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: transfer });
+      target.dispatchEvent(event);
+    });
+    await expect(area).toHaveValue(/!\[shot\]\(data:image\/png;base64,/);
+    await expect(preview.locator('img')).toHaveCount(1);
+  });
+
   test('问题卡是可翻转的问答卡，掌握程度一键切换', async ({ page }) => {
     await placeNode(page, /^问题卡/, 0);
     const node = page.locator('.react-flow__node-question').last();
