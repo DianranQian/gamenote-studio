@@ -19022,3 +19022,140 @@ html[data-theme='dark'] .export-preview {
   align-items: center;
   gap: 4px;
 }
+
+/* 待办清单：优先级 / 日期 / 缩进 / 批量编辑 ------------------------------ */
+
+.checklist-row.depth-1 {
+  margin-left: 14px;
+}
+
+.checklist-row.depth-2 {
+  margin-left: 28px;
+}
+
+.checklist-row.is-dragging {
+  opacity: 0.45;
+}
+
+.checklist-grip {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: 8px;
+  letter-spacing: -1px;
+  cursor: grab;
+  opacity: 0;
+}
+
+.checklist-row:hover .checklist-grip {
+  opacity: 0.8;
+}
+
+.checklist-priority {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--line-strong);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.checklist-priority.is-high {
+  color: #c25d58;
+}
+
+.checklist-priority.is-medium {
+  color: #e2a94a;
+}
+
+.checklist-priority.is-low {
+  color: #7fa9b8;
+}
+
+.checklist-due {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 3px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 8px;
+}
+
+.checklist-due:hover {
+  background: var(--surface-3);
+}
+
+.checklist-due.is-overdue {
+  background: rgba(194, 93, 88, 0.12);
+  color: #c25d58;
+}
+
+.checklist-date {
+  flex: none;
+  width: 96px;
+  height: 18px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 8px;
+}
+
+.inspector-bulk {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  resize: vertical;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.inspector-bulk:focus {
+  border-color: var(--accent);
+}
+
+.inspector-bulk-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.inspector-bulk-actions .ghost-button,
+.inspector-bulk-actions .primary-button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  font-size: 9.5px;
+}
+
+.inspector-storage-mode {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.inspector-storage-mode em {
+  color: var(--ink-faint);
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  font-style: normal;
+}

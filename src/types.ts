@@ -614,7 +614,17 @@ export type FileData = {
 };
 export type FileNode = Node<FileData, 'file'>;
 
-export type ChecklistItem = { id: string; text: string; done: boolean };
+export type ChecklistItem = {
+  id: string;
+  text: string;
+  done: boolean;
+  /** 优先级：高 / 中 / 低；不填表示普通。 */
+  priority?: 'high' | 'medium' | 'low';
+  /** 截止日期，ISO 日期（YYYY-MM-DD）。 */
+  due?: string;
+  /** 子任务缩进层级：0 或 1（最多两级）。 */
+  depth?: number;
+};
 export type ChecklistData = {
   title: string;
   items: ChecklistItem[];

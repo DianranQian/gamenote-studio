@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { Edge } from '@xyflow/react';
 import { ArrowLeftRight, Bot, Boxes, Copy, Grid3x3, Image as ImageIcon, PersonStanding, RefreshCw, Trash2, X } from 'lucide-react';
 import type { EdgeArrow, EdgeShape, EdgeVisual } from './edge-style';
@@ -24,6 +24,7 @@ import {
   type Level3DData,
   type Model3DData,
   type FileData,
+  type ChecklistData,
   type NoteData,
   type Sprite2DData,
   type TextData,
@@ -283,6 +284,81 @@ function TextField({
   );
 }
 
+/**
+ * 待办清单的批量编辑：一行一条，粘贴后一次性应用。
+ * 已存在的条目按文字匹配，保留完成状态、优先级和日期。
+ */
+function ChecklistBulkEditor({
+  node,
+  onData,
+}: {
+  node: AppNode;
+  onData: (id: string, patch: Record<string, unknown>) => void;
+}) {
+  const { t } = useI18n();
+  const items = (node.data as ChecklistData).items ?? [];
+  const [text, setText] = useState(() =>
+    items.map((item) => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('\n'),
+  );
+
+  const apply = () => {
+    const byText = new Map(items.map((item) => [item.text.trim(), item]));
+    const next = text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        // 先去掉列表符号，再判断 [x] 和正文。
+        const stripped = line.replace(/^[-*]\s+/, '').trim();
+        const done =
+          /^\[(x|X|✓)\]\s*/.test(stripped) || /^(x|✓)\s+/i.test(stripped);
+        const clean = stripped.replace(/^\[( |x|X|✓)\]\s*/, '').trim();
+        const old = byText.get(clean);
+        return {
+          id: old?.id ?? `todo-${crypto.randomUUID()}`,
+          text: clean,
+          done: done || old?.done || false,
+          ...(old?.priority ? { priority: old.priority } : {}),
+          ...(old?.due ? { due: old.due } : {}),
+          ...(old?.depth ? { depth: old.depth } : {}),
+        };
+      });
+    onData(node.id, { items: next });
+  };
+
+  /** 把「；」「；」「1.」之类的分隔拆成多行。 */
+  const split = () => {
+    const parts = text
+      .split(/\n|[；;]|(?:\d+[.、])/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    setText(parts.join('\n'));
+  };
+
+  return (
+    <>
+      <textarea
+        className="inspector-bulk"
+        rows={6}
+        value={text}
+        placeholder={t('每行一条待办，可用 [x] 标记完成')}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="inspector-bulk-actions">
+        <button className="ghost-button" onClick={split}>
+          {t('一键拆成多条')}
+        </button>
+        <button className="primary-button" onClick={apply}>
+          {t('应用到清单')}
+        </button>
+      </div>
+      <p className="inspector-hint">
+        {t('已存在的条目会保留完成状态、优先级和日期。')}
+      </p>
+    </>
+  );
+}
+
 export function Inspector({
   node,
   layoutLocked,
@@ -432,6 +508,9 @@ export function Inspector({
 
           <div className="inspector-section">
             <div className="inspector-label">{t('内容')}</div>
+            {node.type === 'checklist' && (
+              <ChecklistBulkEditor node={node} onData={onData} />
+            )}
             {node.type === 'group' && (
               <TextField
                 label={t('分组名称')}
@@ -1045,6 +1124,21 @@ export function Inspector({
           {isFileCapableNode(node) && onFileBacked && (
             <div className="inspector-section">
               <div className="inspector-label">{t('存储')}</div>
+              <div className="inspector-storage-mode">
+                {(node.fileBacked ?? contentFilesEnabled)
+                  ? t('独立内容文件')
+                  : t('内联在画布 JSON')}
+                <em>
+                  {node.fileBacked === undefined
+                    ? t('跟随全局设置')
+                    : t('此节点单独设置')}
+                </em>
+              </div>
+              {sourcePath && (node.fileBacked ?? contentFilesEnabled) && (
+                <code className="inspector-source-path" title={sourcePath}>
+                  {sourcePath}
+                </code>
+              )}
               <label className="field edge-check">
                 <input
                   type="checkbox"
@@ -1053,23 +1147,19 @@ export function Inspector({
                     onFileBacked(node.id, event.target.checked)
                   }
                 />
-                <span>{t('内容存为独立文件')}</span>
+                <span>{t('存为独立文件')}</span>
               </label>
               <p className="inspector-hint">
-                {node.fileBacked === undefined
-                  ? t('跟随全局：{mode}', {
-                      mode: contentFilesEnabled
-                        ? t('写入 nodes/')
-                        : t('内联在画布 JSON'),
-                    })
-                  : t('已单独设置，不随全局开关变化')}
+                {t(
+                  '两种方式都不会丢数据：独立文件会出现在资源库的 nodes/ 下，可以单独备份和版本管理；内联则随画布一起保存。',
+                )}
               </p>
               {node.fileBacked !== undefined && (
                 <button
                   className="ghost-button"
                   onClick={() => onFileBacked(node.id, undefined)}
                 >
-                  {t('跟随全局')}
+                  {t('改回跟随全局')}
                 </button>
               )}
             </div>

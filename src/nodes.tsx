@@ -18,6 +18,7 @@ import {
   Box,
   Boxes,
   CalendarClock,
+  CalendarDays,
   Check,
   BookUser,
   CheckSquare,
@@ -569,6 +570,12 @@ export const FileNodeView = memo(function FileNodeView({
 /* 待办清单                                                             */
 /* ------------------------------------------------------------------ */
 
+/** 到期日已过且未完成时标红；日期比较放在组件外，渲染时不做时间运算。 */
+function isOverdue(due: string | undefined, done: boolean): boolean {
+  if (!due || done) return false;
+  return due < new Date().toISOString().slice(0, 10);
+}
+
 export const ChecklistNodeView = memo(function ChecklistNodeView({
   id,
   data,
@@ -577,13 +584,47 @@ export const ChecklistNodeView = memo(function ChecklistNodeView({
   const { updateNodeData } = useReactFlow();
   const items = Array.isArray(data.items) ? data.items : [];
   const done = items.filter((item) => item.done).length;
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dueEditing, setDueEditing] = useState<string | null>(null);
+
+  const write = (next: typeof items) => updateNodeData(id, { items: next });
+
+  const patch = (itemId: string, change: Partial<(typeof items)[number]>) =>
+    write(
+      items.map((item) => (item.id === itemId ? { ...item, ...change } : item)),
+    );
 
   const toggle = (itemId: string) => {
-    updateNodeData(id, {
-      items: items.map((item) =>
-        item.id === itemId ? { ...item, done: !item.done } : item,
-      ),
-    });
+    const item = items.find((entry) => entry.id === itemId);
+    if (item) patch(itemId, { done: !item.done });
+  };
+
+  /** 优先级循环：普通 → 高 → 中 → 低 → 普通。 */
+  const priorityLabel = (priority?: string) =>
+    priority === 'high'
+      ? t('高优先级')
+      : priority === 'medium'
+        ? t('中优先级')
+        : priority === 'low'
+          ? t('低优先级')
+          : t('普通');
+  const cyclePriority = (itemId: string) => {
+    const order = [undefined, 'high', 'medium', 'low'] as const;
+    const item = items.find((entry) => entry.id === itemId);
+    const index = order.indexOf(item?.priority);
+    patch(itemId, { priority: order[(index + 1) % order.length] });
+  };
+
+  const reorder = (sourceId: string | null, targetId: string) => {
+    if (!sourceId || sourceId === targetId) return;
+    const from = items.findIndex((item) => item.id === sourceId);
+    const to = items.findIndex((item) => item.id === targetId);
+    if (from < 0 || to < 0) return;
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    write(next);
+    setDragging(null);
   };
 
   return (
@@ -606,44 +647,105 @@ export const ChecklistNodeView = memo(function ChecklistNodeView({
         {items.length === 0 && (
           <p className="checklist-empty">{t('还没有条目，点下面加一条。')}</p>
         )}
-        {items.map((item) => (
-          <div
-            key={item.id}
-            className={`checklist-row ${item.done ? 'is-done' : ''}`}
-          >
-            <input
-              type="checkbox"
-              checked={item.done}
-              onChange={() => toggle(item.id)}
-              aria-label={item.text || t('未命名条目')}
-            />
-            <input
-              className="checklist-text-input"
-              value={item.text}
-              placeholder={t('未命名条目')}
-              onChange={(event) =>
-                updateNodeData(id, {
-                  items: items.map((entry) =>
-                    entry.id === item.id
-                      ? { ...entry, text: event.target.value }
-                      : entry,
-                  ),
-                })
-              }
-            />
-            <button
-              className="checklist-remove nodrag"
-              title={t('删除这条')}
-              onClick={() =>
-                updateNodeData(id, {
-                  items: items.filter((entry) => entry.id !== item.id),
-                })
-              }
+        {items.map((item, index) => {
+          const depth = Math.min(item.depth ?? 0, 2);
+          const overdue = isOverdue(item.due, item.done);
+          return (
+            <div
+              key={item.id}
+              className={`checklist-row ${item.done ? 'is-done' : ''} depth-${depth} ${
+                dragging === item.id ? 'is-dragging' : ''
+              }`}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                reorder(dragging, item.id);
+              }}
             >
-              <X size={11} />
-            </button>
-          </div>
-        ))}
+              <span
+                className="checklist-grip"
+                draggable
+                title={t('拖动排序 · Alt + ↑↓ 也可以')}
+                onDragStart={() => setDragging(item.id)}
+                onDragEnd={() => setDragging(null)}
+              >
+                ⋮⋮
+              </span>
+              <input
+                type="checkbox"
+                checked={item.done}
+                onChange={() => toggle(item.id)}
+                aria-label={item.text || t('未命名条目')}
+              />
+              <input
+                className="checklist-text-input"
+                value={item.text}
+                placeholder={t('未命名条目')}
+                onChange={(event) => patch(item.id, { text: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Tab') {
+                    // Tab = 缩进成子任务，Shift+Tab 退回上一层。
+                    event.preventDefault();
+                    const next = Math.min(
+                      2,
+                      Math.max(0, depth + (event.shiftKey ? -1 : 1)),
+                    );
+                    patch(item.id, { depth: next || undefined });
+                  } else if (event.altKey && event.key === 'ArrowUp' && index > 0) {
+                    event.preventDefault();
+                    reorder(item.id, items[index - 1].id);
+                  } else if (
+                    event.altKey &&
+                    event.key === 'ArrowDown' &&
+                    index < items.length - 1
+                  ) {
+                    event.preventDefault();
+                    reorder(item.id, items[index + 1].id);
+                  }
+                }}
+              />
+              <button
+                className={`checklist-priority ${
+                  item.priority ? `is-${item.priority}` : ''
+                }`}
+                title={t('优先级：{value}', {
+                  value: priorityLabel(item.priority),
+                })}
+                onClick={() => cyclePriority(item.id)}
+              >
+                ●
+              </button>
+              {dueEditing === item.id ? (
+                <input
+                  className="checklist-date"
+                  type="date"
+                  autoFocus
+                  value={item.due ?? ''}
+                  onChange={(event) => patch(item.id, { due: event.target.value })}
+                  onBlur={() => setDueEditing(null)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') setDueEditing(null);
+                  }}
+                />
+              ) : (
+                <button
+                  className={`checklist-due ${overdue ? 'is-overdue' : ''}`}
+                  title={t('截止日期')}
+                  onClick={() => setDueEditing(item.id)}
+                >
+                  {item.due ? item.due.slice(5) : <CalendarDays size={10} />}
+                </button>
+              )}
+              <button
+                className="checklist-remove nodrag"
+                title={t('删除这条')}
+                onClick={() => write(items.filter((entry) => entry.id !== item.id))}
+              >
+                <X size={11} />
+              </button>
+            </div>
+          );
+        })}
         <button
           className="checklist-add nodrag"
           onClick={() =>

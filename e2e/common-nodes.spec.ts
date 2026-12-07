@@ -110,6 +110,59 @@ test.describe('通用节点：附件 / 待办 / 倒计时', () => {
     await expect(node.locator('.file-name-input')).toHaveCount(0);
   });
 
+  test('待办清单：优先级、日期、缩进排序与批量编辑', async ({ page }) => {
+    await placeNode(page, /^待办清单/);
+    const node = page.locator('.react-flow__node-checklist').first();
+    const rows = node.locator('.checklist-row');
+    await expect(rows).toHaveCount(3);
+
+    // 完成态：删除线 + 变灰。
+    await rows.nth(1).locator('input[type=checkbox]').check();
+    await expect(rows.nth(1)).toHaveClass(/is-done/);
+    const decoration = await rows
+      .nth(1)
+      .locator('.checklist-text-input')
+      .evaluate((el) => getComputedStyle(el).textDecorationLine);
+    expect(decoration).toContain('line-through');
+
+    // 优先级：普通 → 高。
+    const priority = rows.first().locator('.checklist-priority');
+    await priority.click();
+    await expect(priority).toHaveClass(/is-high/);
+
+    // 截止日期。
+    await rows.first().locator('.checklist-due').click();
+    await rows.first().locator('.checklist-date').fill('2026-12-31');
+    await rows.first().locator('.checklist-date').press('Enter');
+    await expect(rows.first().locator('.checklist-due')).toHaveText('12-31');
+
+    // Tab 缩进成子任务。
+    const textInput = rows.first().locator('.checklist-text-input');
+    await textInput.click();
+    await textInput.press('Tab');
+    await expect(rows.first()).toHaveClass(/depth-1/);
+
+    // Alt+↓ 调整顺序。
+    const firstText = await rows.first().locator('.checklist-text-input').inputValue();
+    await rows.first().locator('.checklist-text-input').press('Alt+ArrowDown');
+    await expect(
+      rows.first().locator('.checklist-text-input'),
+    ).not.toHaveValue(firstText);
+
+    // 右侧批量编辑：一次贴入多条，保留 [x] 完成标记。
+    if (!(await page.locator('.inspector').isVisible())) {
+      await page.getByTitle('检查器').click();
+    }
+    const bulk = page.locator('.inspector-bulk');
+    await bulk.fill('- [ ] 甲\n- [x] 乙\n丙');
+    await page.getByRole('button', { name: '应用到清单' }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).locator('.checklist-text-input')).toHaveValue('甲');
+    await expect(rows.nth(1).locator('.checklist-text-input')).toHaveValue('乙');
+    await expect(rows.nth(1)).toHaveClass(/is-done/);
+    await expect(rows.nth(2).locator('.checklist-text-input')).toHaveValue('丙');
+  });
+
   test('倒计时按日期显示剩余天数并支持标记完成', async ({ page }) => {
     await placeNode(page, /^日期倒计时/);
     const node = page.locator('.react-flow__node-deadline').first();
