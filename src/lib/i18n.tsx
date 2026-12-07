@@ -232,6 +232,7 @@ const EN: Record<string, string> = {
     'No steps yet. Add one below or pick a template.',
   起始日期: 'Start date',
   网址链接: 'Web link',
+  '切换画布前会先保存当前内容。': 'The current canvas is saved before switching.',
   '模板名称（只存结构）': 'Template name (structure only)',
   '{sections} 个分区 · {fields} 个字段': '{sections} sections · {fields} fields',
   下拉选项: 'Dropdown options',

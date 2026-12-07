@@ -50,6 +50,7 @@ import {
   Group as GroupIcon,
   Hand,
   ListOrdered,
+  Ellipsis,
   Loader2,
   Lock,
   LayoutTemplate,
@@ -1221,6 +1222,7 @@ export default function Workspace() {
   const [activeEditorId, setActiveEditorId] = useState<string | null>(null);
   const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
   const [mindMenuOpen, setMindMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [mindLayout, setMindLayout] = useState<MindLayout>(() => {
     const stored = localStorage.getItem('gamenote-studio.mind-layout');
     return stored === 'rl' || stored === 'tb' || stored === 'radial'
@@ -1258,7 +1260,6 @@ export default function Workspace() {
   const [showIndex, setShowIndex] = useState(
     () => localStorage.getItem('gamenote-studio.show-index') !== '0',
   );
-  const [hiddenPanelOpen, setHiddenPanelOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [nodeMenu, setNodeMenu] = useState<{
     x: number;
@@ -1326,21 +1327,21 @@ export default function Workspace() {
 
   // 点画布或点顶栏以外的地方时，收起顶栏浮层，不用再点一次按钮。
   useEffect(() => {
-    if (!mindMenuOpen && !edgeMenuOpen && !hiddenPanelOpen) return;
+    if (!mindMenuOpen && !edgeMenuOpen && !moreMenuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('.mind-menu')) return;
       if (target?.closest('.edge-menu')) return;
-      if (target?.closest('.hidden-menu')) return;
+      if (target?.closest('.more-menu')) return;
       setMindMenuOpen(false);
       setEdgeMenuOpen(false);
-      setHiddenPanelOpen(false);
+      setMoreMenuOpen(false);
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true);
     };
-  }, [mindMenuOpen, edgeMenuOpen, hiddenPanelOpen]);
+  }, [mindMenuOpen, edgeMenuOpen, moreMenuOpen]);
 
   const activeProject =
     projects.find((entry) => entry.id === activeProjectId) ?? null;
@@ -5449,7 +5450,6 @@ export default function Workspace() {
           : node,
       ),
     );
-    setHiddenPanelOpen(false);
     showToast(t('已隐藏 {count} 个节点', { count: ids.size }));
   }, [nodes, setNodes, showToast]);
 
@@ -5468,7 +5468,6 @@ export default function Workspace() {
     setNodes((current) =>
       current.map((node) => (node.hidden ? { ...node, hidden: false } : node)),
     );
-    setHiddenPanelOpen(false);
     showToast(t('已显示全部隐藏节点'));
   }, [setNodes, showToast]);
 
@@ -6919,6 +6918,7 @@ export default function Workspace() {
         >
           <Redo2 size={16} />
         </button>
+        <span className="topbar-divider" />
         <button
           className={`icon-button ${layoutLocked ? 'active' : ''}`}
           onClick={toggleLayoutLock}
@@ -6931,13 +6931,6 @@ export default function Workspace() {
           {layoutLocked ? <Lock size={16} /> : <Unlock size={16} />}
         </button>
         <span className="topbar-divider" />
-        <button
-          className={`icon-button ${showIndex ? 'active' : ''}`}
-          onClick={() => setShowIndex((value) => !value)}
-          title={showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
-        >
-          <ListOrdered size={16} />
-        </button>
         <div className="mind-menu">
           <button
             className={`icon-button ${mindMenuOpen ? 'active' : ''}`}
@@ -7126,45 +7119,55 @@ export default function Workspace() {
             </div>
           )}
         </div>
-        <div className="hidden-menu">
+        <div className="more-menu">
           <button
-            className={`icon-button ${hiddenPanelOpen ? 'active' : ''}`}
-            onClick={() => setHiddenPanelOpen((value) => !value)}
-            title={t('隐藏节点（{count}）', { count: hiddenNodes.length })}
+            className={`icon-button ${moreMenuOpen ? 'active' : ''}`}
+            onClick={() => setMoreMenuOpen((value) => !value)}
+            title={t('更多')}
           >
-            <EyeOff size={16} />
+            <Ellipsis size={16} />
             {hiddenNodes.length > 0 && (
               <em className="hidden-count">{hiddenNodes.length}</em>
             )}
           </button>
-          {hiddenPanelOpen && (
-            <div className="hidden-popover">
-              <header>
-                <strong>{t('隐藏的节点')}</strong>
-                <span>{t('{count} 个', { count: hiddenNodes.length })}</span>
-              </header>
-              {hiddenNodes.length === 0 ? (
-                <p className="hidden-empty">{t('还没有隐藏任何节点。')}</p>
-              ) : (
-                <ul>
-                  {hiddenNodes.map((node) => (
-                    <li key={node.id}>
-                      <span>{displayNodeName(node)}</span>
-                      <button
-                        className="hidden-restore"
-                        onClick={() => unhideNode(node.id)}
-                      >
-                        {t('显示')}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {hiddenNodes.length > 0 && (
-                <button className="hidden-restore-all" onClick={unhideAll}>
-                  {t('全部显示')}
-                </button>
-              )}
+          {moreMenuOpen && (
+            <div className="more-popover">
+              <button
+                className={`more-item ${showIndex ? 'active' : ''}`}
+                onClick={() => setShowIndex((value) => !value)}
+              >
+                <ListOrdered size={14} />
+                {showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
+              </button>
+              <div className="more-section">
+                <header>
+                  <EyeOff size={13} />
+                  <strong>{t('隐藏的节点')}</strong>
+                  <span>{t('{count} 个', { count: hiddenNodes.length })}</span>
+                </header>
+                {hiddenNodes.length === 0 ? (
+                  <p className="hidden-empty">{t('还没有隐藏任何节点。')}</p>
+                ) : (
+                  <ul>
+                    {hiddenNodes.map((node) => (
+                      <li key={node.id}>
+                        <span>{displayNodeName(node)}</span>
+                        <button
+                          className="hidden-restore"
+                          onClick={() => unhideNode(node.id)}
+                        >
+                          {t('显示')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {hiddenNodes.length > 0 && (
+                  <button className="hidden-restore-all" onClick={unhideAll}>
+                    {t('全部显示')}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

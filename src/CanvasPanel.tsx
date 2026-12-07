@@ -67,7 +67,7 @@ export function CanvasPanel({
       </div>
 
       <div className="canvas-panel-foot">
-        {t('切换前会先保存当前画布；未保存点会显示在画布名旁边。')}
+        {t('切换画布前会先保存当前内容。')}
       </div>
     </aside>
   );
