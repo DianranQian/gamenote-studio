@@ -430,6 +430,24 @@ export type StoryboardFrame = {
   note?: string;
 };
 
+/** 术语表的一条：缩写、全称、定义和禁用写法。 */
+export type GlossaryTerm = {
+  id: string;
+  /** 术语全称，例如「生命值」。 */
+  term: string;
+  /** 标准缩写，例如「HP」；没有缩写就留空。 */
+  abbr?: string;
+  definition: string;
+  /** 禁用词 / 易混淆词，例如「禁止写成『血量』」。 */
+  banned?: string;
+};
+
+export type GlossaryData = {
+  title: string;
+  terms: GlossaryTerm[];
+  ref?: SourceRef;
+};
+
 export type StoryboardData = {
   title: string;
   frames: StoryboardFrame[];
@@ -621,7 +639,7 @@ export type SceneNode = Node<SheetData, 'scene'>;
 export type ForeshadowNode = Node<SheetData, 'foreshadow'>;
 export type ShotNode = Node<SheetData, 'shot'>;
 export type QuestionNode = Node<SheetData, 'question'>;
-export type GlossaryNode = Node<SheetData, 'glossary'>;
+export type GlossaryNode = Node<GlossaryData, 'glossary'>;
 export type CampaignNode = Node<SheetData, 'campaign'>;
 export type NpcNode = Node<SheetData, 'npc'>;
 export type ClueNode = Node<SheetData, 'clue'>;
@@ -662,7 +680,6 @@ export type SheetNode =
   | ForeshadowNode
   | ShotNode
   | QuestionNode
-  | GlossaryNode
   | CampaignNode
   | NpcNode
   | ClueNode;
@@ -688,6 +705,7 @@ export type GameBoardNode =
   | SheetNode
   | DiagramNode
   | StoryboardNode
+  | GlossaryNode
   | FormulaNode;
 
 /**

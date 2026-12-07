@@ -29,6 +29,7 @@ import type {
   DiagramData,
   FlowData,
   GameBoardNode,
+  GlossaryData,
   SheetData,
   SkillTreeData,
   StoryboardData,
@@ -49,6 +50,7 @@ import { SceneCanvas } from './SceneCanvas';
 import { ForeshadowCanvas } from './ForeshadowCanvas';
 import { ShotCanvas } from './ShotCanvas';
 import { StoryboardCanvas } from './StoryboardCanvas';
+import { GlossaryCanvas } from './GlossaryCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -92,7 +94,6 @@ const DIAGRAM_CANVAS_TYPES = new Set([
 /** 用通用档案卡预览的分区型节点。 */
 const PROFILE_CANVAS_TYPES = new Set([
   'question',
-  'glossary',
   'campaign',
   'npc',
   'clue',
@@ -714,6 +715,11 @@ export function StructuredEditor({
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
             data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'glossary' ? (
+          <GlossaryCanvas
+            data={draft as unknown as GlossaryData}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : draftNode.type === 'storyboard' ? (

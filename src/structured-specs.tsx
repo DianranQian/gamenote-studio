@@ -11,6 +11,7 @@ import type {
   SheetRow,
   SheetSection,
   StoryboardFrame,
+  GlossaryTerm,
   SkillItem,
   SkillTreeData,
   TimelineData,
@@ -30,6 +31,7 @@ import { MASTERY_LEVELS } from './lib/mastery';
 import { SERIES_COLORS } from './lib/design-tokens';
 import { CAMERA_MOVES, SHOT_SIZES } from './lib/shot';
 import { createFrame, readFrames, totalSeconds } from './lib/storyboard';
+import { createTerm, readTerms } from './lib/glossary';
 
 const FLOW_KINDS: { id: FlowStep['kind']; label: string }[] = [
   { id: 'start', label: '开始' },
@@ -1054,6 +1056,73 @@ const DIAGRAM_META: Record<
   },
 };
 
+function glossarySpec(data: StructuredData): StructuredSpec {
+  const terms = readTerms(data);
+  return {
+    title: t('术语表编辑器'),
+    subtitle: t('名词、缩写、定义与禁用写法'),
+    typeClass: 'type-game',
+    topFields: titleField,
+    items: terms,
+    itemsKey: 'terms',
+    itemLabel: (item) => (item as GlossaryTerm).term || t('未命名术语'),
+    itemMeta: (item) => (item as GlossaryTerm).abbr || t('无缩写'),
+    itemSearch: (item) => {
+      const term = item as GlossaryTerm;
+      return [term.term, term.abbr, term.definition, term.banned]
+        .filter(Boolean)
+        .join(' ');
+    },
+    addLabel: t('添加术语'),
+    emptyLabel: t('还没有术语'),
+    createItem: () => createTerm(terms.length),
+    renderFields: (item, update) => {
+      const term = item as GlossaryTerm;
+      return (
+        <>
+          <StructuredField label={t('术语全称')}>
+            <input
+              data-field="term"
+              value={term.term}
+              placeholder={t('例如：生命值')}
+              onChange={(event) => update({ term: event.target.value })}
+            />
+          </StructuredField>
+          <StructuredField label={t('标准缩写')}>
+            <input
+              data-field="abbr"
+              value={term.abbr ?? ''}
+              placeholder={t('例如：HP')}
+              onChange={(event) => update({ abbr: event.target.value })}
+            />
+          </StructuredField>
+          <StructuredField label={t('准确定义')}>
+            <textarea
+              data-field="definition"
+              rows={4}
+              value={term.definition}
+              placeholder={t('一句话说清它是什么、什么时候用')}
+              onChange={(event) => update({ definition: event.target.value })}
+            />
+          </StructuredField>
+          <StructuredField label={t('禁用词 / 易混淆词')}>
+            <input
+              data-field="banned"
+              value={term.banned ?? ''}
+              placeholder={t('例如：禁止写成「血量」')}
+              onChange={(event) => update({ banned: event.target.value })}
+            />
+          </StructuredField>
+        </>
+      );
+    },
+    removeItem: (value, itemId) => ({
+      ...value,
+      terms: readTerms(value).filter((term) => term.id !== itemId),
+    }),
+  };
+}
+
 function storyboardSpec(data: StructuredData): StructuredSpec {
   const frames = readFrames(data);
   return {
@@ -1486,6 +1555,8 @@ export function buildStructuredSpec(
       return diagramSpec(type, data);
     case 'storyboard':
       return storyboardSpec(data);
+    case 'glossary':
+      return glossarySpec(data);
     case 'character':
     case 'quest':
     case 'item':
@@ -1499,7 +1570,6 @@ export function buildStructuredSpec(
     case 'foreshadow':
     case 'shot':
     case 'question':
-    case 'glossary':
     case 'campaign':
     case 'npc':
     case 'clue':

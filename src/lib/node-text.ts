@@ -352,6 +352,20 @@ export function nodeBodyText(node: AppNode): string {
     case 'terrain':
     case 'building':
       return sheetSummary(data);
+    case 'glossary': {
+      const terms = Array.isArray(data.terms) ? data.terms : [];
+      if (!terms.length && Array.isArray(data.sections)) return sheetSummary(data);
+      return terms
+        .map((term) => {
+          const bag = term as Bag;
+          const abbr = str(bag.abbr);
+          const definition = str(bag.definition);
+          return `${str(bag.term)}${abbr ? ` (${abbr})` : ''}${
+            definition ? `：${definition}` : ''
+          }`;
+        })
+        .join('\n');
+    }
     case 'storyboard': {
       const frames = Array.isArray(data.frames) ? data.frames : [];
       if (!frames.length && Array.isArray(data.items)) {

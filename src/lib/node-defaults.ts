@@ -1222,17 +1222,28 @@ export function createNodeWith(
         style,
         data: {
           title: '术语表',
-          subtitle: '名词 · 缩写',
-          tags: ['共享'],
-          accent: '#9abc83',
-          sections: [
-            sheetSection('条目', [
-              ['MOD', '领域模块，决定节点库展示什么'],
-              ['内容文件', 'nodes/ 下按标题命名的 .md / .json'],
-            ]),
-            sheetSection('约定', [
-              ['命名', '中文术语在前，英文缩写放括号里'],
-            ]),
+          terms: [
+            {
+              id: `term-${crypto.randomUUID()}`,
+              term: '领域模块',
+              abbr: 'MOD',
+              definition: '决定节点库展示哪些领域的开关；关闭不影响画布数据。',
+              banned: '不要写成「模块包」',
+            },
+            {
+              id: `term-${crypto.randomUUID()}`,
+              term: '内容文件',
+              abbr: '',
+              definition: 'nodes/ 下按标题命名的 .md / .json，画布只保留引用。',
+              banned: '不要和「画布文件」混用',
+            },
+            {
+              id: `term-${crypto.randomUUID()}`,
+              term: '画布文件',
+              abbr: '',
+              definition: 'canvas.gnote.json 及 canvases/ 下的 *.gnote.json。',
+              banned: '',
+            },
           ],
         },
       };

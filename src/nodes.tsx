@@ -19,6 +19,7 @@ import {
   Boxes,
   CalendarClock,
   Check,
+  BookUser,
   CheckSquare,
   ChevronDown,
   Clapperboard,
@@ -66,6 +67,7 @@ import type {
   Model3DNode,
   NoteNode,
   PackNodeData,
+  GlossaryNode,
   Sprite2DNode,
   StoryboardNode,
   TextNode,
@@ -91,6 +93,7 @@ import { useCanvasMeta } from './canvas-meta';
 import { desktopOpenExternal } from './lib/desktop';
 import { daysUntil, deadlineTone } from './lib/deadline';
 import { readFrames } from './lib/storyboard';
+import { readTerms } from './lib/glossary';
 import { useProjectAsset } from './project-assets';
 import { useInViewport, usePageVisible } from './lib/visibility';
 import { disposeRenderer, disposeScene } from './lib/three-dispose';
@@ -2953,6 +2956,52 @@ const PackNodeView = memo(function PackNodeView({
   );
 });
 
+const GlossaryNodeView = memo(function GlossaryNodeView({
+  id,
+  data,
+  selected,
+}: NodeProps<GlossaryNode>) {
+  const openEditor = useEditor();
+  const terms = readTerms(data);
+  return (
+    <div
+      className={`node-card glossary-node ${selected ? 'is-selected' : ''}`}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        openEditor(id);
+      }}
+      title={t('拖动移动 · 双击打开编辑器')}
+    >
+      <NodeResizer
+        minWidth={260}
+        minHeight={160}
+        isVisible={selected}
+        color="#9abc83"
+      />
+      <Handle type="target" position={Position.Left} className="port" />
+      <div className="node-head">
+        <BookUser size={14} />
+        <span>{data.title || t('术语表')}</span>
+        <em className="node-head-hint">
+          {t('{count} 条术语', { count: terms.length })}
+        </em>
+      </div>
+      <div className="glossary-node-list">
+        {terms.slice(0, 5).map((term) => (
+          <div className="glossary-node-row" key={term.id}>
+            <span className="glossary-node-abbr">{term.abbr || '·'}</span>
+            <span className="glossary-node-term">{term.term}</span>
+          </div>
+        ))}
+        {terms.length === 0 && (
+          <p className="glossary-node-empty">{t('双击添加术语')}</p>
+        )}
+      </div>
+      <Handle type="source" position={Position.Right} className="port" />
+    </div>
+  );
+});
+
 const StoryboardNodeView = memo(function StoryboardNodeView({
   id,
   data,
@@ -3058,7 +3107,7 @@ export const nodeTypes = {
   foreshadow: wrapNode(SheetNodeView),
   shot: wrapNode(SheetNodeView),
   question: wrapNode(SheetNodeView),
-  glossary: wrapNode(SheetNodeView),
+  glossary: wrapNode(GlossaryNodeView),
   campaign: wrapNode(SheetNodeView),
   npc: wrapNode(SheetNodeView),
   clue: wrapNode(SheetNodeView),

@@ -186,6 +186,60 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(preview).toHaveCount(0);
   });
 
+  test('术语表：字典表格、搜索筛选、双击改字与导出', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await placeNode(page, /^术语表/, 0);
+    await page.locator('.react-flow__node-glossary').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '术语表编辑器' });
+    const card = editor.locator('.glossary-card');
+    await expect(card).toBeVisible();
+    const rows = card.locator('.glossary-table tbody tr');
+    await expect(rows).toHaveCount(3);
+
+    // 搜索：按缩写定位。
+    const search = card.getByPlaceholder('搜索术语、缩写或定义…');
+    await search.fill('MOD');
+    await expect(rows).toHaveCount(1);
+    await search.fill('');
+
+    // 首字母筛选。
+    await card.locator('.glossary-index').getByRole('button', { name: '画' }).click();
+    await expect(rows).toHaveCount(1);
+    await card
+      .locator('.glossary-index')
+      .getByRole('button', { name: '全部' })
+      .click();
+
+    // 双击定义就地改字。
+    const first = rows.first();
+    await first.locator('td.is-definition .glossary-cell').dblclick();
+    const input = card.locator('.glossary-inline-input');
+    await input.fill('新定义：团队统一叫法。');
+    await input.press('Control+Enter');
+    await expect(first).toContainText('新定义：团队统一叫法。');
+
+    // 添加与删除。
+    await card.getByRole('button', { name: '添加', exact: true }).click();
+    await expect(rows).toHaveCount(4);
+    await rows.last().hover();
+    await rows.last().locator('.glossary-remove').click();
+    await expect(rows).toHaveCount(3);
+
+    // 一键复制 Markdown 表格。
+    await card.getByRole('button', { name: '复制表格' }).click();
+    await expect(card.getByRole('button', { name: '已复制' })).toBeVisible();
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain('| 缩写 | 术语 | 定义 | 禁用写法 |');
+    expect(clip).toContain('新定义：团队统一叫法。');
+
+    // 导出 CSV。
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      card.getByRole('button', { name: 'CSV' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('术语表.csv');
+  });
+
   test('知识卡：Markdown 预览、代码块、公式与 [[ 引用', async ({ page }) => {
     await placeNode(page, /^角色卡/, 0);
     await placeNode(page, /^知识卡/, 1);

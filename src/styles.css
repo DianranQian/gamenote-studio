@@ -17874,3 +17874,272 @@ html[data-theme='dark'] .export-preview {
 .knowledge-toolbar {
   justify-content: flex-end;
 }
+
+/* 术语表：字典表格 ---------------------------------------------------- */
+
+.glossary-canvas {
+  pointer-events: auto;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.glossary-card {
+  width: min(720px, 100%);
+  padding: 14px 16px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+}
+
+.glossary-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.glossary-head strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 15px;
+}
+
+.glossary-count {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.glossary-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.glossary-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 8.5px;
+}
+
+.glossary-tools button:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.glossary-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-faint);
+}
+
+.glossary-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 10px;
+}
+
+.glossary-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 7px 0;
+}
+
+.glossary-index button {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.glossary-index button.active {
+  border-color: var(--leaf);
+  background: rgba(125, 157, 98, 0.16);
+  color: #55703f;
+}
+
+.glossary-table-wrap {
+  overflow: auto;
+}
+
+.glossary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.glossary-table th {
+  position: sticky;
+  top: 0;
+  padding: 5px 7px;
+  border-bottom: 1.5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.glossary-table td {
+  padding: 4px 7px;
+  border-bottom: 1px dashed var(--line);
+  color: var(--ink-soft);
+  vertical-align: top;
+}
+
+.glossary-table td.is-abbr {
+  width: 70px;
+  color: var(--accent-deep);
+  font-family: var(--font-hand);
+  white-space: nowrap;
+}
+
+.glossary-table td.is-term {
+  width: 130px;
+  color: var(--ink);
+  font-family: var(--font-hand);
+}
+
+.glossary-table td.is-definition {
+  line-height: 1.55;
+}
+
+.glossary-table td.is-banned {
+  width: 150px;
+  color: #a35b6d;
+  font-size: 9px;
+}
+
+.glossary-table td.is-actions {
+  width: 22px;
+}
+
+.glossary-cell {
+  display: inline-block;
+  min-width: 20px;
+  border-radius: 4px;
+  cursor: text;
+}
+
+.glossary-cell:hover {
+  background: var(--surface-3);
+}
+
+.glossary-empty {
+  color: var(--ink-faint);
+  font-style: normal;
+  opacity: 0.7;
+}
+
+.glossary-remove {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-faint);
+  opacity: 0;
+}
+
+.glossary-table tr:hover .glossary-remove {
+  opacity: 1;
+}
+
+.glossary-remove:hover {
+  background: rgba(194, 93, 88, 0.1);
+  color: var(--danger);
+}
+
+.glossary-inline-input {
+  width: 100%;
+  padding: 1px 4px;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  resize: vertical;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10px;
+}
+
+.glossary-empty-row {
+  padding: 14px 8px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  text-align: center;
+}
+
+/* 画布上的术语节点 */
+.glossary-node {
+  border-left: 4px solid #9abc83;
+}
+
+.glossary-node-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px;
+  overflow: hidden;
+}
+
+.glossary-node-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.glossary-node-abbr {
+  flex: none;
+  min-width: 26px;
+  color: var(--accent-deep);
+  font-family: var(--font-hand);
+  font-size: 9px;
+}
+
+.glossary-node-term {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glossary-node-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
