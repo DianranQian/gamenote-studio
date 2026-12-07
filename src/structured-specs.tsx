@@ -25,6 +25,7 @@ import {
   type StructuredError,
   type StructuredSpec,
 } from './structured-shared';
+import { MASTERY_LEVELS } from './lib/mastery';
 
 const FLOW_KINDS: { id: FlowStep['kind']; label: string }[] = [
   { id: 'start', label: '开始' },
@@ -684,6 +685,52 @@ function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
     typeClass: 'type-game',
     topFields: (value, update) => {
       const current = value as unknown as SheetData;
+      // 问答卡把最高频的两件事放在最上面：问题、答案，以及掌握程度。
+      // 标签、主色这类低频操作不在这里出现，减少右侧的噪音。
+      if (nodeType === 'question') {
+        return (
+          <>
+            {titleField(value, update)}
+            <StructuredField label={t('问题（正面）')}>
+              <textarea
+                data-field="question"
+                rows={3}
+                value={current.question ?? ''}
+                placeholder={t('学习者看到的那一面')}
+                onChange={(event) =>
+                  update({ question: event.target.value })
+                }
+              />
+            </StructuredField>
+            <StructuredField label={t('答案 / 解析（背面）')}>
+              <textarea
+                data-field="answer"
+                rows={5}
+                value={current.answer ?? ''}
+                placeholder={t('翻转后看到的内容')}
+                onChange={(event) => update({ answer: event.target.value })}
+              />
+            </StructuredField>
+            <div className="structured-field">
+              <span>{t('掌握程度')}</span>
+              <div className="question-mastery-editor">
+                {MASTERY_LEVELS.map((level) => (
+                  <button
+                    key={level.id}
+                    type="button"
+                    className={`question-mastery-chip is-${level.id} ${
+                      (current.mastery ?? 'new') === level.id ? 'active' : ''
+                    }`}
+                    onClick={() => update({ mastery: level.id })}
+                  >
+                    {t(level.label)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        );
+      }
       return (
         <>
           {titleField(value, update)}

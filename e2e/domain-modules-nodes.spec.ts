@@ -128,6 +128,51 @@ test.describe('领域模块的节点与编辑器', () => {
     );
   });
 
+  test('问题卡是可翻转的问答卡，掌握程度一键切换', async ({ page }) => {
+    await placeNode(page, /^问题卡/, 0);
+    const node = page.locator('.react-flow__node-question').last();
+    await node.dblclick();
+    const editor = page.getByRole('dialog', { name: '问题卡编辑器' });
+    await expect(editor).toBeVisible();
+
+    const card = editor.locator('.question-card');
+    await expect(card).toContainText('为什么节点要按模块分组？');
+    // 默认只显示正面，答案折叠。
+    await expect(card.locator('.question-front')).toBeVisible();
+    await expect(card.locator('.question-back')).toHaveCount(0);
+
+    // 按钮翻转。
+    await card.getByRole('button', { name: '翻转' }).click();
+    await expect(card.locator('.question-back')).toBeVisible();
+    await expect(card).toContainText('节点库只展示用得到的领域');
+
+    // 空格翻回正面。
+    await editor.locator('.question-canvas').focus();
+    await page.keyboard.press('Space');
+    await expect(card.locator('.question-front')).toBeVisible();
+
+    // 掌握程度：一键切换，且底部状态同步。
+    const known = card.getByRole('button', { name: '已掌握' });
+    await known.click();
+    await expect(known).toHaveAttribute('aria-pressed', 'true');
+    await expect(card.locator('.question-foot')).toContainText('已掌握');
+
+    // 右侧固定放大的问题 / 答案输入框。
+    await expect(editor.locator('[data-field="question"]')).toHaveValue(
+      '为什么节点要按模块分组？',
+    );
+    await editor
+      .locator('[data-field="answer"]')
+      .fill('因为节点库太长了，按领域分组才找得到。');
+
+    // 中间画布双击就地改问题，Ctrl/Cmd+Enter 提交。
+    await card.locator('.question-front .question-text').dblclick();
+    const input = card.locator('.question-inline-input');
+    await input.fill('模块为什么要分组？');
+    await input.press('Control+Enter');
+    await expect(card).toContainText('模块为什么要分组？');
+  });
+
   test('镜头卡与团务记录都能编辑', async ({ page }) => {
     await placeNode(page, /^镜头卡/, 1);
     await page.locator('.react-flow__node-shot').last().dblclick();

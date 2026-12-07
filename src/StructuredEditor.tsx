@@ -43,6 +43,7 @@ import { SkillTreeCanvas } from './SkillTreeCanvas';
 import { FlowCanvas } from './FlowCanvas';
 import { DiagramCanvas } from './DiagramCanvas';
 import { ProfileCanvas } from './ProfileCanvas';
+import { QuestionCanvas } from './QuestionCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -711,6 +712,11 @@ export function StructuredEditor({
           />
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
+            data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'question' ? (
+          <QuestionCanvas
             data={draft as unknown as SheetData}
             onChange={(patch) => edit(patch as StructuredData)}
           />

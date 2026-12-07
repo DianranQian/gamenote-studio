@@ -15910,3 +15910,215 @@ html[data-theme='dark'] .export-preview {
   font-size: 9px;
   line-height: 1.55;
 }
+
+/* 问答卡 / 闪卡 -------------------------------------------------------- */
+
+.question-canvas {
+  pointer-events: auto;
+  outline: none;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+}
+
+.question-canvas:focus-visible .question-card {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.question-card {
+  width: min(470px, 100%);
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+  transition: border-color 0.18s ease;
+}
+
+.question-canvas.is-flipped .question-card {
+  border-color: rgba(139, 124, 196, 0.55);
+}
+
+.question-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.question-face {
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.question-mastery {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.question-mastery-chip {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.question-mastery-chip.active.is-new {
+  border-color: #c98f9e;
+  background: rgba(201, 143, 158, 0.16);
+  color: #a35b6d;
+}
+
+.question-mastery-chip.active.is-shaky {
+  border-color: #e2a94a;
+  background: rgba(226, 169, 74, 0.16);
+  color: #a8771f;
+}
+
+.question-mastery-chip.active.is-known {
+  border-color: #7d9d62;
+  background: rgba(125, 157, 98, 0.16);
+  color: #55703f;
+}
+
+.question-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.question-flip:hover {
+  background: var(--surface-3);
+  color: var(--accent-deep);
+}
+
+.question-side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px 4px 10px;
+}
+
+.question-text {
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 16px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  cursor: text;
+}
+
+.question-text:hover {
+  background: var(--surface-3);
+}
+
+.question-back .question-text {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+.question-reveal {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 9px;
+}
+
+.question-reveal:hover {
+  background: rgba(207, 117, 94, 0.22);
+}
+
+.question-inline-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  outline: none;
+  resize: vertical;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--ink);
+  font: inherit;
+}
+
+.question-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.question-mastery-editor {
+  display: flex;
+  gap: 4px;
+}
+
+.question-extra {
+  width: min(470px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.question-extra-section {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 9.5px;
+}
+
+.question-extra-section summary {
+  cursor: pointer;
+  font-family: var(--font-hand);
+}
+
+.question-extra-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 3px;
+  color: var(--ink-faint);
+}
+
+.question-extra-row em {
+  color: var(--ink);
+  font-style: normal;
+}
+
+.question-extra-section p {
+  margin: 5px 0 0;
+  color: var(--ink-faint);
+  line-height: 1.55;
+}

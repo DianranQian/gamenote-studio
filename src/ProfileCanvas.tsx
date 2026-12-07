@@ -114,7 +114,9 @@ export function ProfileCanvas({
             event.preventDefault();
             commit();
           } else if (event.key === 'Escape') {
+            // 只取消这一格的编辑，不关闭整个编辑器。
             event.preventDefault();
+            event.stopPropagation();
             setEditing(null);
           }
         }}

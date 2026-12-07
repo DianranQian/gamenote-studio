@@ -424,6 +424,11 @@ export type SheetData = {
   status?: TestCaseStatus;
   /** 角色卡专用：头像 / 立绘（data URL 或图片地址）。 */
   avatar?: string;
+  /** 问答卡专用：正面问题与背面答案。 */
+  question?: string;
+  answer?: string;
+  /** 问答卡专用：掌握程度。 */
+  mastery?: 'new' | 'shaky' | 'known';
   /** 任务卡专用：快速切换的状态。 */
   questStatus?: QuestStatus;
   /** 任务卡专用：前置任务节点 id。 */

@@ -1185,14 +1185,14 @@ export function createNodeWith(
           subtitle: '问题卡 · 待复习',
           tags: ['架构'],
           accent: '#8b7cc4',
+          question: '为什么节点要按模块分组？',
+          answer:
+            '节点库只展示用得到的领域；关掉模块不会影响画布上已有的节点和数据。',
+          mastery: 'new',
           sections: [
-            sheetSection('问题', [
-              ['问题', '为什么节点要按模块分组？'],
-              ['答案', '节点库只展示用得到的领域，画布数据不受影响。'],
-            ]),
             sheetSection('来源', [
               ['出处', 'src/lib/domain-modules.ts'],
-              ['掌握程度', '熟悉'],
+              ['相关', '领域模块 · 节点库'],
             ]),
           ],
         },
