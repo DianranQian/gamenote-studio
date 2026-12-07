@@ -1139,15 +1139,14 @@ export function createNodeWith(
           subtitle: '开场 · 全景',
           tags: ['实拍', '日'],
           accent: '#e2a94a',
+          shotSize: '全景',
+          cameraMove: '推',
+          shotSeconds: 4,
           sections: [
-            sheetSection('画面', [
-              ['景别', '全景'],
-              ['机位', '低角 · 缓慢推近'],
-              ['时长', '4 秒'],
-            ]),
             sheetSection('声音', [
               ['台词', '（无）'],
               ['音效', '海浪、远处汽笛'],
+              ['BGM', '低频铺底'],
             ]),
             sheetSection('备注', [], '先给环境，再切到人物特写。'),
           ],

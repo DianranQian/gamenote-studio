@@ -441,6 +441,10 @@ export type SheetData = {
   plantRef?: string;
   payoffRef?: string;
   carrierRef?: string;
+  /** 镜头卡专用：景别、机位 / 运动与预计时长。 */
+  shotSize?: string;
+  cameraMove?: string;
+  shotSeconds?: number;
   /** 任务卡专用：快速切换的状态。 */
   questStatus?: QuestStatus;
   /** 任务卡专用：前置任务节点 id。 */

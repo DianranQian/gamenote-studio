@@ -400,6 +400,49 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(card).toContainText('模块为什么要分组？');
   });
 
+  test('镜头编辑器：16:9 画幅、专业字段、声音与双击改字', async ({ page }) => {
+    await placeNode(page, /^镜头卡/, 0);
+    await page.locator('.react-flow__node-shot').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '镜头编辑器' });
+    const card = editor.locator('.shot-card');
+    await expect(card).toBeVisible();
+
+    // 16:9 画幅与参考图上传槽。
+    const frame = card.locator('.shot-frame');
+    await expect(frame).toBeVisible();
+    await expect(frame.locator('.shot-frame-ratio')).toHaveText('16:9');
+    const box = await frame.boundingBox();
+    expect(box!.width / box!.height).toBeGreaterThan(1.6);
+    expect(box!.width / box!.height).toBeLessThan(1.9);
+    await frame
+      .locator('input[type=file]')
+      .setInputFiles('examples/gamenote-design/assets/images/sprite-walk.png');
+    await expect(frame.locator('img')).toBeVisible();
+
+    // 景别就地改字。
+    const sizeKey = card.locator('.shot-key.is-size');
+    await sizeKey.locator('.shot-editable').dblclick();
+    const inline = card.locator('.shot-inline-input');
+    await inline.fill('特写');
+    await inline.press('Enter');
+    await expect(sizeKey).toContainText('特写');
+
+    // 声音条目就地改字。
+    const soundRow = card.locator('.shot-sound-row', { hasText: '台词' });
+    await soundRow.locator('.shot-sound-value').dblclick();
+    const soundInput = card.locator('.shot-inline-input');
+    await soundInput.fill('“别回头。”');
+    await soundInput.press('Enter');
+    await expect(soundRow).toContainText('别回头');
+
+    // 右侧专业字段：机位与时长，改完同步到画幅下方。
+    await editor.locator('[data-field="cameraMove"]').selectOption('摇');
+    await editor.locator('[data-field="shotSeconds"]').fill('6.5');
+    await expect(card.locator('.shot-key.is-move')).toContainText('摇');
+    await expect(card.locator('.shot-key.is-seconds')).toContainText('6.5s');
+    await expect(card.locator('.shot-key.is-seconds')).toContainText('156 帧');
+  });
+
   test('镜头卡与团务记录都能编辑', async ({ page }) => {
     await placeNode(page, /^镜头卡/, 1);
     await page.locator('.react-flow__node-shot').last().dblclick();

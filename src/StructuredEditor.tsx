@@ -46,6 +46,7 @@ import { ProfileCanvas } from './ProfileCanvas';
 import { QuestionCanvas } from './QuestionCanvas';
 import { SceneCanvas } from './SceneCanvas';
 import { ForeshadowCanvas } from './ForeshadowCanvas';
+import { ShotCanvas } from './ShotCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -89,7 +90,6 @@ const DIAGRAM_CANVAS_TYPES = new Set([
 
 /** 用通用档案卡预览的分区型节点。 */
 const PROFILE_CANVAS_TYPES = new Set([
-  'shot',
   'question',
   'glossary',
   'campaign',
@@ -712,6 +712,11 @@ export function StructuredEditor({
           />
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
+            data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'shot' ? (
+          <ShotCanvas
             data={draft as unknown as SheetData}
             onChange={(patch) => edit(patch as StructuredData)}
           />

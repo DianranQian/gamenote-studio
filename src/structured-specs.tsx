@@ -27,6 +27,7 @@ import {
 } from './structured-shared';
 import { MASTERY_LEVELS } from './lib/mastery';
 import { SERIES_COLORS } from './lib/design-tokens';
+import { CAMERA_MOVES, SHOT_SIZES } from './lib/shot';
 
 const FLOW_KINDS: { id: FlowStep['kind']; label: string }[] = [
   { id: 'start', label: '开始' },
@@ -688,6 +689,61 @@ function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
       const current = value as unknown as SheetData;
       // 问答卡把最高频的两件事放在最上面：问题、答案，以及掌握程度。
       // 标签、主色这类低频操作不在这里出现，减少右侧的噪音。
+      // 镜头卡把影视语言放在最上面：景别、机位 / 运动、时长。
+      if (nodeType === 'shot') {
+        return (
+          <>
+            {titleField(value, update)}
+            <StructuredFieldsRow>
+              <StructuredField label={t('景别')}>
+                <select
+                  data-field="shotSize"
+                  value={current.shotSize ?? ''}
+                  onChange={(event) =>
+                    update({ shotSize: event.target.value })
+                  }
+                >
+                  <option value="">{t('未设置')}</option>
+                  {SHOT_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {t(size)}
+                    </option>
+                  ))}
+                </select>
+              </StructuredField>
+              <StructuredField label={t('机位 / 运动')}>
+                <select
+                  data-field="cameraMove"
+                  value={current.cameraMove ?? ''}
+                  onChange={(event) =>
+                    update({ cameraMove: event.target.value })
+                  }
+                >
+                  <option value="">{t('未设置')}</option>
+                  {CAMERA_MOVES.map((move) => (
+                    <option key={move} value={move}>
+                      {t(move)}
+                    </option>
+                  ))}
+                </select>
+              </StructuredField>
+            </StructuredFieldsRow>
+            <StructuredField label={t('预计时长（秒）')}>
+              <input
+                data-field="shotSeconds"
+                className="number"
+                type="number"
+                min={0}
+                step={0.5}
+                value={current.shotSeconds ?? 0}
+                onChange={(event) =>
+                  update({ shotSeconds: Number(event.target.value) || 0 })
+                }
+              />
+            </StructuredField>
+          </>
+        );
+      }
       if (nodeType === 'question') {
         return (
           <>
