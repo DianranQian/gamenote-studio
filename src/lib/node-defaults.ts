@@ -1091,6 +1091,7 @@ export function createNodeWith(
           subtitle: '场景 · 第二章',
           tags: ['主角视角', '夜'],
           accent: '#7fa9b8',
+          cast: [],
           sections: [
             sheetSection('场景信息', [
               ['视角', '林岚'],

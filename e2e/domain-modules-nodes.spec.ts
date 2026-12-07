@@ -103,6 +103,58 @@ test.describe('领域模块的节点与编辑器', () => {
     ).toBeVisible();
   });
 
+  test('场景设计板：氛围图、核心标签、戏剧结构与关联角色', async ({ page }) => {
+    // 先放一张角色卡，后面把它关联进场景。
+    await placeNode(page, /^角色卡/, 0);
+    await placeNode(page, /^场景卡/, 1);
+
+    const scene = page.locator('.react-flow__node-scene').last();
+    await scene.dblclick();
+    const editor = page.getByRole('dialog', { name: '场景编辑器' });
+    const board = editor.locator('.scene-board');
+    await expect(board).toBeVisible();
+
+    // 氛围图槽位：上传一张真实图片后显示出来。
+    await expect(board.locator('.scene-concept')).toBeVisible();
+    await board
+      .locator('input[type=file]')
+      .setInputFiles('examples/gamenote-design/assets/images/sprite-walk.png');
+    await expect(board.locator('.scene-concept img')).toBeVisible();
+
+    // 视角 / 时间 / 地点三个核心标签。
+    await expect(board.locator('.scene-key')).toHaveCount(3);
+    await expect(board.locator('.scene-key', { hasText: '时间' })).toContainText(
+      '雨夜',
+    );
+
+    // 戏剧结构三段。
+    await expect(board.locator('.scene-drama-box')).toHaveCount(3);
+    await expect(board.locator('.scene-drama-box', { hasText: '冲突' })).toContainText(
+      '守夜人',
+    );
+
+    // 双击标签就地改字。
+    await board
+      .locator('.scene-key', { hasText: '时间' })
+      .locator('.scene-editable')
+      .dblclick();
+    const input = board.locator('.scene-inline-input');
+    await input.fill('深夜 · 23:40');
+    await input.press('Control+Enter');
+    await expect(board.locator('.scene-key', { hasText: '时间' })).toContainText(
+      '深夜',
+    );
+
+    // 关联画布上的角色。
+    await board.getByRole('button', { name: '关联节点' }).click();
+    await board
+      .locator('.scene-cast-picker button')
+      .filter({ hasText: '无名旅人' })
+      .click();
+    await expect(board.locator('.scene-cast-chip')).toHaveCount(1);
+    await expect(board.locator('.scene-cast-chip')).toContainText('无名旅人');
+  });
+
   test('NPC 档案卡有头像槽和重点分区，双击可改字', async ({ page }) => {
     await placeNode(page, /^NPC 卡/, 1);
     const npc = page.locator('.react-flow__node-npc').last();

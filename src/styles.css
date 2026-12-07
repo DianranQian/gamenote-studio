@@ -16122,3 +16122,354 @@ html[data-theme='dark'] .export-preview {
   color: var(--ink-faint);
   line-height: 1.55;
 }
+
+/* 场景设计板 ---------------------------------------------------------- */
+
+.scene-canvas {
+  pointer-events: auto;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.scene-board {
+  width: min(560px, 100%);
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+}
+
+.scene-concept {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 150px;
+  overflow: hidden;
+  border-bottom: 1.5px dashed var(--line-strong);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.5), transparent 60%),
+    var(--surface-4);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.scene-concept:hover {
+  color: var(--ink-soft);
+}
+
+.scene-concept img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scene-concept-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+
+.scene-concept-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(30, 20, 12, 0.5);
+  color: #fff;
+}
+
+.scene-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px 8px;
+}
+
+.scene-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scene-title strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 17px;
+}
+
+.scene-title small {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.scene-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.scene-tags span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-soft);
+  font-size: 8.5px;
+}
+
+.scene-key-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 14px 10px;
+}
+
+.scene-key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 9.5px;
+}
+
+.scene-key svg {
+  color: var(--accent);
+}
+
+.scene-key-label {
+  color: var(--ink-faint);
+}
+
+.scene-editable {
+  padding: 0 3px;
+  border-radius: 4px;
+  cursor: text;
+}
+
+.scene-editable:hover {
+  background: var(--surface-4);
+}
+
+.scene-inline-input {
+  width: 100%;
+  min-width: 90px;
+  padding: 2px 5px;
+  border: none;
+  border-radius: 5px;
+  outline: none;
+  resize: vertical;
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--ink);
+  font: inherit;
+}
+
+.scene-drama,
+.scene-cast {
+  padding: 0 14px 10px;
+}
+
+.scene-drama > header,
+.scene-cast > header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.scene-drama > header strong,
+.scene-cast > header strong {
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.scene-drama > header small {
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.scene-drama-track {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.scene-drama-step {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scene-drama-box {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-left: 3px solid var(--accent);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.scene-drama-label {
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.scene-drama-box .scene-editable {
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.scene-drama-arrow {
+  flex: none;
+  color: var(--ink-faint);
+}
+
+.scene-cast-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.scene-cast-add:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.scene-cast-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.scene-cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 9px;
+}
+
+.scene-cast-chip button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.scene-cast-remove {
+  display: grid;
+  place-items: center;
+  opacity: 0.6;
+}
+
+.scene-cast-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.scene-cast-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.scene-cast-picker button {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+.scene-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 14px 14px;
+}
+
+.scene-note-block {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.scene-note-block > header {
+  margin-bottom: 3px;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 10px;
+}
+
+.scene-note-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 1px 0;
+  color: var(--ink-faint);
+  font-size: 9.5px;
+}
+
+.scene-note-row span,
+.scene-note-row em {
+  border-radius: 4px;
+  cursor: text;
+}
+
+.scene-note-row span:hover,
+.scene-note-row em:hover {
+  background: var(--surface-4);
+}
+
+.scene-note-row em {
+  color: var(--ink);
+  font-style: normal;
+  text-align: right;
+}
+
+.scene-note-body {
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: 9px;
+  line-height: 1.55;
+}

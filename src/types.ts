@@ -429,6 +429,10 @@ export type SheetData = {
   answer?: string;
   /** 问答卡专用：掌握程度。 */
   mastery?: 'new' | 'shaky' | 'known';
+  /** 场景卡专用：氛围图 / 概念图（data URL 或图片地址）。 */
+  concept?: string;
+  /** 场景卡专用：这一场戏关联的节点 id（登场角色、事件等）。 */
+  cast?: string[];
   /** 任务卡专用：快速切换的状态。 */
   questStatus?: QuestStatus;
   /** 任务卡专用：前置任务节点 id。 */
