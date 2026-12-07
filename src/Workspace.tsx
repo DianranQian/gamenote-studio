@@ -8523,6 +8523,11 @@ export default function Workspace() {
                 node={node}
                 active={active}
                 aiConfig={aiConfig}
+                related={nodes.map((entry) => ({
+                  id: entry.id,
+                  type: entry.type,
+                  label: displayNodeName(entry),
+                }))}
                 onChange={updateData}
                 onClose={() => closeEditorWindow(node.id)}
               />

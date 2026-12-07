@@ -103,6 +103,50 @@ test.describe('领域模块的节点与编辑器', () => {
     ).toBeVisible();
   });
 
+  test('章节编辑器：工具条、[[引用、目标字数与自动保存', async ({ page }) => {
+    await placeNode(page, /^角色卡/, 0);
+    await placeNode(page, /^章节/, 1);
+    const chapter = page.locator('.react-flow__node-chapter').last();
+    await chapter.dblclick();
+    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    const area = editor.locator('.writing-area');
+    await expect(area).toBeVisible();
+    const foot = editor.locator('.editor-foot');
+
+    // 工具条：没有选区时插入占位文字。
+    await editor.getByTitle('粗体').click();
+    await expect(area).toHaveValue(/\*\*粗体\*\*/);
+
+    // [[ 引用画布上的节点。
+    await area.fill('雨夜，我遇见了 ');
+    await area.pressSequentially('[[', { delay: 60 });
+    const suggest = editor.locator('.ref-suggest');
+    await expect(suggest).toBeVisible();
+    await suggest.getByRole('option', { name: '无名旅人' }).click();
+    await expect(area).toHaveValue(/\[\[无名旅人\]\]/);
+
+    // 目标字数与进度。
+    const target = editor.locator('.writing-target input');
+    await target.fill('500');
+    await expect(target).toHaveValue('500');
+    await expect(foot).toContainText('%');
+
+    // 继续输入后停顿 5 秒自动保存；保存过就不再弹未保存确认。
+    await area.pressSequentially('。', { delay: 30 });
+    await expect(foot).toContainText('未保存');
+    await expect(foot).toContainText('已自动保存', { timeout: 12_000 });
+
+    let asked = false;
+    page.on('dialog', async (dialog) => {
+      asked = true;
+      await dialog.dismiss();
+    });
+    await editor.getByRole('button', { name: '完成' }).click();
+    await expect(editor).toHaveCount(0);
+    expect(asked).toBe(false);
+    await expect(chapter).toContainText('无名旅人');
+  });
+
   test('伏笔编辑器：埋设点→线索→回收点，状态可点', async ({ page }) => {
     await placeNode(page, /^角色卡/, 0);
     await placeNode(page, /^故事大纲/, 1);

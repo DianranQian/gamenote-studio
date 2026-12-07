@@ -16936,3 +16936,132 @@ html[data-theme='dark'] .export-preview {
   margin: 2px 0 0;
   line-height: 1.55;
 }
+
+/* 长文写作：工具栏 + 纸张排版 ------------------------------------------ */
+
+.writing-title {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.writing-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.writing-toolbar button {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.writing-toolbar button:hover {
+  background: var(--surface-3);
+  color: var(--accent-deep);
+}
+
+.writing-toolbar-hint {
+  margin-left: auto;
+  padding-right: 4px;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+/* 纸张：居中、限宽、去掉刺眼的红框 */
+.editor-area.writing-area {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 30px 38px 60px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: 0 8px 24px rgba(101, 74, 46, 0.08);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 2.05;
+}
+
+.editor-area.writing-area:focus {
+  border-color: var(--line-strong);
+  box-shadow: 0 8px 24px rgba(101, 74, 46, 0.1);
+}
+
+.ref-suggest {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 5px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.ref-suggest-label {
+  margin-right: 4px;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.ref-suggest button {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+.ref-suggest button.active,
+.ref-suggest button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.ref-suggest small {
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.writing-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.writing-target input {
+  width: 52px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 9px;
+  text-align: right;
+}

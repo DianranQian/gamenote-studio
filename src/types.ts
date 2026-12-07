@@ -66,6 +66,8 @@ export type TextData = {
   title: string;
   body: string;
   editing?: boolean;
+  /** 写作目标字数；只影响状态栏的进度显示。 */
+  wordTarget?: number;
   ref?: SourceRef;
 };
 export type NoteData = {

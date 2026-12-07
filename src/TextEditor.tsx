@@ -14,6 +14,7 @@ import {
   StickyNote,
   Table2,
   Type,
+  Wand2,
 } from 'lucide-react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
@@ -31,10 +32,13 @@ import { EditorShell } from './EditorShell';
 import { AiDraftPanel } from './AiDraftPanel';
 import { useEditorDraft } from './lib/editor-draft';
 import type { AiConfig } from './lib/ai';
+import { addTodayWords, loadTodayWords } from './lib/writing-stats';
 
 type TextEditorProps = {
   node: AppNode;
   aiConfig: AiConfig;
+  /** 画布上的其它节点，用来在正文里 [[引用]]。 */
+  related?: { id: string; type?: string; label: string }[];
   onChange: (id: string, patch: Record<string, unknown>) => void;
   onClose: () => void;
   active?: boolean;
@@ -46,6 +50,8 @@ type TextDraft = {
   text: string;
   source: string;
   color: string;
+  /** 目标字数；0 表示不设目标。 */
+  target: number;
 };
 
 const TEXT_LIKE_TYPES = new Set<string>([
@@ -59,6 +65,7 @@ const TEXT_LIKE_TYPES = new Set<string>([
 export function TextEditor({
   node,
   aiConfig,
+  related = [],
   onChange,
   onClose,
   active = true,
@@ -82,6 +89,7 @@ export function TextEditor({
       source: typeof data.source === 'string' ? data.source : '',
       color:
         typeof data.color === 'string' ? data.color : NOTE_COLORS[0] ?? '',
+      target: typeof data.wordTarget === 'number' ? data.wordTarget : 0,
     };
     // 只在这个节点打开时初始化一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,20 +125,56 @@ export function TextEditor({
   );
 
   const close = useCallback(() => {
-    if (dirty && !window.confirm(t('有未保存的修改，确定关闭吗？'))) return;
+    const pending = JSON.stringify(draftRef.current) !== lastSavedRef.current;
+    if (pending && !window.confirm(t('有未保存的修改，确定关闭吗？'))) return;
     onClose();
-  }, [dirty, onClose]);
+  }, [onClose]);
+
+  // 自动保存的定时器拿不到最新的草稿，只能通过 ref 读。
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    // eslint-disable-next-line react/immutability
+    draftRef.current = draft;
+  }, [draft]);
+  const lastSavedRef = useRef(JSON.stringify(initial));
+  const [autosaveAt, setAutosaveAt] = useState<number | null>(null);
+  // 自动保存那一刻的草稿快照，用来区分「已保存」和「又改了」。
+  const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(initial));
+
+  /** 把草稿写回节点，但不关闭编辑器。 */
+  const commit = useCallback(() => {
+    const current = draftRef.current;
+    if (isText) {
+      onChange(node.id, {
+        title: current.title,
+        body: current.body,
+        wordTarget: current.target,
+      });
+    } else if (isNote) {
+      onChange(node.id, { text: current.text, color: current.color });
+    } else if (isMarkdown) {
+      onChange(node.id, { source: current.source });
+    }
+    // eslint-disable-next-line react/immutability
+    lastSavedRef.current = JSON.stringify(current);
+  }, [isMarkdown, isNote, isText, node.id, onChange]);
 
   const save = useCallback(() => {
-    if (isText) {
-      onChange(node.id, { title: draft.title, body: draft.body });
-    } else if (isNote) {
-      onChange(node.id, { text: draft.text, color: draft.color });
-    } else if (isMarkdown) {
-      onChange(node.id, { source: draft.source });
-    }
+    commit();
     onClose();
-  }, [draft, isMarkdown, isNote, isText, node.id, onChange, onClose]);
+  }, [commit, onClose]);
+
+  // 长文每 5 秒自动落一次草稿；没有变化时不写，避免无意义的整树重渲染。
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => {
+      if (JSON.stringify(draftRef.current) === lastSavedRef.current) return;
+      commit();
+      setAutosaveAt(Date.now());
+      setSavedSnapshot(JSON.stringify(draftRef.current));
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [active, commit]);
 
   const insertMarkdown = useCallback(
     (before: string, after = '', placeholder = '') => {
@@ -164,6 +208,167 @@ export function TextEditor({
     });
     view.focus();
   }, []);
+
+  /* ---------------------- 长文写作辅助 ---------------------- */
+
+  const [refMenu, setRefMenu] = useState<{
+    start: number;
+    query: string;
+  } | null>(null);
+  const [refIndex, setRefIndex] = useState(0);
+  const [todayWords, setTodayWords] = useState(() => loadTodayWords());
+  const lastLengthRef = useRef<number | null>(null);
+
+  // 今日码字：只累计新增的字符，删除不扣。
+  useEffect(() => {
+    if (!isText) return;
+    const length = draft.body.length;
+    if (lastLengthRef.current !== null && length > lastLengthRef.current) {
+      setTodayWords(addTodayWords(length - lastLengthRef.current));
+    }
+    lastLengthRef.current = length;
+  }, [draft.body, isText]);
+
+  const refCandidates = useMemo(() => {
+    if (!refMenu) return [];
+    const query = refMenu.query.trim().toLowerCase();
+    // 编剧时最常引用角色、场景、伏笔这些内容节点，工具节点排在后面。
+    const priority = new Set([
+      'character',
+      'npc',
+      'scene',
+      'chapter',
+      'outline',
+      'foreshadow',
+      'clue',
+      'quest',
+      'item',
+      'campaign',
+      'shot',
+      'storyboard',
+      'branch',
+      'session',
+      'script',
+      'knowledge',
+    ]);
+    const rank = (type: string | undefined) =>
+      type && priority.has(type) ? 0 : 1;
+    return [...related]
+      .filter((entry) => !query || entry.label.toLowerCase().includes(query))
+      .sort((a, b) => rank(a.type) - rank(b.type))
+      .slice(0, 8);
+  }, [refMenu, related]);
+
+  /** 光标前是否正在输入 [[ 或 @，是则打开引用建议。 */
+  const detectRef = (value: string, caret: number) => {
+    const before = value.slice(0, caret);
+    const wiki = /\[\[([^[\]\n]{0,40})$/.exec(before);
+    const at = /(?:^|\s)@([^[\]\n@]{0,40})$/.exec(before);
+    if (wiki) {
+      setRefMenu({ start: caret - wiki[1].length - 2, query: wiki[1] });
+      setRefIndex(0);
+    } else if (at) {
+      setRefMenu({ start: caret - at[1].length - 1, query: at[1] });
+      setRefIndex(0);
+    } else {
+      setRefMenu(null);
+    }
+  };
+
+  /** 把 [[标题]] 写进正文，替换掉触发用的半截 [[查询。 */
+  const applyRef = (entry: { id: string; label: string }) => {
+    const area = areaRef.current;
+    if (!area || !refMenu) return;
+    const caret = area.selectionStart;
+    const text = `[[${entry.label}]]`;
+    const next =
+      draft.body.slice(0, refMenu.start) + text + draft.body.slice(caret);
+    update({ body: next });
+    setRefMenu(null);
+    requestAnimationFrame(() => {
+      area.focus();
+      const pos = refMenu.start + text.length;
+      area.setSelectionRange(pos, pos);
+    });
+  };
+
+  const insertAtCaret = (text: string) => {
+    const area = areaRef.current;
+    if (!area) return;
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const next = draft.body.slice(0, start) + text + draft.body.slice(end);
+    update({ body: next });
+    const caret = start + text.length;
+    detectRef(next, caret);
+    requestAnimationFrame(() => {
+      area.focus();
+      area.setSelectionRange(caret, caret);
+    });
+  };
+
+  /** 给选区加 Markdown 包裹（粗体、斜体）。 */
+  const wrapSelection = (before: string, after = '', placeholder = '') => {
+    const area = areaRef.current;
+    if (!area) return;
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const selected = draft.body.slice(start, end) || placeholder;
+    const text = `${before}${selected}${after}`;
+    const next = draft.body.slice(0, start) + text + draft.body.slice(end);
+    update({ body: next });
+    requestAnimationFrame(() => {
+      area.focus();
+      area.setSelectionRange(
+        start + before.length,
+        start + before.length + selected.length,
+      );
+    });
+  };
+
+  /** 在光标所在行前加前缀（标题、引用、列表）。 */
+  const prefixLine = (prefix: string) => {
+    const area = areaRef.current;
+    if (!area) return;
+    const caret = area.selectionStart;
+    const lineStart = draft.body.lastIndexOf('\n', caret - 1) + 1;
+    const next =
+      draft.body.slice(0, lineStart) + prefix + draft.body.slice(lineStart);
+    update({ body: next });
+    requestAnimationFrame(() => {
+      area.focus();
+      area.setSelectionRange(caret + prefix.length, caret + prefix.length);
+    });
+  };
+
+  /** 一键排版：去行尾空格、合并空行、给正文段落加首行缩进。 */
+  const tidy = () => {
+    const area = areaRef.current;
+    if (!area) return;
+    const out: string[] = [];
+    for (const raw of draft.body.replace(/\r\n/g, '\n').split('\n')) {
+      const line = raw.replace(/[ \t]+$/, '');
+      const trimmed = line.trim();
+      if (!trimmed) {
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        continue;
+      }
+      // 已有缩进、标题、引用、列表、表格、代码块保持原样。
+      out.push(
+        /^(#{1,6}\s|>|[-*+]\s|\d+[.、]\s|\||```|　　)/.test(trimmed)
+          ? trimmed
+          : `　　${trimmed}`,
+      );
+    }
+    const tidied = out.join('\n').trim();
+    if (!tidied || tidied === draft.body) return;
+    // execCommand 走原生输入：既有 React 的 onChange，也保留浏览器撤销。
+    area.focus();
+    area.select();
+    if (!document.execCommand('insertText', false, tidied)) {
+      update({ body: tidied });
+    }
+  };
 
   if (!isText && !isNote && !isMarkdown) return null;
 
@@ -215,26 +420,155 @@ export function TextEditor({
         ) : undefined
       }
       footerHint={
-        <>
-          {t('{count} 个字符', { count })} ·{' '}
-          {t('Esc 关闭 · Ctrl/Cmd + Enter 完成')}
-        </>
+        isText ? (
+          <>
+            {t('{count} 个字符', { count })} ·{' '}
+            {t('{count} 段', {
+              count: draft.body.split('\n').filter((line) => line.trim()).length,
+            })}{' '}
+            ·{' '}
+            <label className="writing-target">
+              {t('目标字数')}
+              <input
+                type="number"
+                min={0}
+                step={100}
+                value={draft.target || ''}
+                placeholder="0"
+                onChange={(event) =>
+                  update({ target: Number(event.target.value) || 0 })
+                }
+              />
+              {t('字')}
+              {draft.target > 0 &&
+                ` · ${Math.min(100, Math.round((count / draft.target) * 100))}%`}
+            </label>{' '}
+            · {t('今日 {count} 字', { count: todayWords })} ·{' '}
+            {JSON.stringify(draft) === savedSnapshot
+              ? autosaveAt
+                ? t('已自动保存')
+                : t('已保存')
+              : t('未保存')}{' '}
+            ·{' '}
+            {t('Esc 关闭 · Ctrl/Cmd + Enter 完成')}
+          </>
+        ) : (
+          <>
+            {t('{count} 个字符', { count })} ·{' '}
+            {t('Esc 关闭 · Ctrl/Cmd + Enter 完成')}
+          </>
+        )
       }
     >
       {isText && (
         <>
           <input
-            className="editor-title"
+            className="editor-title writing-title"
             value={draft.title}
             placeholder={t('标题')}
             onChange={(event) => update({ title: event.target.value })}
           />
+          <div className="writing-toolbar" role="toolbar" aria-label={t('排版工具')}>
+            <button type="button" title={t('标题')} onClick={() => prefixLine('## ')}>
+              H
+            </button>
+            <button
+              type="button"
+              title={t('粗体')}
+              onClick={() => wrapSelection('**', '**', t('粗体'))}
+            >
+              <Bold size={14} />
+            </button>
+            <button
+              type="button"
+              title={t('斜体')}
+              onClick={() => wrapSelection('*', '*', t('斜体'))}
+            >
+              <Italic size={14} />
+            </button>
+            <button type="button" title={t('引用')} onClick={() => prefixLine('> ')}>
+              <Quote size={14} />
+            </button>
+            <button type="button" title={t('列表')} onClick={() => prefixLine('- ')}>
+              <List size={14} />
+            </button>
+            <button
+              type="button"
+              title={t('引用节点：[[ 或 @')}
+              onClick={() => insertAtCaret('[[')}
+            >
+              <Link2 size={14} />
+            </button>
+            <button
+              type="button"
+              title={t('一键排版：首行缩进、去行尾空格、合并空行')}
+              onClick={tidy}
+            >
+              <Wand2 size={14} />
+            </button>
+            <span className="writing-toolbar-hint">
+              {t('Markdown 语法 · 纯文本保存')}
+            </span>
+          </div>
+
+          {refMenu && (
+            <div className="ref-suggest" role="listbox" aria-label={t('引用节点')}>
+              <span className="ref-suggest-label">{t('引用节点')}</span>
+              {refCandidates.length === 0 && (
+                <small>{t('没有匹配的节点')}</small>
+              )}
+              {refCandidates.map((entry, index) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  role="option"
+                  aria-selected={index === refIndex}
+                  className={index === refIndex ? 'active' : ''}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    applyRef(entry);
+                  }}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <textarea
             ref={areaRef}
-            className="editor-area"
+            className="editor-area writing-area"
             value={draft.body}
             placeholder={t('写下正文……')}
-            onChange={(event) => update({ body: event.target.value })}
+            onChange={(event) => {
+              update({ body: event.target.value });
+              detectRef(event.target.value, event.target.selectionStart);
+            }}
+            onClick={(event) =>
+              detectRef(draft.body, event.currentTarget.selectionStart)
+            }
+            onKeyDown={(event) => {
+              if (!refMenu) return;
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setRefIndex((index) =>
+                  Math.min(index + 1, Math.max(0, refCandidates.length - 1)),
+                );
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setRefIndex((index) => Math.max(index - 1, 0));
+              } else if (
+                (event.key === 'Enter' || event.key === 'Tab') &&
+                refCandidates[refIndex]
+              ) {
+                event.preventDefault();
+                applyRef(refCandidates[refIndex]);
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setRefMenu(null);
+              }
+            }}
           />
         </>
       )}
