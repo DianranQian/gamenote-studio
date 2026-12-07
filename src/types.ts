@@ -391,10 +391,23 @@ export type TimelineData = {
   ref?: SourceRef;
 };
 
+/** 自定义模组字段的数据类型；不填时按单行文本处理。 */
+export type SheetFieldType =
+  | 'text'
+  | 'longtext'
+  | 'number'
+  | 'select'
+  | 'boolean'
+  | 'image';
+
 export type SheetRow = {
   id: string;
   label: string;
   value: string;
+  /** 只影响展示与输入控件，值始终以字符串保存。 */
+  type?: SheetFieldType;
+  /** type 为 select 时的候选项。 */
+  options?: string[];
 };
 
 export type SheetSection = {

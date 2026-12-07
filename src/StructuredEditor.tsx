@@ -94,7 +94,7 @@ const DIAGRAM_CANVAS_TYPES = new Set([
 ]);
 
 /** 用通用档案卡预览的分区型节点。 */
-const PROFILE_CANVAS_TYPES = new Set(['question', 'npc']);
+const PROFILE_CANVAS_TYPES = new Set(['question', 'npc', 'custom']);
 
 /** 这些卡片有头像 / 立绘槽位。 */
 const AVATAR_TYPES = new Set(['npc', 'campaign']);

@@ -969,7 +969,13 @@ function sheetSpec(
           {nodeType === 'custom' && (
             <CustomTemplateBar
               sections={current.sections ?? []}
-              onApply={(sections) => update({ sections })}
+              accent={current.accent}
+              onApply={(template) =>
+                update({
+                  sections: template.sections,
+                  ...(template.accent ? { accent: template.accent } : {}),
+                })
+              }
             />
           )}
           <StructuredField label={t('副标题')}>
@@ -1128,6 +1134,30 @@ function sheetSpec(
                       )
                     }
                   />
+                  <select
+                    className="structured-row-type"
+                    aria-label={t('字段类型')}
+                    value={row.type ?? 'text'}
+                    onChange={(event) =>
+                      setRows(
+                        rows.map((entry) =>
+                          entry.id === row.id
+                            ? {
+                                ...entry,
+                                type: event.target.value as SheetRow['type'],
+                              }
+                            : entry,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="text">{t('单行文本')}</option>
+                    <option value="longtext">{t('多行文本')}</option>
+                    <option value="number">{t('数字')}</option>
+                    <option value="select">{t('下拉选择')}</option>
+                    <option value="boolean">{t('勾选')}</option>
+                    <option value="image">{t('图片')}</option>
+                  </select>
                   <button
                     type="button"
                     className="structured-icon-button danger"
@@ -1138,6 +1168,29 @@ function sheetSpec(
                   >
                     <Trash2 size={12} />
                   </button>
+                  {row.type === 'select' && (
+                    <input
+                      className="structured-extras-options"
+                      value={(row.options ?? []).join(', ')}
+                      placeholder={t('选项，用逗号分隔，例如：S, A, B')}
+                      aria-label={t('下拉选项')}
+                      onChange={(event) =>
+                        setRows(
+                          rows.map((entry) =>
+                            entry.id === row.id
+                              ? {
+                                  ...entry,
+                                  options: event.target.value
+                                    .split(/[,，]/)
+                                    .map((option) => option.trim())
+                                    .filter(Boolean),
+                                }
+                              : entry,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                 </div>
               ))
             )}

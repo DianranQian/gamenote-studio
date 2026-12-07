@@ -45,6 +45,45 @@ test.describe('节点库拖拽与自定义模板', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(17);
   });
 
+  test('自定义模组的字段支持类型与下拉选项', async ({ page }) => {
+    await placeNode(page, '自定义模组');
+    await page.locator('.react-flow__node').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '自定义模组编辑器' });
+    const card = editor.locator('.profile-card');
+    await expect(card).toBeVisible();
+
+    // 选中第一个分区，添加一个下拉字段。
+    await editor.locator('.structured-item-main').first().click();
+    await editor
+      .locator('.structured-extras-head')
+      .getByRole('button', { name: '添加' })
+      .click();
+    const row = editor.locator('.structured-extras-row').last();
+    await row.locator('input').first().fill('等级');
+    await row.locator('select').selectOption('select');
+    await row.locator('.structured-extras-options').fill('S, A, B');
+
+    // 中间卡片立刻变成下拉框，并能选值。
+    const cardSelect = card.locator('.profile-row-select').last();
+    await expect(cardSelect).toBeVisible();
+    await cardSelect.selectOption('A');
+
+    // 保存后重新打开，类型、选项和值都还在。
+    await editor.getByRole('button', { name: '保存' }).click();
+    await expect(editor).toHaveCount(0);
+    await page.locator('.react-flow__node').last().dblclick();
+    const reopened = page.getByRole('dialog', { name: '自定义模组编辑器' });
+    await reopened.locator('.structured-item-main').first().click();
+    const savedRow = reopened.locator('.structured-extras-row').last();
+    await expect(savedRow.locator('select')).toHaveValue('select');
+    await expect(savedRow.locator('.structured-extras-options')).toHaveValue(
+      'S, A, B',
+    );
+    await expect(
+      reopened.locator('.profile-card .profile-row-select').last(),
+    ).toHaveValue('A');
+  });
+
   test('自定义模组可以存成模板并一键套用', async ({ page }) => {
     await placeNode(page, '自定义模组');
     await page.locator('.react-flow__node').last().dblclick();

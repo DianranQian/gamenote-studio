@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, ImagePlus } from 'lucide-react';
 import type { SheetData, SheetRow, SheetSection } from './types';
 import { translate as t } from './lib/i18n';
 
@@ -35,6 +35,7 @@ export function ProfileCanvas({
 }) {
   const sections = Array.isArray(data.sections) ? data.sections : [];
   const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const avatarRef = useRef<HTMLInputElement>(null);
 
   const patchSections = (next: SheetSection[]) => onChange({ sections: next });
@@ -97,31 +98,63 @@ export function ProfileCanvas({
     if (file) readImage(file);
   };
 
-  const renderInput = () =>
-    editing && (
-      <input
-        className="profile-inline-input"
-        autoFocus
-        value={editing.value}
-        onChange={(event) =>
-          setEditing((current) =>
-            current ? { ...current, value: event.target.value } : current,
-          )
+  const renderInput = (row?: SheetRow) => {
+    if (!editing) return null;
+    const shared = {
+      className: 'profile-inline-input',
+      autoFocus: true,
+      value: editing.value,
+      onChange: (
+        event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+      ) =>
+        setEditing((current) =>
+          current ? { ...current, value: event.target.value } : current,
+        ),
+      onBlur: commit,
+      onKeyDown: (event: React.KeyboardEvent) => {
+        if (event.key === 'Enter' && (row?.type !== 'longtext' || event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          commit();
+        } else if (event.key === 'Escape') {
+          // 只取消这一格的编辑，不关闭整个编辑器。
+          event.preventDefault();
+          event.stopPropagation();
+          setEditing(null);
         }
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            commit();
-          } else if (event.key === 'Escape') {
-            // 只取消这一格的编辑，不关闭整个编辑器。
-            event.preventDefault();
-            event.stopPropagation();
-            setEditing(null);
-          }
-        }}
+      },
+    };
+    return row?.type === 'longtext' ? (
+      <textarea {...shared} rows={3} />
+    ) : (
+      <input
+        {...shared}
+        type={row?.type === 'number' ? 'number' : 'text'}
       />
     );
+  };
+
+  const toggleSection = (id: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const uploadRowImage = (sectionId: string, rowId: string, file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    if (file.size > 2 * 1024 * 1024) {
+      window.alert(t('图片请小于 2 MB'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateRow(sectionId, rowId, { value: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   return (
     <div className={`profile-canvas profile-${variant}`}>
@@ -192,76 +225,143 @@ export function ProfileCanvas({
               {t('还没有分区，在右侧添加一个。')}
             </p>
           )}
-          {sections.map((section) => (
-            <section
-              className={`profile-section ${
-                KEY_SECTION.test(section.label) ? 'is-key' : ''
-              }`}
-              key={section.id}
-            >
-              <header>
-                {editing?.field === 'section' &&
-                editing.sectionId === section.id ? (
-                  renderInput()
-                ) : (
-                  <strong
-                    onDoubleClick={() =>
-                      setEditing({
-                        field: 'section',
-                        sectionId: section.id,
-                        value: section.label,
-                      })
-                    }
+          {sections.map((section) => {
+            const isCollapsed = collapsed.has(section.id);
+            return (
+              <section
+                className={`profile-section ${
+                  KEY_SECTION.test(section.label) ? 'is-key' : ''
+                }`}
+                key={section.id}
+              >
+                <header>
+                  <button
+                    type="button"
+                    className="profile-section-toggle"
+                    title={isCollapsed ? t('展开分区') : t('折叠分区')}
+                    onClick={() => toggleSection(section.id)}
                   >
-                    {section.label}
-                  </strong>
+                    {isCollapsed ? (
+                      <ChevronRight size={11} />
+                    ) : (
+                      <ChevronDown size={11} />
+                    )}
+                  </button>
+                  {editing?.field === 'section' &&
+                  editing.sectionId === section.id ? (
+                    renderInput()
+                  ) : (
+                    <strong
+                      onDoubleClick={() =>
+                        setEditing({
+                          field: 'section',
+                          sectionId: section.id,
+                          value: section.label,
+                        })
+                      }
+                    >
+                      {section.label}
+                    </strong>
+                  )}
+                </header>
+                {!isCollapsed && (
+                  <>
+                    {(section.rows ?? []).map((row) => (
+                      <div className="profile-row" key={row.id}>
+                        {editing?.field === 'label' &&
+                        editing.sectionId === section.id &&
+                        editing.rowId === row.id ? (
+                          renderInput()
+                        ) : (
+                          <span
+                            className="profile-row-label"
+                            onDoubleClick={() =>
+                              setEditing({
+                                field: 'label',
+                                sectionId: section.id,
+                                rowId: row.id,
+                                value: row.label,
+                              })
+                            }
+                          >
+                            {row.label}
+                          </span>
+                        )}
+                        {editing?.field === 'value' &&
+                        editing.sectionId === section.id &&
+                        editing.rowId === row.id ? (
+                          renderInput(row)
+                        ) : row.type === 'select' ? (
+                          <select
+                            className="profile-row-select"
+                            value={row.value}
+                            aria-label={row.label}
+                            onChange={(event) =>
+                              updateRow(section.id, row.id, {
+                                value: event.target.value,
+                              })
+                            }
+                          >
+                            <option value="">{t('未选择')}</option>
+                            {(row.options ?? []).map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                        ) : row.type === 'boolean' ? (
+                          <input
+                            type="checkbox"
+                            className="profile-row-check"
+                            aria-label={row.label}
+                            checked={row.value === 'true'}
+                            onChange={(event) =>
+                              updateRow(section.id, row.id, {
+                                value: event.target.checked ? 'true' : 'false',
+                              })
+                            }
+                          />
+                        ) : row.type === 'image' ? (
+                          <label className="profile-row-image" title={t('点击上传图片')}>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                event.target.value = '';
+                                if (file) uploadRowImage(section.id, row.id, file);
+                              }}
+                            />
+                            {row.value ? (
+                              <img src={row.value} alt={row.label} />
+                            ) : (
+                              <ImagePlus size={12} />
+                            )}
+                          </label>
+                        ) : (
+                          <span
+                            className="profile-row-value"
+                            onDoubleClick={() =>
+                              setEditing({
+                                field: 'value',
+                                sectionId: section.id,
+                                rowId: row.id,
+                                value: row.value,
+                              })
+                            }
+                          >
+                            {row.value || t('双击填写')}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                    {section.body && <p className="profile-note">{section.body}</p>}
+                  </>
                 )}
-              </header>
-              {(section.rows ?? []).map((row) => (
-                <div className="profile-row" key={row.id}>
-                  {editing?.field === 'label' &&
-                  editing.sectionId === section.id &&
-                  editing.rowId === row.id ? (
-                    renderInput()
-                  ) : (
-                    <span
-                      className="profile-row-label"
-                      onDoubleClick={() =>
-                        setEditing({
-                          field: 'label',
-                          sectionId: section.id,
-                          rowId: row.id,
-                          value: row.label,
-                        })
-                      }
-                    >
-                      {row.label}
-                    </span>
-                  )}
-                  {editing?.field === 'value' &&
-                  editing.sectionId === section.id &&
-                  editing.rowId === row.id ? (
-                    renderInput()
-                  ) : (
-                    <span
-                      className="profile-row-value"
-                      onDoubleClick={() =>
-                        setEditing({
-                          field: 'value',
-                          sectionId: section.id,
-                          rowId: row.id,
-                          value: row.value,
-                        })
-                      }
-                    >
-                      {row.value || t('双击填写')}
-                    </span>
-                  )}
-                </div>
-              ))}
-              {section.body && <p className="profile-note">{section.body}</p>}
-            </section>
-          ))}
+              </section>
+            );
+          })}
         </div>
       </article>
     </div>

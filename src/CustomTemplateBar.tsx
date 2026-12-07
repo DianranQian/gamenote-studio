@@ -9,6 +9,8 @@ type CustomTemplate = {
   id: string;
   name: string;
   sections: SheetSection[];
+  /** 模板只存骨架：分区、字段、类型和强调色，不存具体内容。 */
+  accent?: string;
 };
 
 function loadCustomTemplates(): CustomTemplate[] {
@@ -41,10 +43,12 @@ function saveCustomTemplates(list: CustomTemplate[]) {
 /** 自定义模组的模板条：把常用分区组合存下来，一键复用。 */
 export function CustomTemplateBar({
   sections,
+  accent,
   onApply,
 }: {
   sections: SheetSection[];
-  onApply: (sections: SheetSection[]) => void;
+  accent?: string;
+  onApply: (template: { sections: SheetSection[]; accent?: string }) => void;
 }) {
   const [templates, setTemplates] = useState<CustomTemplate[]>(loadCustomTemplates);
   const [name, setName] = useState('');
@@ -58,6 +62,7 @@ export function CustomTemplateBar({
         id: `tpl-${crypto.randomUUID()}`,
         name: trimmed,
         sections,
+        ...(accent ? { accent } : {}),
       },
     ].slice(-12);
     setTemplates(next);
@@ -82,8 +87,19 @@ export function CustomTemplateBar({
         <span className="custom-template-chip" key={template.id}>
           <button
             type="button"
-            onClick={() => onApply(cloneSections(template.sections))}
-            title={t('套用这个模板')}
+            onClick={() =>
+              onApply({
+                sections: cloneSections(template.sections),
+                accent: template.accent,
+              })
+            }
+            title={t('{sections} 个分区 · {fields} 个字段', {
+              sections: template.sections.length,
+              fields: template.sections.reduce(
+                (sum, section) => sum + section.rows.length,
+                0,
+              ),
+            })}
           >
             {template.name}
           </button>
@@ -102,7 +118,7 @@ export function CustomTemplateBar({
       ))}
       <input
         value={name}
-        placeholder={t('模板名称')}
+        placeholder={t('模板名称（只存结构）')}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
