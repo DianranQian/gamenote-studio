@@ -48,6 +48,14 @@ type TextDraft = {
   color: string;
 };
 
+const TEXT_LIKE_TYPES = new Set<string>([
+  'text',
+  'chapter',
+  'script',
+  'knowledge',
+  'session',
+]);
+
 export function TextEditor({
   node,
   aiConfig,
@@ -59,7 +67,8 @@ export function TextEditor({
   const cmRef = useRef<ReactCodeMirrorRef>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [mdMode, setMdMode] = useState<'edit' | 'split' | 'preview'>('split');
-  const isText = node.type === 'text';
+  // 章节、剧本、知识卡、团务记录复用文本编辑器的 title + body 结构。
+  const isText = TEXT_LIKE_TYPES.has(node.type ?? '');
   const isNote = node.type === 'note';
   const isMarkdown = node.type === 'markdown';
   const ref = (node.data as { ref?: { path: string } }).ref;

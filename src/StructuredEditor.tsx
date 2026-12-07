@@ -78,6 +78,9 @@ const DIAGRAM_CANVAS_TYPES = new Set([
   'erd',
   'userflow',
   'componenttree',
+  'outline',
+  'storyboard',
+  'branch',
 ]);
 
 export function StructuredEditor({

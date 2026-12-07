@@ -658,6 +658,14 @@ const SHEET_META: Record<string, { title: string; subtitle: string }> = {
   custom: { title: '自定义模组编辑器', subtitle: '自定义字段、分区与颜色' },
   terrain: { title: '场地编辑器', subtitle: '环境、危险度、资源与关联关卡' },
   building: { title: '建筑编辑器', subtitle: '建造成本、功能产出、驻守与前置' },
+  scene: { title: '场景编辑器', subtitle: '视角、时间、地点与戏剧结构' },
+  foreshadow: { title: '伏笔编辑器', subtitle: '埋设、线索、回收与状态' },
+  shot: { title: '镜头编辑器', subtitle: '景别、机位、时长与声音' },
+  question: { title: '问题卡编辑器', subtitle: '问题、答案、来源与掌握程度' },
+  glossary: { title: '术语表编辑器', subtitle: '名词、缩写与团队约定' },
+  campaign: { title: '战役编辑器', subtitle: '世界观、规则、玩家与进度' },
+  npc: { title: 'NPC 编辑器', subtitle: '身份、动机、秘密与关系' },
+  clue: { title: '线索编辑器', subtitle: '内容、获取方式、指向与状态' },
 };
 
 function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
@@ -917,6 +925,18 @@ const DIAGRAM_META: Record<
   erd: {
     title: '数据模型编辑器',
     subtitle: '实体、字段与一对多 / 多对多关系',
+  },
+  outline: {
+    title: '故事大纲编辑器',
+    subtitle: '开端、发展、高潮与结局',
+  },
+  storyboard: {
+    title: '分镜板编辑器',
+    subtitle: '镜头顺序、转场与情绪节奏',
+  },
+  branch: {
+    title: '剧情分支编辑器',
+    subtitle: '选择、条件与多结局',
   },
   userflow: {
     title: '用户流程编辑器',
@@ -1200,6 +1220,9 @@ export function buildStructuredSpec(
     case 'erd':
     case 'userflow':
     case 'componenttree':
+    case 'outline':
+    case 'storyboard':
+    case 'branch':
       return diagramSpec(type, data);
     case 'character':
     case 'quest':
@@ -1210,6 +1233,14 @@ export function buildStructuredSpec(
     case 'custom':
     case 'terrain':
     case 'building':
+    case 'scene':
+    case 'foreshadow':
+    case 'shot':
+    case 'question':
+    case 'glossary':
+    case 'campaign':
+    case 'npc':
+    case 'clue':
       return sheetSpec(type, data);
     default:
       return null;

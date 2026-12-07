@@ -63,7 +63,7 @@
 
 ## 节点归属模块
 
-每个节点类型在 `src/lib/domain-modules.ts` 的 `NODE_MODULE` 里登记唯一归属模块。模块开关只存在本机（localStorage `gamenote-studio.modules`），**不写进画布文件**：
+每个节点类型在 `src/lib/domain-modules.ts` 的 `NODE_MODULE` 里登记唯一归属模块（通用创作、媒体预览、游戏研发、产品设计、小说创作、视频分镜、知识管理、TRPG 与互动叙事、自定义）。模块开关只存在本机（localStorage `gamenote-studio.modules`），**不写进画布文件**：
 
 - 关掉某个模块只是节点库不再列出它的节点，画布上已有的节点照常显示、编辑、保存；
 - 所以同一份画布在不同机器上、不同模块设置下都能完整打开；

@@ -22,6 +22,10 @@ export const MARKDOWN_BODY_KEY: Partial<Record<NodeKind, string>> = {
   markdown: 'source',
   heading: 'text',
   comment: 'text',
+  chapter: 'body',
+  script: 'body',
+  knowledge: 'body',
+  session: 'body',
 };
 
 /** 整体数据放进 .json 的结构化节点。媒体和画布节点继续内联。 */
@@ -53,6 +57,17 @@ export const JSON_CONTENT_KINDS = new Set<NodeKind>([
   'terrain',
   'building',
   'checklist',
+  'scene',
+  'foreshadow',
+  'shot',
+  'question',
+  'glossary',
+  'campaign',
+  'npc',
+  'clue',
+  'outline',
+  'storyboard',
+  'branch',
 ]);
 
 export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
@@ -95,6 +110,21 @@ export const NODE_LABELS: Record<NodeKind | 'group' | 'packnode', string> = {
   componenttree: '组件树',
   formula: '数值曲线',
   custom: '自定义模组',
+  chapter: '章节',
+  scene: '场景卡',
+  outline: '故事大��',
+  foreshadow: '伏笔表',
+  shot: '镜头卡',
+  storyboard: '分镜板',
+  script: '剧本',
+  knowledge: '知识卡',
+  question: '问题卡',
+  glossary: '术语表',
+  campaign: '战役卡',
+  npc: 'NPC 卡',
+  clue: '线索卡',
+  branch: '剧情分支',
+  session: '团务记录',
   terrain: '场地',
   building: '建筑',
   packnode: '节点包节点',
@@ -145,6 +175,21 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   custom: { width: 400, height: 340 },
   terrain: { width: 460, height: 340 },
   building: { width: 420, height: 300 },
+  chapter: { width: 340, height: 220 },
+  script: { width: 360, height: 240 },
+  knowledge: { width: 340, height: 220 },
+  session: { width: 360, height: 240 },
+  scene: { width: 390, height: 340 },
+  foreshadow: { width: 390, height: 320 },
+  shot: { width: 390, height: 340 },
+  question: { width: 390, height: 320 },
+  glossary: { width: 390, height: 320 },
+  campaign: { width: 390, height: 340 },
+  npc: { width: 390, height: 340 },
+  clue: { width: 390, height: 320 },
+  outline: { width: 420, height: 320 },
+  storyboard: { width: 420, height: 320 },
+  branch: { width: 420, height: 320 },
 };
 
 function uid(prefix: string): string {
@@ -981,6 +1026,296 @@ export function createNodeWith(
             sheetSection('规则', [], '双击节点或点「设计」打开编辑器，随意增删分区和字段。'),
           ],
         },
+      };
+    case 'outline':
+      return {
+        id,
+        type: 'outline',
+        position,
+        style,
+        data: buildDiagram(
+          '故事大纲',
+          [
+            { label: '开端', x: 10, y: 24, kind: 'start' },
+            { label: '发展', x: 34, y: 50 },
+            { label: '高潮', x: 58, y: 76, kind: 'decision' },
+            { label: '结局', x: 88, y: 50, kind: 'end' },
+          ],
+          [
+            { from: 0, to: 1, label: '建立目标' },
+            { from: 1, to: 2, label: '冲突升级' },
+            { from: 2, to: 3, label: '代价与选择' },
+          ],
+        ),
+      };
+    case 'chapter':
+      return {
+        id,
+        type: 'chapter',
+        position,
+        style,
+        data: { title: t('新章节'), body: '' },
+      };
+    case 'script':
+      return {
+        id,
+        type: 'script',
+        position,
+        style,
+        data: { title: t('新剧本'), body: '' },
+      };
+    case 'knowledge':
+      return {
+        id,
+        type: 'knowledge',
+        position,
+        style,
+        data: { title: t('新知识卡'), body: '' },
+      };
+    case 'session':
+      return {
+        id,
+        type: 'session',
+        position,
+        style,
+        data: { title: t('新团务记录'), body: '' },
+      };
+    case 'scene':
+      return {
+        id,
+        type: 'scene',
+        position,
+        style,
+        data: {
+          title: '雨夜的码头',
+          subtitle: '场景 · 第二章',
+          tags: ['主角视角', '夜'],
+          accent: '#7fa9b8',
+          sections: [
+            sheetSection('场景信息', [
+              ['视角', '林岚'],
+              ['时间', '雨夜 · 23:10'],
+              ['地点', '旧码头'],
+            ]),
+            sheetSection('戏剧结构', [
+              ['目标', '找到失踪的货单'],
+              ['冲突', '守夜人不肯放行'],
+              ['结果', '暂时退让，记下仓库编号'],
+            ]),
+            sheetSection('细节', [], '气味、声音、光线都可以先记在这里。'),
+          ],
+        },
+      };
+    case 'foreshadow':
+      return {
+        id,
+        type: 'foreshadow',
+        position,
+        style,
+        data: {
+          title: '断线的红围巾',
+          subtitle: '伏笔 · 待回收',
+          tags: ['主线'],
+          accent: '#c98f9e',
+          sections: [
+            sheetSection('伏笔', [
+              ['埋设', '第二章 · 码头'],
+              ['线索', '围巾挂在栏杆上'],
+              ['回收', '第七章 · 灯塔'],
+              ['状态', '已埋设'],
+            ]),
+            sheetSection('备注', [], '回收时要让读者想起来，而不是重新解释一遍。'),
+          ],
+        },
+      };
+    case 'shot':
+      return {
+        id,
+        type: 'shot',
+        position,
+        style,
+        data: {
+          title: '镜头 01',
+          subtitle: '开场 · 全景',
+          tags: ['实拍', '日'],
+          accent: '#e2a94a',
+          sections: [
+            sheetSection('画面', [
+              ['景别', '全景'],
+              ['机位', '低角 · 缓慢推近'],
+              ['时长', '4 秒'],
+            ]),
+            sheetSection('声音', [
+              ['台词', '（无）'],
+              ['音效', '海浪、远处汽笛'],
+            ]),
+            sheetSection('备注', [], '先给环境，再切到人物特写。'),
+          ],
+        },
+      };
+    case 'storyboard':
+      return {
+        id,
+        type: 'storyboard',
+        position,
+        style,
+        data: buildDiagram(
+          '分镜板 · 开场',
+          [
+            { label: '镜头 01 · 全景', x: 8, y: 50, kind: 'start' },
+            { label: '镜头 02 · 中景', x: 30, y: 50, kind: 'default' },
+            { label: '镜头 03 · 特写', x: 52, y: 50, kind: 'default' },
+            { label: '镜头 04 · 转场', x: 74, y: 50, kind: 'end' },
+          ],
+          [
+            { from: 0, to: 1 },
+            { from: 1, to: 2, label: '情绪升温' },
+            { from: 2, to: 3 },
+          ],
+        ),
+      };
+    case 'question':
+      return {
+        id,
+        type: 'question',
+        position,
+        style,
+        data: {
+          title: '为什么节点要按模块分组？',
+          subtitle: '问题卡 · 待复习',
+          tags: ['架构'],
+          accent: '#8b7cc4',
+          sections: [
+            sheetSection('问题', [
+              ['问题', '为什么节点要按模块分组？'],
+              ['答案', '节点库只展示用得到的领域，画布数据不受影响。'],
+            ]),
+            sheetSection('来源', [
+              ['出处', 'src/lib/domain-modules.ts'],
+              ['掌握程度', '熟悉'],
+            ]),
+          ],
+        },
+      };
+    case 'glossary':
+      return {
+        id,
+        type: 'glossary',
+        position,
+        style,
+        data: {
+          title: '术语表',
+          subtitle: '名词 · 缩写',
+          tags: ['共享'],
+          accent: '#9abc83',
+          sections: [
+            sheetSection('条目', [
+              ['MOD', '领域模块，决定节点库展示什么'],
+              ['内容文件', 'nodes/ 下按标题命名的 .md / .json'],
+            ]),
+            sheetSection('约定', [
+              ['命名', '中文术语在前，英文缩写放括号里'],
+            ]),
+          ],
+        },
+      };
+    case 'campaign':
+      return {
+        id,
+        type: 'campaign',
+        position,
+        style,
+        data: {
+          title: '沉默的灯塔',
+          subtitle: '战役 · 第 1 章',
+          tags: ['悬疑', '3 名玩家'],
+          accent: '#7d9d62',
+          sections: [
+            sheetSection('设定', [
+              ['世界观', '十九世纪的海港小镇'],
+              ['规则', '轻规则 · 2d6'],
+              ['玩家', '3 人 · 4 小时'],
+            ]),
+            sheetSection('进度', [
+              ['当前', '第三章 · 灯塔'],
+              ['主持笔记', '守夜人知道得比他说得多'],
+            ]),
+          ],
+        },
+      };
+    case 'npc':
+      return {
+        id,
+        type: 'npc',
+        position,
+        style,
+        data: {
+          title: '守夜人 · 老周',
+          subtitle: 'NPC · 中立',
+          tags: ['码头', '知情者'],
+          accent: '#7fa9b8',
+          sections: [
+            sheetSection('身份', [
+              ['外貌', '旧雨衣，左手有烧伤'],
+              ['动机', '保住灯塔的差事'],
+              ['秘密', '仓库里藏着失踪的货单'],
+            ]),
+            sheetSection('关系', [
+              ['与玩家', '互相试探'],
+              ['关键卡', '红围巾'],
+            ]),
+          ],
+        },
+      };
+    case 'clue':
+      return {
+        id,
+        type: 'clue',
+        position,
+        style,
+        data: {
+          title: '仓库编号 7-B',
+          subtitle: '线索 · 已发现',
+          tags: ['主线'],
+          accent: '#e2a94a',
+          sections: [
+            sheetSection('线索', [
+              ['内容', '货单被换成了编号 7-B 的仓库钥匙'],
+              ['获取方式', '说服守夜人，或跟踪他'],
+              ['指向', '第三章 · 仓库'],
+            ]),
+            sheetSection('状态', [
+              ['状态', '已发现'],
+              ['玩家推测', '有人在替走私者打掩护'],
+            ]),
+          ],
+        },
+      };
+    case 'branch':
+      return {
+        id,
+        type: 'branch',
+        position,
+        style,
+        data: buildDiagram(
+          '剧情分支 · 灯塔',
+          [
+            { label: '玩家抵达', x: 8, y: 50, kind: 'start' },
+            { label: '相信守夜人', x: 32, y: 26, kind: 'decision' },
+            { label: '强行搜查', x: 32, y: 74, kind: 'decision' },
+            { label: '灯塔真相', x: 60, y: 26, kind: 'default' },
+            { label: '对峙', x: 60, y: 74, kind: 'default' },
+            { label: '结局', x: 88, y: 50, kind: 'end' },
+          ],
+          [
+            { from: 0, to: 1 },
+            { from: 0, to: 2 },
+            { from: 1, to: 3, label: '他松口了' },
+            { from: 2, to: 4, label: '惊动守卫' },
+            { from: 3, to: 5 },
+            { from: 4, to: 5, label: '受伤' },
+          ],
+        ),
       };
     default: {
       const neverKind: never = kind;

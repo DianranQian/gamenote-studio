@@ -1026,6 +1026,9 @@ const BOARD_WINDOW_TYPES = new Set([
   'componenttree',
   'formula',
   'custom',
+  'outline',
+  'storyboard',
+  'branch',
 ]);
 
 function isBoardWindowNode(node: AppNode): boolean {
@@ -1054,6 +1057,28 @@ const STRUCTURED_WINDOW_TYPES = new Set([
   'custom',
   'terrain',
   'building',
+  'scene',
+  'foreshadow',
+  'shot',
+  'question',
+  'glossary',
+  'campaign',
+  'npc',
+  'clue',
+  'outline',
+  'storyboard',
+  'branch',
+]);
+
+/** 复用文本编辑器与文本内容文件的长文节点。 */
+const TEXT_WINDOW_TYPES = new Set<string>([
+  'text',
+  'note',
+  'markdown',
+  'chapter',
+  'script',
+  'knowledge',
+  'session',
 ]);
 
 function isStructuredWindowNode(node: AppNode): boolean {
@@ -1061,9 +1086,7 @@ function isStructuredWindowNode(node: AppNode): boolean {
 }
 
 function isTextWindowNode(node: AppNode): boolean {
-  return (
-    node.type === 'text' || node.type === 'note' || node.type === 'markdown'
-  );
+  return TEXT_WINDOW_TYPES.has(node.type ?? '');
 }
 
 function ToolIcon({

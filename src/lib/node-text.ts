@@ -244,6 +244,10 @@ export function nodeBodyText(node: AppNode): string {
   const data = node.data as Bag;
   switch (node.type) {
     case 'text':
+    case 'chapter':
+    case 'script':
+    case 'knowledge':
+    case 'session':
       return str(data.body);
     case 'note':
     case 'heading':

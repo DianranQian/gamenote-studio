@@ -232,6 +232,64 @@ const EN: Record<string, string> = {
     'No steps yet. Add one below or pick a template.',
   起始日期: 'Start date',
   网址链接: 'Web link',
+  章节: 'Chapter',
+  场景卡: 'Scene card',
+  故事大纲: 'Story outline',
+  伏笔表: 'Foreshadowing',
+  镜头卡: 'Shot card',
+  分镜板: 'Storyboard',
+  剧本: 'Script',
+  知识卡: 'Knowledge card',
+  问题卡: 'Question card',
+  术语表: 'Glossary',
+  战役卡: 'Campaign',
+  'NPC 卡': 'NPC card',
+  线索卡: 'Clue card',
+  剧情分支: 'Story branch',
+  团务记录: 'Session log',
+  小说创作: 'Writing',
+  模块开关: 'Module switches',
+  '关掉的模块只是不进节点库，画布上的节点和数据都还在。':
+    'A disabled module only leaves the node library; nodes and data on the canvas stay.',
+  视频分镜: 'Storyboard',
+  知识管理: 'Knowledge',
+  'TRPG 与互动叙事': 'TRPG & interactive narrative',
+  '章节、场景卡、故事大纲与伏笔表。':
+    'Chapters, scene cards, story outlines and foreshadowing.',
+  '镜头卡、分镜板与剧本。': 'Shot cards, storyboards and scripts.',
+  '知识卡、问题卡与术语表。': 'Knowledge cards, question cards and a glossary.',
+  '战役卡、NPC、线索、剧情分支与团务记录。':
+    'Campaigns, NPCs, clues, story branches and session logs.',
+  '长文正文，按章节组织小说或文档。':
+    'Long-form text, organised into chapters.',
+  '视角、时间、地点、目标、冲突与结果。':
+    'POV, time, place, goal, conflict and outcome.',
+  '开端、发展、高潮、结局，拖成一条故事线。':
+    'Opening, rising action, climax and ending as one story line.',
+  '埋设、线索、回收与状态，避免写着写着忘了。':
+    'Planting, clues, payoff and status, so nothing gets lost.',
+  '景别、机位、时长、画面、台词与音效。':
+    'Framing, camera, duration, picture, dialogue and sound.',
+  '按顺序排列镜头，标出转场与情绪变化。':
+    'Shots in order, with transitions and emotional beats.',
+  '对白、动作与场面说明，长文写作。':
+    'Dialogue, action and staging in long-form writing.',
+  '一个概念、一段结论，用自己的话写下来。':
+    'One idea or conclusion, written in your own words.',
+  '问题、答案、来源与掌握程度。':
+    'Question, answer, source and how well you know it.',
+  '团队共用的名词、缩写和约定。':
+    'Shared names, acronyms and conventions.',
+  '世界观、规则、玩家和当前进度。':
+    'Setting, rules, players and current progress.',
+  '外貌、动机、秘密与玩家关系。':
+    'Looks, motives, secrets and ties to the players.',
+  '线索内容、获取方式、指向和调查状态。':
+    'What the clue is, how to get it, where it points and its status.',
+  '选择、条件与多结局的流程图。':
+    'Choices, conditions and multiple endings as a flow.',
+  '每次跑团的摘要、决定和待跟进事项。':
+    'Summary, decisions and follow-ups for each session.',
   关系图谱: 'Relationship graph',
   关闭关系图谱: 'Close relationship graph',
   恢复到自适应大小: 'Fit to panel',

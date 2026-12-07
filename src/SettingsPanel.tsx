@@ -359,9 +359,15 @@ export function SettingsPanel({
 
             <div className="setting-row">
               <span className="setting-copy">
-                <strong>{t('规划中的模块')}</strong>
+                <strong>
+                  {PLANNED_MODULES.length
+                    ? t('规划中的模块')
+                    : t('模块开关')}
+                </strong>
                 <small>
-                  {PLANNED_MODULES.map((item) => item.name).join(' · ')}
+                  {PLANNED_MODULES.length
+                    ? PLANNED_MODULES.map((item) => item.name).join(' · ')
+                    : t('关掉的模块只是不进节点库，画布上的节点和数据都还在。')}
                 </small>
               </span>
               <button className="ghost-button" onClick={onRestoreAllModules}>
@@ -369,11 +375,6 @@ export function SettingsPanel({
                 {t('全部启用')}
               </button>
             </div>
-            <p className="setting-note">
-              {t(
-                '小说、分镜、知识管理等方向还没有实现，先在这里只做说明，不会出现在节点库里。',
-              )}
-            </p>
           </section>
 
           <section className="setting-section">

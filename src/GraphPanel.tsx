@@ -23,6 +23,19 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
   const [zoomOverride, setZoomOverride] = useState<number | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('all');
+  // 用户拖过的节点位置；没拖过就跟随自动布局。
+  const [dragged, setDragged] = useState<
+    Record<string, { x: number; y: number }>
+  >({});
+  const [dragging, setDragging] = useState<string | null>(null);
+  // 拖动过就不算点击，避免松手时误跳到画布。
+  const movedRef = useRef(false);
+  const dragStartRef = useRef<{
+    pointerX: number;
+    pointerY: number;
+    nodeX: number;
+    nodeY: number;
+  } | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   // 舞台有多大就画多大，别让图缩在一个角落里或者被裁掉。
   const [stage, setStage] = useState({ width: 900, height: 480 });
@@ -78,9 +91,19 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
     [visibleNodes, visibleEdges, stage],
   );
 
+  // 显示位置 = 自动布局 + 用户拖动过的偏移。
+  const placedNodes = useMemo(
+    () =>
+      layout.nodes.map((node) => ({
+        ...node,
+        ...(dragged[node.id] ?? {}),
+      })),
+    [layout.nodes, dragged],
+  );
+
   const byId = useMemo(
-    () => new Map(layout.nodes.map((node) => [node.id, node])),
-    [layout.nodes],
+    () => new Map(placedNodes.map((node) => [node.id, node])),
+    [placedNodes],
   );
 
   /** 让图刚好填满舞台：节点少就放大，节点多就缩小，但不超过 1.4 倍。 */
@@ -95,6 +118,47 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
   }, [layout.nodes, stage]);
 
   const zoom = zoomOverride ?? fitZoom;
+
+  const startDrag = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    node: { id: string; x: number; y: number },
+  ) => {
+    // 只响应主键，滚轮和右键交给面板本身。
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    movedRef.current = false;
+    dragStartRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      nodeX: node.x,
+      nodeY: node.y,
+    };
+    setDragging(node.id);
+  };
+
+  const moveDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const start = dragStartRef.current;
+    if (!start || !dragging) return;
+    // 舞台是缩放过的：屏幕位移要除以缩放才是图里的位移。
+    const dx = (event.clientX - start.pointerX) / zoom;
+    const dy = (event.clientY - start.pointerY) / zoom;
+    if (Math.abs(dx) + Math.abs(dy) > 3) movedRef.current = true;
+    setDragged((current) => ({
+      ...current,
+      [dragging]: {
+        x: Math.min(Math.max(start.nodeX + dx, 40), stage.width - 40),
+        y: Math.min(Math.max(start.nodeY + dy, 20), stage.height - 20),
+      },
+    }));
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    dragStartRef.current = null;
+    setDragging(null);
+  };
 
   /** 悬停时高亮相连的连线，其余淡出。 */
   const neighbours = useMemo(() => {
@@ -231,14 +295,14 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
                   );
                 })}
               </svg>
-              {layout.nodes.map((node) => {
+              {placedNodes.map((node) => {
                 const active = !neighbours || neighbours.has(node.id);
                 return (
                   <button
                     key={node.id}
                     className={`graph-node ${active ? '' : 'is-dim'} ${
                       node.id === hovered ? 'is-hovered' : ''
-                    }`}
+                    } ${node.id === dragging ? 'is-dragging' : ''}`}
                     style={{
                       left: node.x,
                       top: node.y,
@@ -247,7 +311,17 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
                     title={node.label}
                     onMouseEnter={() => setHovered(node.id)}
                     onMouseLeave={() => setHovered(null)}
-                    onClick={() => onOpenNode(node.id)}
+                    onPointerDown={(event) => startDrag(event, node)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                    onClick={() => {
+                      if (movedRef.current) {
+                        movedRef.current = false;
+                        return;
+                      }
+                      onOpenNode(node.id);
+                    }}
                   >
                     <span className="graph-node-label">{node.label}</span>
                   </button>

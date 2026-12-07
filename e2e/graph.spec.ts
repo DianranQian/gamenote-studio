@@ -55,6 +55,38 @@ test.describe('关系图谱', () => {
     ).toContainText('图谱乙');
   });
 
+  test('图谱节点可以拖动，拖动后不会误触发跳转', async ({ page }) => {
+    await page.getByTitle('关系图谱').click();
+    const panel = page.getByRole('dialog', { name: '关系图谱' });
+    await expect(panel).toBeVisible();
+
+    const node = panel.locator('.graph-node').first();
+    const before = await node.boundingBox();
+    expect(before).not.toBeNull();
+
+    await page.mouse.move(
+      before!.x + before!.width / 2,
+      before!.y + before!.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      before!.x + before!.width / 2 + 90,
+      before!.y + before!.height / 2 + 60,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+
+    // 位置变了，而且面板还开着（拖动不算点击）。
+    const after = await node.boundingBox();
+    expect(after!.x).toBeGreaterThan(before!.x + 40);
+    expect(after!.y).toBeGreaterThan(before!.y + 20);
+    await expect(panel).toBeVisible();
+
+    // 普通点击仍然能跳回画布。
+    await node.click();
+    await expect(panel).toHaveCount(0);
+  });
+
   test('按模块筛选图谱节点', async ({ page }) => {
     await page.getByTitle('关系图谱').click();
     const panel = page.getByRole('dialog', { name: '关系图谱' });

@@ -1,0 +1,123 @@
+import { expect, test } from '@playwright/test';
+import { openSampleProject } from './helpers';
+
+/**
+ * 四个领域模块：节点能放进画布，并且打开对应编辑器。
+ * - 章节 / 剧本 / 知识卡 / 团务记录 → 文本编辑器
+ * - 场景卡等 → 结构化编辑器
+ * - 故事大纲 / 分镜板 / 剧情分支 → 带画布预览的结构化编辑器
+ */
+
+async function placeNode(
+  page: import('@playwright/test').Page,
+  label: RegExp,
+  index: number,
+) {
+  await page.getByTitle(/打开节点库/).first().click();
+  await page
+    .locator('.node-library-item')
+    .filter({ hasText: label })
+    .first()
+    .click();
+  await expect(page.locator('.placement-layer')).toBeVisible();
+  const box = await page.locator('.canvas-wrap').boundingBox();
+  await page.mouse.click(
+    box!.x + box!.width * (0.3 + index * 0.08),
+    box!.y + box!.height * (0.3 + (index % 3) * 0.12),
+  );
+  await expect(page.locator('.placement-layer')).toHaveCount(0);
+}
+
+test.describe('领域模块的节点与编辑器', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openSampleProject(page);
+  });
+
+  test('节点库按新模块分组', async ({ page }) => {
+    await page.getByTitle(/打开节点库/).first().click();
+    const tabs = page.locator('.node-library-tab');
+    for (const name of ['小说创作', '视频分镜', '知识管理', 'TRPG 与互动叙事']) {
+      await expect(tabs.filter({ hasText: name })).toHaveCount(1);
+    }
+
+    await tabs.filter({ hasText: '小说创作' }).click();
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^章节/ }),
+    ).toHaveCount(1);
+    // 别的模块的节点不应该出现在这个标签下。
+    await expect(
+      page.locator('.node-library-item').filter({ hasText: /^镜头卡/ }),
+    ).toHaveCount(0);
+  });
+
+  test('章节打开文本编辑器，改标题后卡片同步', async ({ page }) => {
+    await placeNode(page, /^章节/, 0);
+    const node = page.locator('.react-flow__node-chapter').last();
+    await node.dblclick();
+    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    await expect(editor).toBeVisible();
+    await editor.getByPlaceholder('标题').fill('第一章 · 雾港');
+    await editor.getByPlaceholder('写下正文……').fill('雨落在旧码头上。');
+    await editor.getByRole('button', { name: '完成' }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(node).toContainText('第一章 · 雾港');
+    await expect(node).toContainText('雨落在旧码头上。');
+  });
+
+  test('场景卡和术语表打开结构化编辑器，能保存修改', async ({ page }) => {
+    await placeNode(page, /^场景卡/, 1);
+    const scene = page.locator('.react-flow__node-scene').last();
+    await scene.dblclick();
+    const editor = page.getByRole('dialog', { name: '场景编辑器' });
+    await expect(editor).toBeVisible();
+    // 改标题并保存；保存会同时关闭编辑器。
+    await editor.locator('[data-field="title"]').fill('雨夜的灯塔');
+    await editor.getByRole('button', { name: '保存' }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(scene).toContainText('雨夜的灯塔');
+
+    await placeNode(page, /^术语表/, 2);
+    const glossary = page.locator('.react-flow__node-glossary').last();
+    await glossary.dblclick();
+    await expect(
+      page.getByRole('dialog', { name: '术语表编辑器' }),
+    ).toBeVisible();
+  });
+
+  test('故事大纲和剧情分支带画布预览', async ({ page }) => {
+    await placeNode(page, /^故事大纲/, 0);
+    const outline = page.locator('.react-flow__node-outline').last();
+    await outline.dblclick();
+    const editor = page.getByRole('dialog', { name: '故事大纲编辑器' });
+    await expect(editor).toBeVisible();
+    // 图表预览里有可交互画布。
+    await expect(editor.locator('.design-canvas').first()).toBeVisible();
+    await editor.getByTitle('关闭编辑器').click();
+
+    await placeNode(page, /^剧情分支/, 2);
+    const branch = page.locator('.react-flow__node-branch').last();
+    await branch.dblclick();
+    await expect(
+      page.getByRole('dialog', { name: '剧情分支编辑器' }),
+    ).toBeVisible();
+  });
+
+  test('镜头卡与团务记录都能编辑', async ({ page }) => {
+    await placeNode(page, /^镜头卡/, 1);
+    await page.locator('.react-flow__node-shot').last().dblclick();
+    await expect(
+      page.getByRole('dialog', { name: '镜头编辑器' }),
+    ).toBeVisible();
+    await page.getByTitle('关闭编辑器').click();
+
+    await placeNode(page, /^团务记录/, 2);
+    const session = page.locator('.react-flow__node-session').last();
+    await session.dblclick();
+    const editor = page.getByRole('dialog', { name: '文本编辑器' });
+    await expect(editor).toBeVisible();
+    await editor.getByPlaceholder('标题').fill('第 3 次跑团');
+    await editor.getByRole('button', { name: '完成' }).click();
+    await expect(session).toContainText('第 3 次跑团');
+  });
+});

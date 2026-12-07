@@ -48,6 +48,21 @@ export const BUILTIN_NODE_TYPES = [
   'packnode',
   'terrain',
   'building',
+  'chapter',
+  'scene',
+  'outline',
+  'foreshadow',
+  'shot',
+  'storyboard',
+  'script',
+  'knowledge',
+  'question',
+  'glossary',
+  'campaign',
+  'npc',
+  'clue',
+  'branch',
+  'session',
 ] as const;
 
 /** 节点库对外展示的节点种类（分组和节点包容器不算独立节点）。 */

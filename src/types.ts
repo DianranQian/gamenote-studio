@@ -43,7 +43,22 @@ export type NodeKind =
   | 'formula'
   | 'custom'
   | 'terrain'
-  | 'building';
+  | 'building'
+  | 'chapter'
+  | 'scene'
+  | 'outline'
+  | 'foreshadow'
+  | 'shot'
+  | 'storyboard'
+  | 'script'
+  | 'knowledge'
+  | 'question'
+  | 'glossary'
+  | 'campaign'
+  | 'npc'
+  | 'clue'
+  | 'branch'
+  | 'session';
 
 export type SourceRef = { projectId: string; path: string };
 
@@ -554,6 +569,14 @@ export type TestCaseNode = Node<SheetData, 'testcase'>;
 export type CustomNode = Node<SheetData, 'custom'>;
 export type TerrainNode = Node<SheetData, 'terrain'>;
 export type BuildingNode = Node<SheetData, 'building'>;
+export type SceneNode = Node<SheetData, 'scene'>;
+export type ForeshadowNode = Node<SheetData, 'foreshadow'>;
+export type ShotNode = Node<SheetData, 'shot'>;
+export type QuestionNode = Node<SheetData, 'question'>;
+export type GlossaryNode = Node<SheetData, 'glossary'>;
+export type CampaignNode = Node<SheetData, 'campaign'>;
+export type NpcNode = Node<SheetData, 'npc'>;
+export type ClueNode = Node<SheetData, 'clue'>;
 export type LoopNode = Node<DiagramData, 'loop'>;
 export type RelationshipNode = Node<DiagramData, 'relationship'>;
 export type ArchitectureNode = Node<DiagramData, 'architecture'>;
@@ -561,7 +584,21 @@ export type StateMachineNode = Node<DiagramData, 'statemachine'>;
 export type ErdNode = Node<DiagramData, 'erd'>;
 export type UserFlowNode = Node<DiagramData, 'userflow'>;
 export type ComponentTreeNode = Node<DiagramData, 'componenttree'>;
+export type OutlineNode = Node<DiagramData, 'outline'>;
+export type StoryboardNode = Node<DiagramData, 'storyboard'>;
+export type BranchNode = Node<DiagramData, 'branch'>;
 export type FormulaNode = Node<FormulaData, 'formula'>;
+
+/** 复用文本编辑器的长文节点：章节、剧本、知识卡、团务记录。 */
+export type ChapterNode = Node<TextData, 'chapter'>;
+export type ScriptNode = Node<TextData, 'script'>;
+export type KnowledgeNode = Node<TextData, 'knowledge'>;
+export type SessionNode = Node<TextData, 'session'>;
+export type DocNode =
+  | ChapterNode
+  | ScriptNode
+  | KnowledgeNode
+  | SessionNode;
 
 export type SheetNode =
   | CharacterNode
@@ -572,7 +609,15 @@ export type SheetNode =
   | TestCaseNode
   | CustomNode
   | TerrainNode
-  | BuildingNode;
+  | BuildingNode
+  | SceneNode
+  | ForeshadowNode
+  | ShotNode
+  | QuestionNode
+  | GlossaryNode
+  | CampaignNode
+  | NpcNode
+  | ClueNode;
 
 export type DiagramNode =
   | LoopNode
@@ -581,7 +626,10 @@ export type DiagramNode =
   | StateMachineNode
   | ErdNode
   | UserFlowNode
-  | ComponentTreeNode;
+  | ComponentTreeNode
+  | OutlineNode
+  | StoryboardNode
+  | BranchNode;
 
 export type GameBoardNode =
   | FlowNode
@@ -632,6 +680,7 @@ export type AppNode = (
   | GroupNode
   | UiNode
   | GameBoardNode
+  | DocNode
   | PackNode
 ) & {
   /** 单个节点的存储偏好；不填时跟随全局文件化开关。 */

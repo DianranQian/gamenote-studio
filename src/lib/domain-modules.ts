@@ -18,6 +18,10 @@ export type ModuleId =
   | 'media'
   | 'game'
   | 'software'
+  | 'writing'
+  | 'storyboard'
+  | 'knowledge'
+  | 'trpg'
   | 'custom';
 
 export type ModuleStatus = 'builtin' | 'planned';
@@ -85,6 +89,29 @@ export const NODE_MODULE: Record<NodeKind, ModuleId> = {
   componenttree: 'software',
   formula: 'software',
 
+  // 小说创作
+  chapter: 'writing',
+  scene: 'writing',
+  outline: 'writing',
+  foreshadow: 'writing',
+
+  // 视频分镜
+  shot: 'storyboard',
+  storyboard: 'storyboard',
+  script: 'storyboard',
+
+  // 知识管理
+  knowledge: 'knowledge',
+  question: 'knowledge',
+  glossary: 'knowledge',
+
+  // TRPG 与互动叙事
+  campaign: 'trpg',
+  npc: 'trpg',
+  clue: 'trpg',
+  branch: 'trpg',
+  session: 'trpg',
+
   // 用户自己定义的模组
   custom: 'custom',
 };
@@ -119,6 +146,34 @@ export const DOMAIN_MODULES: DomainModule[] = [
     kinds: [],
   },
   {
+    id: 'writing',
+    name: '小说创作',
+    summary: '章节、场景卡、故事大纲与伏笔表。',
+    status: 'builtin',
+    kinds: [],
+  },
+  {
+    id: 'storyboard',
+    name: '视频分镜',
+    summary: '镜头卡、分镜板与剧本。',
+    status: 'builtin',
+    kinds: [],
+  },
+  {
+    id: 'knowledge',
+    name: '知识管理',
+    summary: '知识卡、问题卡与术语表。',
+    status: 'builtin',
+    kinds: [],
+  },
+  {
+    id: 'trpg',
+    name: 'TRPG 与互动叙事',
+    summary: '战役卡、NPC、线索、剧情分支与团务记录。',
+    status: 'builtin',
+    kinds: [],
+  },
+  {
     id: 'custom',
     name: '自定义模组',
     summary: '自己定义字段和分区，把通用模组卡扩展成想要的样子。',
@@ -130,30 +185,10 @@ export const DOMAIN_MODULES: DomainModule[] = [
 /**
  * 规划中的模块。只写方向，不提供节点，也不出现在节点库里；
  * 这样文档和设置页都能诚实地说明「还没做」。
+ * 目前四个方向都有了第一版节点，清单暂时为空，留给下一次扩展。
  */
 export const PLANNED_MODULES: { id: string; name: string; summary: string }[] =
-  [
-    {
-      id: 'writing',
-      name: '小说创作',
-      summary: '人物志、章节大纲、场景卡、伏笔与多角色时间线。',
-    },
-    {
-      id: 'storyboard',
-      name: '视频分镜',
-      summary: '分镜板、镜头卡、剧本与素材时间线。',
-    },
-    {
-      id: 'knowledge',
-      name: '知识管理',
-      summary: '知识卡、问题卡、复习卡与全局知识图谱。',
-    },
-    {
-      id: 'trpg',
-      name: 'TRPG 与互动叙事',
-      summary: '线索依赖、谜题流程、事件触发与多结局分支。',
-    },
-  ];
+  [];
 
 /**
  * 每个模块实际拥有的节点，按 NODE_MODULE 的登记顺序派生。
@@ -166,6 +201,10 @@ export const MODULE_KINDS: Record<ModuleId, NodeKind[]> = (() => {
     media: [],
     game: [],
     software: [],
+    writing: [],
+    storyboard: [],
+    knowledge: [],
+    trpg: [],
     custom: [],
   } as Record<ModuleId, NodeKind[]>;
   for (const [kind, moduleId] of Object.entries(NODE_MODULE)) {
@@ -246,10 +285,17 @@ export function countDisabledNodes(
   nodes: { type?: string }[],
   enabled: readonly ModuleId[],
 ): Record<ModuleId, number> {
-  const counts = { core: 0, media: 0, game: 0, software: 0, custom: 0 } as Record<
-    ModuleId,
-    number
-  >;
+  const counts = {
+    core: 0,
+    media: 0,
+    game: 0,
+    software: 0,
+    writing: 0,
+    storyboard: 0,
+    knowledge: 0,
+    trpg: 0,
+    custom: 0,
+  } as Record<ModuleId, number>;
   for (const node of nodes) {
     const moduleId = moduleOfKind(node.type ?? '');
     if (!moduleId || enabled.includes(moduleId)) continue;
