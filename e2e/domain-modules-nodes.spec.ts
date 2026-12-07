@@ -103,6 +103,137 @@ test.describe('领域模块的节点与编辑器', () => {
     ).toBeVisible();
   });
 
+  test('伏笔编辑器：埋设点→线索→回收点，状态可点', async ({ page }) => {
+    await placeNode(page, /^角色卡/, 0);
+    await placeNode(page, /^故事大纲/, 1);
+    await placeNode(page, /^章节/, 2);
+    await placeNode(page, /^伏笔表/, 3);
+
+    await page.locator('.react-flow__node-foreshadow').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '伏笔编辑器' });
+    const card = editor.locator('.foreshadow-card');
+    await expect(card).toBeVisible();
+    // 中间是一条「埋设点 → 线索 → 回收点」的轨道，不是白板。
+    await expect(card.locator('.foreshadow-thread')).toBeVisible();
+    await expect(card.locator('.foreshadow-knot')).toContainText('第二章');
+
+    // 埋设点。
+    await card
+      .locator('.foreshadow-anchor.is-plant')
+      .getByRole('button', { name: '关联埋设点' })
+      .click();
+    await card
+      .locator('.foreshadow-picker button')
+      .filter({ hasText: '故事大纲' })
+      .first()
+      .click();
+    await expect(card.locator('.foreshadow-anchor.is-plant')).toContainText(
+      '故事大纲',
+    );
+
+    // 回收点。
+    await card
+      .locator('.foreshadow-anchor.is-payoff')
+      .getByRole('button', { name: '关联回收点' })
+      .click();
+    await card
+      .locator('.foreshadow-picker button')
+      .filter({ hasText: '新章节' })
+      .first()
+      .click();
+    await expect(card.locator('.foreshadow-anchor.is-payoff')).toContainText(
+      '新章节',
+    );
+
+    // 载体。
+    await card
+      .locator('.foreshadow-anchor.is-carrier')
+      .getByRole('button', { name: '关联角色 / 物品' })
+      .click();
+    await card
+      .locator('.foreshadow-picker button')
+      .filter({ hasText: '无名旅人' })
+      .click();
+    await expect(card.locator('.foreshadow-anchor.is-carrier')).toContainText(
+      '无名旅人',
+    );
+
+    // 状态是点出来的：已回收后卡片整体变绿。
+    await card.getByRole('button', { name: '已回收' }).click();
+    await expect(card).toHaveClass(/is-resolved/);
+    await expect(card.locator('.foreshadow-status-pill')).toHaveText('已回收');
+  });
+
+  test('故事大纲：双击改字、拉线写条件、关联节点与多线分支', async ({ page }) => {
+    await placeNode(page, /^角色卡/, 0);
+    await placeNode(page, /^故事大纲/, 1);
+    await page.locator('.react-flow__node-outline').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '故事大纲编辑器' });
+    await expect(editor).toBeVisible();
+    const board = editor.locator('.design-canvas');
+    await expect(board).toBeVisible();
+
+    // 双击节点名就地改字。
+    const start = board.locator('.diagram-canvas-node', { hasText: '开端' });
+    await start.locator('strong').dblclick();
+    let input = board.locator('.canvas-inline-input');
+    await input.fill('序幕');
+    await input.press('Enter');
+    await expect(
+      board.locator('.diagram-canvas-node', { hasText: '序幕' }),
+    ).toHaveCount(1);
+
+    // 双击连线标签改字。
+    await board
+      .locator('.diagram-edge-label-group', { hasText: '建立目标' })
+      .dblclick();
+    input = board.locator('.canvas-inline-input');
+    await input.fill('目标浮现');
+    await input.press('Enter');
+    await expect(
+      board.locator('.diagram-edge-label-group', { hasText: '目标浮现' }),
+    ).toHaveCount(1);
+
+    /** 从一个节点的端口拖到另一个节点，松手时会自动弹出标签输入框。 */
+    async function connect(fromText: string, toText: string, label: string) {
+      const from = board.locator('.diagram-canvas-node', { hasText: fromText });
+      const to = board.locator('.diagram-canvas-node', { hasText: toText });
+      const port = from.locator('.diagram-port.port-right');
+      const portBox = await port.boundingBox();
+      const targetBox = await to.boundingBox();
+      await page.mouse.move(
+        portBox!.x + portBox!.width / 2,
+        portBox!.y + portBox!.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        targetBox!.x + targetBox!.width / 2,
+        targetBox!.y + targetBox!.height / 2,
+        { steps: 10 },
+      );
+      await page.mouse.up();
+      const bubble = board.locator('.canvas-inline-input');
+      await expect(bubble).toBeVisible();
+      await bubble.fill(label);
+      await bubble.press('Enter');
+      await expect(
+        board.locator('.diagram-edge-label-group', { hasText: label }),
+      ).toHaveCount(1);
+    }
+
+    // 同一条线可以拉出多条：分支 / 多结局。
+    await connect('结局', '发展', '如果玩家回头');
+    await connect('结局', '高潮', '另一条线');
+
+    // 把画布上的角色关联到大纲节点。
+    const climax = board.locator('.diagram-canvas-node', { hasText: '高潮' });
+    await climax.locator('.diagram-node-ref-add').click();
+    await board
+      .locator('.diagram-node-ref-picker button', { hasText: '无名旅人' })
+      .click();
+    await expect(climax.locator('.diagram-node-ref')).toContainText('无名旅人');
+  });
+
   test('场景设计板：氛围图、核心标签、戏剧结构与关联角色', async ({ page }) => {
     // 先放一张角色卡，后面把它关联进场景。
     await placeNode(page, /^角色卡/, 0);

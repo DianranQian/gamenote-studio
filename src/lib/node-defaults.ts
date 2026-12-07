@@ -1115,17 +1115,16 @@ export function createNodeWith(
         style,
         data: {
           title: '断线的红围巾',
-          subtitle: '伏笔 · 待回收',
+          subtitle: '第二章 · 码头 → 第七章 · 灯塔',
           tags: ['主线'],
           accent: '#c98f9e',
+          foreshadowStatus: 'planted',
           sections: [
-            sheetSection('伏笔', [
-              ['埋设', '第二章 · 码头'],
-              ['线索', '围巾挂在栏杆上'],
-              ['回收', '第七章 · 灯塔'],
-              ['状态', '已埋设'],
-            ]),
-            sheetSection('备注', [], '回收时要让读者想起来，而不是重新解释一遍。'),
+            sheetSection(
+              '备注',
+              [],
+              '回收时要让读者想起来，而不是重新解释一遍。',
+            ),
           ],
         },
       };

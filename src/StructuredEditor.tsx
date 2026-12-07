@@ -45,6 +45,7 @@ import { DiagramCanvas } from './DiagramCanvas';
 import { ProfileCanvas } from './ProfileCanvas';
 import { QuestionCanvas } from './QuestionCanvas';
 import { SceneCanvas } from './SceneCanvas';
+import { ForeshadowCanvas } from './ForeshadowCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -88,7 +89,6 @@ const DIAGRAM_CANVAS_TYPES = new Set([
 
 /** 用通用档案卡预览的分区型节点。 */
 const PROFILE_CANVAS_TYPES = new Set([
-  'foreshadow',
   'shot',
   'question',
   'glossary',
@@ -510,7 +510,7 @@ export function StructuredEditor({
       saveLabel={t('保存')}
       footerHint={t(
         spec.dragItems
-          ? '拖动预览里的节点改坐标 · 拖左侧排序 · Alt + ↑↓ 移动 · Ctrl/Cmd+Enter 保存'
+          ? '双击节点或连线改字 · 拖动节点改坐标 · 拖左侧排序 · Alt + ↑↓ 移动 · Ctrl/Cmd+Enter 保存'
           : '拖左侧排序 · 方向键切换 · Alt + ↑↓ 移动 · Delete 删除 · Ctrl/Cmd+Enter 保存',
       )}
       dirty={dirty}
@@ -715,6 +715,13 @@ export function StructuredEditor({
             data={draft as unknown as SheetData}
             onChange={(patch) => edit(patch as StructuredData)}
           />
+        ) : draftNode.type === 'foreshadow' ? (
+          <ForeshadowCanvas
+            data={draft as unknown as SheetData}
+            related={related}
+            onOpenRelated={onOpenRelated}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
         ) : draftNode.type === 'scene' ? (
           <SceneCanvas
             data={draft as unknown as SheetData}
@@ -738,6 +745,8 @@ export function StructuredEditor({
           <DiagramCanvas
             data={draft as unknown as DiagramData}
             nodeType={draftNode.type ?? ''}
+            related={related}
+            onOpenRelated={onOpenRelated}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : (

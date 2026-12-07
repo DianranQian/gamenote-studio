@@ -26,6 +26,7 @@ import {
   type StructuredSpec,
 } from './structured-shared';
 import { MASTERY_LEVELS } from './lib/mastery';
+import { SERIES_COLORS } from './lib/design-tokens';
 
 const FLOW_KINDS: { id: FlowStep['kind']; label: string }[] = [
   { id: 'start', label: '开始' },
@@ -1053,6 +1054,30 @@ function diagramSpec(nodeType: string, data: StructuredData): StructuredSpec {
                 </option>
               ))}
             </select>
+          </StructuredField>
+          <StructuredField label={t('节点颜色')}>
+            <div className="swatches">
+              {SERIES_COLORS.map((color) => (
+                <button
+                  type="button"
+                  key={color}
+                  className={`swatch ${entry.color === color ? 'active' : ''}`}
+                  style={{ background: color }}
+                  title={color}
+                  aria-label={color}
+                  onClick={() => update({ color })}
+                />
+              ))}
+              <button
+                type="button"
+                className="swatch swatch-clear"
+                title={t('恢复默认颜色')}
+                aria-label={t('恢复默认颜色')}
+                onClick={() => update({ color: undefined })}
+              >
+                ×
+              </button>
+            </div>
           </StructuredField>
           <StructuredFieldsRow>
             <StructuredField label={t('横向位置 %')}>

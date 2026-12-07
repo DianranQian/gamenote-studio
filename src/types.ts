@@ -433,6 +433,12 @@ export type SheetData = {
   concept?: string;
   /** 场景卡专用：这一场戏关联的节点 id（登场角色、事件等）。 */
   cast?: string[];
+  /** 伏笔专用：生命周期状态。 */
+  foreshadowStatus?: 'unplanted' | 'planted' | 'resolved' | 'dropped';
+  /** 伏笔专用：埋设点 / 回收点 / 核心载体的节点 id。 */
+  plantRef?: string;
+  payoffRef?: string;
+  carrierRef?: string;
   /** 任务卡专用：快速切换的状态。 */
   questStatus?: QuestStatus;
   /** 任务卡专用：前置任务节点 id。 */
@@ -468,6 +474,10 @@ export type DiagramItem = {
   x: number;
   y: number;
   kind: DiagramItemKind;
+  /** 关联的画布节点 id（角色、场景、任务……），在节点上显示成小徽章。 */
+  refs?: string[];
+  /** 自定义强调色；不填时用类型默认配色。 */
+  color?: string;
 };
 
 export type DiagramLink = {

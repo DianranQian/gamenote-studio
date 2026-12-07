@@ -22,6 +22,24 @@ import { translate as t } from './lib/i18n';
 /* ------------------------------------------------------------------ */
 
 const WORLD_W = 960;
+
+/** 关联节点排序：设计对象优先，工具类节点靠后。 */
+const REFERENCE_PRIORITY = new Set([
+  'character',
+  'npc',
+  'scene',
+  'quest',
+  'item',
+  'campaign',
+  'clue',
+  'shot',
+  'branch',
+  'outline',
+]);
+
+function referenceRank(type: string | undefined): number {
+  return type && REFERENCE_PRIORITY.has(type) ? 0 : 1;
+}
 const WORLD_H = 600;
 const NODE_W = 150;
 const NODE_H = 54;
@@ -91,10 +109,15 @@ export function DiagramCanvas({
   data,
   nodeType,
   onChange,
+  related = [],
+  onOpenRelated,
 }: {
   data: DiagramData;
   nodeType: string;
   onChange: (patch: Partial<DiagramData>) => void;
+  /** 画布上其它节点，用来把角色 / 场景挂到大纲节点上。 */
+  related?: { id: string; type?: string; label: string }[];
+  onOpenRelated?: (id: string) => void;
 }) {
   const items = useMemo(
     () => (Array.isArray(data.items) ? data.items : []),
@@ -114,6 +137,8 @@ export function DiagramCanvas({
     | { kind: 'link'; id: string; value: string }
     | null
   >(null);
+  // 正在为哪个节点挑选关联节点；null 表示没有打开选择器。
+  const [associating, setAssociating] = useState<string | null>(null);
   const [linking, setLinking] = useState<{
     fromId: string;
     port: Port;
@@ -322,7 +347,8 @@ export function DiagramCanvas({
               to: targetId,
             };
             onChange({ links: [...current.links, link] });
-            setSelection({ kind: 'link', id: link.id });
+            // 松手直接弹出标签气泡；不选中连线，避免同时出现两个输入框。
+            setEditing({ kind: 'link', id: link.id, value: '' });
           }
         }
         setLinking(null);
@@ -433,10 +459,12 @@ export function DiagramCanvas({
     value: string,
     onValue: (value: string) => void,
     onCommit: () => void,
+    placeholder?: string,
   ) => (
     <input
       className="canvas-inline-input"
       autoFocus
+      placeholder={placeholder}
       value={value}
       onChange={(event) => onValue(event.target.value)}
       onBlur={onCommit}
@@ -495,6 +523,7 @@ export function DiagramCanvas({
                 editing.value,
                 (value) => setEditing({ kind: 'link', id: link.id, value }),
                 () => commitLink(link.id),
+                nodeType === 'statemachine' ? t('转移条件') : t('连线文字'),
               )}
             </foreignObject>
           ) : (
@@ -581,6 +610,7 @@ export function DiagramCanvas({
               editing.value,
               (value) => setEditing({ kind: 'link', id: link.id, value }),
               () => commitLink(link.id),
+              nodeType === 'statemachine' ? t('转移条件') : t('连线文字'),
             )}
           </foreignObject>
         ) : (
@@ -664,7 +694,7 @@ export function DiagramCanvas({
         </button>
         <span className="design-canvas-hint">
           <MousePointer2 size={11} />
-          {t('空格 / 中键平移 · Ctrl+滚轮缩放 · 从节点边缘圆点拉线')}
+          {t('空格 / 中键平移 · Ctrl+滚轮缩放 · 从节点边缘圆点拉线 · 双击节点或连线改字')}
         </span>
       </div>
 
@@ -778,8 +808,23 @@ export function DiagramCanvas({
                   top: center.y,
                   width: NODE_W,
                   minHeight: NODE_H,
+                  ...(item.color
+                    ? {
+                        borderColor: item.color,
+                        background: `color-mix(in srgb, ${item.color} 10%, var(--surface-1))`,
+                      }
+                    : {}),
                 }}
                 onPointerDown={(event) => onItemPointerDown(event, item)}
+                onDoubleClick={(event) => {
+                  // 整个节点都能双击改名；按钮 / 端口 / 关联徽章除外。
+                  const target = event.target as HTMLElement;
+                  if (target.closest('button, .diagram-port, .diagram-node-refs')) {
+                    return;
+                  }
+                  event.stopPropagation();
+                  setEditing({ kind: 'node', id: item.id, value: item.label });
+                }}
               >
                 {editing?.kind === 'node' && editing.id === item.id ? (
                   inlineInput(
@@ -788,20 +833,106 @@ export function DiagramCanvas({
                     () => commitNode(item.id),
                   )
                 ) : (
-                  <strong
-                    onDoubleClick={(event) => {
-                      event.stopPropagation();
-                      setEditing({
-                        kind: 'node',
-                        id: item.id,
-                        value: item.label,
-                      });
-                    }}
-                  >
-                    {item.label || t('未命名')}
-                  </strong>
+                  <strong>{item.label || t('未命名')}</strong>
                 )}
                 {item.note && <small>{item.note}</small>}
+                {(item.refs?.length ||
+                  associating === item.id ||
+                  related.length > 0) && (
+                  <div
+                    className="diagram-node-refs nodrag"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    {(item.refs ?? []).map((id) => {
+                      const target = related.find((entry) => entry.id === id);
+                      return (
+                        <span className="diagram-node-ref" key={id}>
+                          <button
+                            type="button"
+                            title={t('打开「{name}」', {
+                              name: target?.label ?? id,
+                            })}
+                            onClick={() => onOpenRelated?.(id)}
+                          >
+                            {target?.label ?? t('已关联')}
+                          </button>
+                          <button
+                            type="button"
+                            className="diagram-node-ref-remove"
+                            title={t('取消关联')}
+                            onClick={() =>
+                              onChange({
+                                items: items.map((entry) =>
+                                  entry.id === item.id
+                                    ? {
+                                        ...entry,
+                                        refs: (entry.refs ?? []).filter(
+                                          (ref) => ref !== id,
+                                        ),
+                                      }
+                                    : entry,
+                                ),
+                              })
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
+                    {associating === item.id ? (
+                      <div className="diagram-node-ref-picker">
+                        {related.filter(
+                          (entry) => !(item.refs ?? []).includes(entry.id),
+                        ).length === 0 && (
+                          <small>{t('画布上没有可关联的节点')}</small>
+                        )}
+                        {[...related]
+                          .filter(
+                            (entry) => !(item.refs ?? []).includes(entry.id),
+                          )
+                          // 角色 / 场景 / 任务优先，其余节点排在后面；列表可滚动。
+                          .sort(
+                            (a, b) =>
+                              referenceRank(a.type) - referenceRank(b.type),
+                          )
+                          .map((entry) => (
+                            <button
+                              type="button"
+                              key={entry.id}
+                              onClick={() => {
+                                onChange({
+                                  items: items.map((candidate) =>
+                                    candidate.id === item.id
+                                      ? {
+                                          ...candidate,
+                                          refs: [
+                                            ...(candidate.refs ?? []),
+                                            entry.id,
+                                          ],
+                                        }
+                                      : candidate,
+                                  ),
+                                });
+                                setAssociating(null);
+                              }}
+                            >
+                              {entry.label}
+                            </button>
+                          ))}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="diagram-node-ref-add"
+                        title={t('关联画布上的节点')}
+                        onClick={() => setAssociating(item.id)}
+                      >
+                        +
+                      </button>
+                    )}
+                  </div>
+                )}
                 {(['top', 'right', 'bottom', 'left'] as Port[]).map((port) => (
                   <span
                     key={port}

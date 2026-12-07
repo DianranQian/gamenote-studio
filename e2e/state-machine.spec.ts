@@ -65,6 +65,8 @@ test.describe('状态机：可交互画布', () => {
     await expect(labelInput).toBeVisible();
     await expect(labelInput).toBeFocused();
     await labelInput.fill('逃跑');
+    // 连线气泡是内联编辑：回车提交后再去改节点名。
+    await labelInput.press('Enter');
 
     // 双击节点改名。
     const moveNode = editor
