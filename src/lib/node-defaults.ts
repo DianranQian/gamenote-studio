@@ -1326,16 +1326,16 @@ export function createNodeWith(
           subtitle: '线索 · 已发现',
           tags: ['主线'],
           accent: '#e2a94a',
+          clueStatus: 'found',
+          clueSource: '说服守夜人，或跟踪他',
+          clueContent: '货单被换成了编号 7-B 的仓库钥匙。',
+          clueTargets: [],
           sections: [
-            sheetSection('线索', [
-              ['内容', '货单被换成了编号 7-B 的仓库钥匙'],
-              ['获取方式', '说服守夜人，或跟踪他'],
-              ['指向', '第三章 · 仓库'],
-            ]),
-            sheetSection('状态', [
-              ['状态', '已发现'],
-              ['玩家推测', '有人在替走私者打掩护'],
-            ]),
+            sheetSection(
+              '玩家推测',
+              [['目前', '有人在替走私者打掩护']],
+              '等玩家自己说出来再补充，不要提前解释。',
+            ),
           ],
         },
       };

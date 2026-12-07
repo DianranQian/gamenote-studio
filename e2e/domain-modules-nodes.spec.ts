@@ -186,6 +186,54 @@ test.describe('领域模块的节点与编辑器', () => {
     await expect(preview).toHaveCount(0);
   });
 
+  test('线索卡：图片、获取方式、内容、状态与指向', async ({ page }) => {
+    await placeNode(page, /^NPC 卡/, 0);
+    await placeNode(page, /^线索卡/, 1);
+    await page.locator('.react-flow__node-clue').last().dblclick();
+    const editor = page.getByRole('dialog', { name: '线索编辑器' });
+    const card = editor.locator('.clue-card');
+    await expect(card).toBeVisible();
+
+    // 线索照片 / 手稿。
+    await card
+      .locator('input[type=file]')
+      .setInputFiles('examples/gamenote-design/assets/images/sprite-walk.png');
+    await expect(card.locator('.clue-image img')).toBeVisible();
+
+    // 获取方式双击改字。
+    await card.locator('.clue-block.is-source .clue-editable').dblclick();
+    const input = card.locator('.clue-inline-input');
+    await input.fill('在守夜人的抽屉里找到');
+    await input.press('Control+Enter');
+    await expect(card.locator('.clue-block.is-source')).toContainText('抽屉');
+
+    // 状态：已发现 → 已分析，卡片变绿。
+    await card.getByRole('button', { name: '已分析' }).click();
+    await expect(card).toHaveClass(/is-analyzed/);
+
+    // 指向：关联 NPC。
+    await card.getByRole('button', { name: '关联节点' }).click();
+    await card
+      .locator('.clue-target-picker button')
+      .filter({ hasText: '守夜人' })
+      .click();
+    await expect(card.locator('.clue-target-chip')).toContainText('守夜人');
+
+    // 右侧专属字段与卡片双向同步。
+    const fields = editor.locator('.structured-fields');
+    await expect(fields.locator('[data-field="clueSource"]')).toHaveValue(
+      '在守夜人的抽屉里找到',
+    );
+    await fields
+      .locator('[data-field="clueContent"]')
+      .fill('一张被烧掉一半的货单。');
+    await expect(card.locator('.clue-block.is-content')).toContainText(
+      '烧掉一半',
+    );
+    await fields.getByRole('button', { name: '未发现' }).click();
+    await expect(card).toHaveClass(/is-hidden/);
+  });
+
   test('战役总览：备战信息、进度轴、关联阵容与双击改字', async ({ page }) => {
     await placeNode(page, /^角色卡/, 0);
     await placeNode(page, /^战役卡/, 1);

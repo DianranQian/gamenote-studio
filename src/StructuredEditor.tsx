@@ -52,6 +52,7 @@ import { ShotCanvas } from './ShotCanvas';
 import { StoryboardCanvas } from './StoryboardCanvas';
 import { GlossaryCanvas } from './GlossaryCanvas';
 import { CampaignCanvas } from './CampaignCanvas';
+import { ClueCanvas } from './ClueCanvas';
 import { TimelineCanvas } from './TimelineCanvas';
 import { TestCaseCanvas } from './TestCaseCanvas';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -93,7 +94,7 @@ const DIAGRAM_CANVAS_TYPES = new Set([
 ]);
 
 /** 用通用档案卡预览的分区型节点。 */
-const PROFILE_CANVAS_TYPES = new Set(['question', 'npc', 'clue']);
+const PROFILE_CANVAS_TYPES = new Set(['question', 'npc']);
 
 /** 这些卡片有头像 / 立绘槽位。 */
 const AVATAR_TYPES = new Set(['npc', 'campaign']);
@@ -114,7 +115,7 @@ export function StructuredEditor({
     [node.id],
   );
   const initialSpec = useMemo(
-    () => buildStructuredSpec(node.type, initial),
+    () => buildStructuredSpec(node.type, initial, { related, onOpenRelated }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [node.id, node.type],
   );
@@ -133,8 +134,8 @@ export function StructuredEditor({
     useEditorDraft(initial);
 
   const spec = useMemo(
-    () => buildStructuredSpec(node.type, draft),
-    [draft, node.type],
+    () => buildStructuredSpec(node.type, draft, { related, onOpenRelated }),
+    [draft, node.type, related, onOpenRelated],
   );
 
   const draftNode = useMemo(
@@ -711,6 +712,13 @@ export function StructuredEditor({
         ) : draftNode.type === 'testcase' ? (
           <TestCaseCanvas
             data={draft as unknown as SheetData}
+            onChange={(patch) => edit(patch as StructuredData)}
+          />
+        ) : draftNode.type === 'clue' ? (
+          <ClueCanvas
+            data={draft as unknown as SheetData}
+            related={related}
+            onOpenRelated={onOpenRelated}
             onChange={(patch) => edit(patch as StructuredData)}
           />
         ) : draftNode.type === 'campaign' ? (

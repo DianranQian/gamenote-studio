@@ -32,6 +32,7 @@ import { SERIES_COLORS } from './lib/design-tokens';
 import { CAMERA_MOVES, SHOT_SIZES } from './lib/shot';
 import { createFrame, readFrames, totalSeconds } from './lib/storyboard';
 import { createTerm, readTerms } from './lib/glossary';
+import { CLUE_STATUS } from './lib/clue';
 
 const FLOW_KINDS: { id: FlowStep['kind']; label: string }[] = [
   { id: 'start', label: '开始' },
@@ -675,7 +676,16 @@ const SHEET_META: Record<string, { title: string; subtitle: string }> = {
   clue: { title: '线索编辑器', subtitle: '内容、获取方式、指向与状态' },
 };
 
-function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
+type SpecContext = {
+  related?: { id: string; type?: string; label: string }[];
+  onOpenRelated?: (id: string) => void;
+};
+
+function sheetSpec(
+  nodeType: string,
+  data: StructuredData,
+  context?: SpecContext,
+): StructuredSpec {
   const sheet = data as unknown as SheetData;
   const sections = sheet.sections ?? [];
   const meta = SHEET_META[nodeType] ?? SHEET_META.custom;
@@ -691,6 +701,94 @@ function sheetSpec(nodeType: string, data: StructuredData): StructuredSpec {
     typeClass: 'type-game',
     topFields: (value, update) => {
       const current = value as unknown as SheetData;
+      // 线索卡先问清「怎么拿到、看到了什么、指向谁」。
+      if (nodeType === 'clue') {
+        const targets = current.clueTargets ?? [];
+        const status = current.clueStatus ?? 'found';
+        const candidates = (context?.related ?? []).filter(
+          (entry) => !targets.includes(entry.id),
+        );
+        const targetLabel = (id: string) =>
+          context?.related?.find((entry) => entry.id === id)?.label ??
+          t('已关联');
+        return (
+          <>
+            {titleField(value, update)}
+            <StructuredField label={t('获取方式')}>
+              <input
+                data-field="clueSource"
+                value={current.clueSource ?? ''}
+                placeholder={t('搜刮、对话、解谜……')}
+                onChange={(event) => update({ clueSource: event.target.value })}
+              />
+            </StructuredField>
+            <StructuredField label={t('线索内容')}>
+              <textarea
+                data-field="clueContent"
+                rows={3}
+                value={current.clueContent ?? ''}
+                placeholder={t('看到了什么、写了什么')}
+                onChange={(event) => update({ clueContent: event.target.value })}
+              />
+            </StructuredField>
+            <div className="structured-field">
+              <span>{t('状态')}</span>
+              <div className="clue-status-row">
+                {CLUE_STATUS.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={`clue-status-chip is-${entry.id} ${
+                      status === entry.id ? 'active' : ''
+                    }`}
+                    aria-pressed={status === entry.id}
+                    onClick={() => update({ clueStatus: entry.id })}
+                  >
+                    {t(entry.label)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <StructuredField label={t('指向目标')}>
+              <div className="clue-target-editor">
+                {targets.map((id) => (
+                  <span className="clue-target-chip" key={id}>
+                    {targetLabel(id)}
+                    <button
+                      type="button"
+                      title={t('取消关联')}
+                      onClick={() =>
+                        update({
+                          clueTargets: targets.filter((entry) => entry !== id),
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <select
+                  data-field="clueTargets"
+                  value=""
+                  onChange={(event) => {
+                    if (!event.target.value) return;
+                    update({
+                      clueTargets: [...targets, event.target.value],
+                    });
+                  }}
+                >
+                  <option value="">{t('关联节点…')}</option>
+                  {candidates.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </StructuredField>
+          </>
+        );
+      }
       // 问答卡把最高频的两件事放在最上面：问题、答案，以及掌握程度。
       // 标签、主色这类低频操作不在这里出现，减少右侧的噪音。
       // 战役卡先问清「谁、多久、要干什么、谁挡路」。
@@ -1594,6 +1692,7 @@ function diagramSpec(nodeType: string, data: StructuredData): StructuredSpec {
 export function buildStructuredSpec(
   type: string | undefined,
   data: StructuredData,
+  context?: SpecContext,
 ): StructuredSpec | null {
   switch (type) {
     case 'flow':
@@ -1636,7 +1735,7 @@ export function buildStructuredSpec(
     case 'campaign':
     case 'npc':
     case 'clue':
-      return sheetSpec(type, data);
+      return sheetSpec(type, data, context);
     default:
       return null;
   }

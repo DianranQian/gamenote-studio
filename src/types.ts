@@ -490,6 +490,12 @@ export type SheetData = {
   plantRef?: string;
   payoffRef?: string;
   carrierRef?: string;
+  /** 线索卡专用：调查状态、获取方式、内容与指向。 */
+  clueStatus?: 'hidden' | 'found' | 'analyzed';
+  clueSource?: string;
+  clueContent?: string;
+  /** 指向的节点 id（NPC、场景、物品……）。 */
+  clueTargets?: string[];
   /** 战役卡专用：备战信息与总体目标。 */
   playerCount?: string;
   levelRange?: string;

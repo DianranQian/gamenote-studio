@@ -18539,3 +18539,340 @@ html[data-theme='dark'] .export-preview {
   color: var(--ink-soft);
   font-size: 9px;
 }
+
+/* 线索卡 -------------------------------------------------------------- */
+
+.clue-canvas {
+  pointer-events: auto;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.clue-card {
+  --clue-tone: #e2a94a;
+  width: min(600px, 100%);
+  padding: 14px 16px 12px;
+  border: 1.5px solid var(--line);
+  border-top: 3px solid var(--clue-tone);
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+}
+
+.clue-card.is-hidden {
+  --clue-tone: #b9a99a;
+}
+
+.clue-card.is-analyzed {
+  --clue-tone: #7d9d62;
+}
+
+.clue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.clue-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clue-title .clue-editable {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 17px;
+}
+
+.clue-title small {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.clue-status {
+  display: flex;
+  gap: 3px;
+}
+
+.clue-status-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.clue-status-chip.active.is-hidden {
+  border-color: #b9a99a;
+  background: var(--surface-3);
+  color: var(--ink-soft);
+}
+
+.clue-status-chip.active.is-found {
+  border-color: #e2a94a;
+  background: rgba(226, 169, 74, 0.16);
+  color: #a8771f;
+}
+
+.clue-status-chip.active.is-analyzed {
+  border-color: #7d9d62;
+  background: rgba(125, 157, 98, 0.16);
+  color: #55703f;
+}
+
+.clue-body {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.clue-image {
+  position: relative;
+  flex: none;
+  width: 150px;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.clue-image:hover {
+  border-color: var(--clue-tone);
+  color: var(--ink-soft);
+}
+
+.clue-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.clue-image-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+}
+
+.clue-image-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(30, 20, 12, 0.5);
+  color: #fff;
+}
+
+.clue-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clue-block {
+  padding: 7px 9px;
+  border-left: 3px solid var(--clue-tone);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.clue-block header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.clue-block .clue-editable {
+  display: block;
+  min-height: 16px;
+  color: var(--ink);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.clue-editable {
+  padding: 0 3px;
+  border-radius: 4px;
+  cursor: text;
+}
+
+.clue-editable:hover {
+  background: var(--surface-4);
+}
+
+.clue-inline-input {
+  width: 100%;
+  padding: 2px 5px;
+  border: none;
+  border-radius: 5px;
+  outline: none;
+  resize: vertical;
+  background: var(--surface-1);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.clue-targets {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.clue-targets > header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 5px;
+  color: var(--ink-soft);
+}
+
+.clue-targets strong {
+  font-family: var(--font-hand);
+  font-size: 11px;
+}
+
+.clue-target-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.clue-target-add:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.clue-target-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.clue-target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px 2px 7px;
+  border-radius: 999px;
+  background: rgba(226, 169, 74, 0.16);
+  color: #a8771f;
+  font-size: 9px;
+}
+
+.clue-target-chip button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.clue-target-remove {
+  display: grid;
+  place-items: center;
+  opacity: 0.6;
+}
+
+.clue-target-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.clue-target-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.clue-target-picker button {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+.clue-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--line);
+  color: var(--ink-faint);
+  font-size: 8.5px;
+}
+
+.clue-status-pill {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.clue-status-pill.is-found {
+  background: rgba(226, 169, 74, 0.16);
+  color: #a8771f;
+}
+
+.clue-status-pill.is-analyzed {
+  background: rgba(125, 157, 98, 0.16);
+  color: #55703f;
+}
+
+/* 右侧表单里的线索字段 */
+.clue-status-row {
+  display: flex;
+  gap: 4px;
+}
+
+.clue-target-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.clue-target-editor select {
+  width: auto;
+  max-width: 100%;
+}
