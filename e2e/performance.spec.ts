@@ -93,7 +93,7 @@ async function openStressProject(
 
   await page
     .getByRole('banner')
-    .getByRole('button', { name: '项目管理' })
+    .getByTitle(/^项目管理/)
     .click();
   await page.getByRole('button', { name: '接入示例文件夹' }).click();
   await expect(page.locator('.manager-backdrop')).toHaveCount(0);
