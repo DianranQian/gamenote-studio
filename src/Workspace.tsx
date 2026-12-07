@@ -1773,9 +1773,12 @@ export default function Workspace() {
     return () => window.clearTimeout(timer);
   }, [nodes, edges]);
 
+  const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((message: string) => {
     setToast(message);
-    window.setTimeout(() => setToast(''), 1600);
+    // 清掉上一条的定时器：否则旧提示的计时会把新提示提前清空。
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(''), 2200);
   }, []);
 
   const rescanNodePacks = useCallback(async () => {
