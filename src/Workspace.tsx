@@ -3411,6 +3411,65 @@ export default function Workspace() {
     askCanvasName(center, { open: true });
   }, [askCanvasName, screenToFlowPosition, guardLayout]);
 
+  /** 删除一张画布文件；当前正在看的画布必须先切走。 */
+  const deleteCanvasFile = useCallback(
+    async (projectId: string, file: ProjectFile) => {
+      const project = projects.find((entry) => entry.id === projectId);
+      if (!project?.handle) {
+        showToast(t('这个项目没有可写入的文件夹句柄'));
+        return;
+      }
+      if (projectId === activeProjectId && file.path === canvasPath) {
+        showToast(t('先切换到别的画布，再删除这张画布'));
+        return;
+      }
+      const refs = nodes.filter(
+        (node) =>
+          (node.data as { ref?: { path?: string } }).ref?.path === file.path,
+      ).length;
+      const message = refs
+        ? t(
+            '画布「{name}」还被当前画布上的 {count} 个节点引用。确定删除吗？此操作不可逆。',
+            { name: file.name, count: refs },
+          )
+        : t('确定删除画布「{name}」吗？此操作不可逆。', {
+            name: file.name,
+          });
+      if (!window.confirm(message)) return;
+      try {
+        await removeProjectPath(project.handle, file.path);
+        const refreshed = withSampleAlias(
+          await scanProject(project.handle, project.id),
+        );
+        setProjects((current) =>
+          current.map((entry) =>
+            entry.id === project.id ? refreshed : entry,
+          ),
+        );
+        setRouteStack((current) =>
+          current.filter(
+            (route) =>
+              !(route.projectId === project.id && route.path === file.path),
+          ),
+        );
+        canvasMetaCacheRef.current.delete(file.path);
+        setCanvasMetaVersion((value) => value + 1);
+        showToast(t('已删除画布「{name}」', { name: file.name }));
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : t('删除画布失败'),
+        );
+      }
+    },
+    [
+      activeProjectId,
+      canvasPath,
+      nodes,
+      projects,
+      showToast,
+    ],
+  );
+
   const addNodeAt = useCallback(
     (kind: NodeKind, center: { x: number; y: number }) => {
       if (guardLayout()) return;
@@ -3782,6 +3841,16 @@ export default function Workspace() {
           root,
           'README.md',
           `# ${name}\n\n游戏手记设计项目。\n\n- \`canvas.gnote.json\`：项目总览\n- \`docs/\`：设计文档（按需新建）\n- \`levels/\`：2D / 3D 关卡草图（按需新建）\n- \`assets/\`：图片、音频、视频与模型（按需新建）\n\n直接用游戏手记打开这个文件夹即可。\n`,
+        );
+      }
+      try {
+        await root.getFileHandle('.gitignore');
+      } catch {
+        // 只忽略自动历史快照；画布和节点内容仍然可以正常进版本库。
+        await writeProjectFile(
+          root,
+          '.gitignore',
+          '# 游戏手记自动保存的画布历史快照\n.gamenote/history/\n',
         );
       }
 
@@ -7045,6 +7114,9 @@ export default function Workspace() {
               );
             }}
             onClose={() => setProjectOpen(false)}
+            onDeleteCanvas={(projectId, file) =>
+              void deleteCanvasFile(projectId, file)
+            }
             onCleanupUnused={() => void scanUnusedContent()}
             unusedPaths={
               unusedScan && unusedScan.projectId === activeProjectId

@@ -172,6 +172,15 @@ const EN: Record<string, string> = {
   输入内容: 'Input text',
   按钮: 'Button',
   清理未使用资源: 'Clean unused resources',
+  删除这张画布: 'Delete this canvas',
+  '先切换到别的画布，再删除这张画布':
+    'Switch to another canvas before deleting this one',
+  '画布「{name}」还被当前画布上的 {count} 个节点引用。确定删除吗？此操作不可逆。':
+    'The canvas “{name}” is still referenced by {count} nodes on this canvas. Delete it? This cannot be undone.',
+  '确定删除画布「{name}」吗？此操作不可逆。':
+    'Delete the canvas “{name}”? This cannot be undone.',
+  '已删除画布「{name}」': 'Deleted the canvas “{name}”',
+  删除画布失败: 'Could not delete the canvas',
   未使用: 'Unused',
   扫描失败: 'Scan failed',
   '确定删除选中的 {count} 个文件？此操作不可撤销。':

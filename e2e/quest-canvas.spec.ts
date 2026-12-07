@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { readFixtureFile } from './fixtures';
 import { findCanvasNode, openSampleProject, readNodeData } from './helpers';
 
+let placement = 0;
+
 async function addNode(page: import('@playwright/test').Page, label: string) {
   await page.getByTitle(/打开节点库/).first().click();
   await page
@@ -11,9 +13,13 @@ async function addNode(page: import('@playwright/test').Page, label: string) {
     .click();
   await expect(page.locator('.placement-layer')).toBeVisible();
   const box = await page.locator('.canvas-wrap').boundingBox();
+  // 固定错开落点，避免两个节点叠在一起点不到。
+  const column = placement % 2;
+  const row = Math.floor(placement / 2);
+  placement += 1;
   await page.mouse.click(
-    box!.x + box!.width * (0.4 + Math.random() * 0.2),
-    box!.y + box!.height * (0.4 + Math.random() * 0.2),
+    box!.x + box!.width * (0.34 + column * 0.3),
+    box!.y + box!.height * (0.34 + row * 0.3),
   );
 }
 

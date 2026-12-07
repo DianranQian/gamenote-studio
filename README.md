@@ -64,7 +64,7 @@ npm run desktop        # build, then open the Electron shell
 npm run desktop:dev    # run the Vite dev server, then open the Electron shell
 ```
 
-Node 20+ is required. The browser build is best in Chrome / Edge because project folder access uses the File System Access API.
+Node 22+ is required. The browser build is best in Chrome / Edge because project folder access uses the File System Access API.
 
 ### How the end-to-end tests work
 
@@ -230,6 +230,8 @@ project/
 ```
 
 Each node can choose “store content as a separate file” or “follow global” in the inspector's Storage section. Media nodes always reference the original file in the project.
+
+Canvas files listed in the resource panel can be deleted from there (the active canvas has to be switched away first, and a confirmation is required). Newly created projects also get a `.gitignore` that keeps only `.gamenote/history/` out of version control, so canvases and node content can be committed normally.
 
 ## Examples
 

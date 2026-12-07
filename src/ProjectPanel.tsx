@@ -18,6 +18,7 @@ import {
   Plus,
   Settings2,
   ShieldAlert,
+  Trash2,
   Video,
   X,
 } from 'lucide-react';
@@ -57,6 +58,7 @@ type ProjectPanelProps = {
   onManage: () => void;
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
+  onDeleteCanvas?: (projectId: string, file: ProjectFile) => void;
   onClose: () => void;
   onCleanupUnused?: () => void;
   unusedPaths?: Set<string>;
@@ -85,6 +87,7 @@ function TreeRow({
   query,
   onAdd,
   onOpenCanvas,
+  onDeleteCanvas,
   unusedPaths,
 }: {
   projectId: string;
@@ -93,6 +96,7 @@ function TreeRow({
   query: string;
   onAdd: (projectId: string, file: ProjectFile) => void;
   onOpenCanvas: (projectId: string, file: ProjectFile) => void;
+  onDeleteCanvas?: (projectId: string, file: ProjectFile) => void;
   unusedPaths?: Set<string>;
 }) {
   const { t } = useI18n();
@@ -127,6 +131,7 @@ function TreeRow({
               query={query}
               onAdd={onAdd}
               onOpenCanvas={onOpenCanvas}
+              onDeleteCanvas={onDeleteCanvas}
               unusedPaths={unusedPaths}
             />
           ))}
@@ -145,6 +150,19 @@ function TreeRow({
         <LayoutTemplate size={14} className="asset-kind kind-canvas" />
         <span>{entry.name}</span>
         <small>{t('画布')}</small>
+        {onDeleteCanvas && (
+          <button
+            type="button"
+            className="asset-delete"
+            title={t('删除这张画布')}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDeleteCanvas(projectId, entry);
+            }}
+          >
+            <Trash2 size={11} />
+          </button>
+        )}
       </div>
     );
   }
@@ -186,6 +204,7 @@ export function ProjectPanel({
   onManage,
   onAdd,
   onOpenCanvas,
+  onDeleteCanvas,
   onClose,
   onCleanupUnused,
   unusedPaths,
@@ -375,6 +394,7 @@ export function ProjectPanel({
                         query={normalized}
                         onAdd={onAdd}
                         onOpenCanvas={onOpenCanvas}
+                        onDeleteCanvas={onDeleteCanvas}
                         unusedPaths={unusedPaths}
                       />
                     ))}

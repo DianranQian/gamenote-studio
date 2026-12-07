@@ -64,7 +64,7 @@ npm run desktop        # 构建后直接用 Electron 打开
 npm run desktop:dev    # 先运行 npm run dev，再打开桌面壳
 ```
 
-要求 Node 20+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
+要求 Node 22+。浏览器端建议用 Chrome / Edge，因为项目文件夹读写依赖 File System Access API。
 
 ### 端到端测试怎么跑起来的
 
@@ -232,6 +232,8 @@ npm run desktop:build:win
 ```
 
 单个节点可以在右侧检查器「存储」里选择「内容存为独立文件」，或点「跟随全局」。媒体节点始终引用项目里的原文件。
+
+资源面板里的画布文件可以直接删除（当前正在查看的画布要先切走，并会二次确认）。新建项目还会自动生成 `.gitignore`，只忽略 `.gamenote/history/` 历史快照，画布和节点内容仍可正常提交。
 
 ## 示例项目
 
