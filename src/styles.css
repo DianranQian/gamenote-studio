@@ -11199,6 +11199,55 @@ html[data-theme='dark'] .comment-node {
   background: var(--surface-1);
 }
 
+/* 拖动节点时的对齐辅助线。 */
+.helper-line {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  background: var(--accent);
+  opacity: 0.75;
+}
+
+.helper-line.vertical {
+  width: 1.5px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--accent) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.helper-line.horizontal {
+  height: 1.5px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--accent) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+/* 就地编辑连线标签：只有编辑态才接管指针事件。 */
+.edge-label.is-editing {
+  z-index: 30;
+  padding: 0 2px;
+  border-color: var(--accent);
+  background: var(--surface-1);
+  pointer-events: auto;
+}
+
+.edge-label-input {
+  width: 128px;
+  height: 20px;
+  padding: 0 5px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+
 .edge-pair-label {
   position: absolute;
   padding: 2px 9px;

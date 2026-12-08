@@ -385,6 +385,86 @@ test.describe('项目与画布', () => {
     expect(JSON.parse(after as string).nodes.length).toBeGreaterThanOrEqual(16);
   });
 
+  test('拖动节点靠近对齐时出现辅助线并磁吸', async ({ page }) => {
+    await openSampleProject(page);
+    const nodes = page.locator('.react-flow__node');
+    const first = await nodes.nth(0).boundingBox();
+    const second = await nodes.nth(1).boundingBox();
+    expect(first && second).toBeTruthy();
+
+    // 把第二个节点拖到第一个节点左边缘附近（差 2px，在吸附阈值内）。
+    const start = { x: second!.x + second!.width / 2, y: second!.y + 20 };
+    const target = { x: start.x + (first!.x - second!.x) + 2, y: start.y };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 10, start.y, { steps: 3 });
+    await page.mouse.move(target.x, target.y, { steps: 12 });
+
+    await expect(page.locator('.helper-line').first()).toBeVisible();
+
+    const after = await nodes.nth(1).boundingBox();
+    expect(Math.abs(after!.x - first!.x)).toBeLessThan(3);
+
+    await page.mouse.up();
+    await expect(page.locator('.helper-line')).toHaveCount(0);
+  });
+
+  test('双击连线就地编辑标签，不会误建便签', async ({ page }) => {
+    await openSampleProject(page);
+    const nodeCount = await page.locator('.react-flow__node').count();
+
+    /*
+     * 找一条连线上没有被其它节点盖住的点：
+     * 在连线的屏幕包围盒里取样，用 elementFromPoint 确认命中的就是这条连线。
+     */
+    const pointOf = () =>
+      page.evaluate(() => {
+        const edges = Array.from(document.querySelectorAll('.react-flow__edge'));
+        for (const edge of edges) {
+          const rect = edge.getBoundingClientRect();
+          if (rect.width < 4 && rect.height < 4) continue;
+          for (let gx = 0.15; gx < 1; gx += 0.1) {
+            for (let gy = 0.15; gy < 1; gy += 0.1) {
+              const x = rect.x + rect.width * gx;
+              const y = rect.y + rect.height * gy;
+              const hit = document.elementFromPoint(x, y);
+              if (hit && hit.closest('.react-flow__edge') === edge) {
+                return { x, y };
+              }
+            }
+          }
+        }
+        return null;
+      });
+
+    let point = await pointOf();
+    expect(point).toBeTruthy();
+    await page.mouse.dblclick(point!.x, point!.y);
+    const input = page.locator('.edge-label-input');
+    await expect(input).toBeVisible();
+    await input.fill('核心关系');
+    await input.press('Enter');
+    await expect(input).toHaveCount(0);
+    await expect(
+      page.locator('.edge-label', { hasText: '核心关系' }),
+    ).toHaveCount(1);
+
+    // Esc 撤销：标签保持原值。
+    point = await pointOf();
+    expect(point).toBeTruthy();
+    await page.mouse.dblclick(point!.x, point!.y);
+    await expect(input).toBeVisible();
+    await input.fill('不要这个');
+    await input.press('Escape');
+    await expect(input).toHaveCount(0);
+    await expect(
+      page.locator('.edge-label', { hasText: '核心关系' }),
+    ).toHaveCount(1);
+
+    // 双击连线不能穿透到画布生成新便签。
+    await expect(page.locator('.react-flow__node')).toHaveCount(nodeCount);
+  });
+
   test('项目文件夹只被读取，不会凭空创建多余文件', async ({ page }) => {
     await openSampleProject(page);
 

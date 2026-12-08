@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   EdgeLabelRenderer,
   useInternalNode,
   useNodesStore,
+  useReactFlow,
   type EdgeProps,
   type InternalNode,
 } from '@xyflow/react';
@@ -126,6 +128,43 @@ export function FloatingEdge({
 }: EdgeProps) {
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
+  const { setEdges } = useReactFlow();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // Esc 取消后输入框卸载会触发 blur，别让 blur 把取消当成确认。
+  const cancelledRef = useRef(false);
+  const labelText = typeof label === 'string' ? label : '';
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select();
+  }, [editing]);
+
+  /** 双击连线（或已有标签）就地编辑；没有标签时也能新建一个。 */
+  const beginEdit = () => {
+    setDraft(labelText);
+    setEditing(true);
+  };
+
+  const commitEdit = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    const next = draft.trim();
+    setEditing(false);
+    setEdges((current) =>
+      current.map((edge) =>
+        edge.id === id ? { ...edge, label: next || undefined } : edge,
+      ),
+    );
+  };
+
+  const cancelEdit = () => {
+    cancelledRef.current = true;
+    setEditing(false);
+    setDraft(labelText);
+  };
   const nodeLookup = useNodesStore((state) => state.nodeLookup);
   const sourceInfo = centerOf(sourceNode, { x: sourceX, y: sourceY });
   const targetInfo = centerOf(targetNode, { x: targetX, y: targetY });
@@ -218,8 +257,6 @@ export function FloatingEdge({
       : undefined;
   const markerStart =
     visual.arrow === 'both' ? `url(#gn-arrow-start-${id})` : undefined;
-  const labelText = typeof label === 'string' ? label : '';
-
   return (
     <>
       <defs>
@@ -254,6 +291,7 @@ export function FloatingEdge({
         stroke="transparent"
         strokeWidth={Math.max(18, width + 14)}
         style={{ cursor: 'pointer' }}
+        onDoubleClick={beginEdit}
       />
       <path
         d={path}
@@ -266,16 +304,47 @@ export function FloatingEdge({
         markerEnd={markerEnd}
         markerStart={markerStart}
         style={{ transition: 'stroke 0.15s ease' }}
+        onDoubleClick={beginEdit}
       />
-      {labelText && (
+      {(labelText || editing) && (
         <EdgeLabelRenderer>
           <div
-            className={`edge-label ${selected ? 'is-selected' : ''}`}
+            className={`edge-label ${selected ? 'is-selected' : ''} ${
+              editing ? 'is-editing' : ''
+            }`}
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              event.preventDefault();
+              beginEdit();
+            }}
           >
-            {labelText}
+            {editing ? (
+              <input
+                ref={inputRef}
+                className="edge-label-input nodrag nopan"
+                value={draft}
+                placeholder="关系…"
+                onChange={(event) => setDraft(event.target.value)}
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitEdit();
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    cancelEdit();
+                  }
+                }}
+                onBlur={commitEdit}
+              />
+            ) : (
+              labelText
+            )}
           </div>
         </EdgeLabelRenderer>
       )}

@@ -16,6 +16,7 @@ import {
   Controls,
   MiniMap,
   ReactFlow,
+  ViewportPortal,
   addEdge,
   useEdgesState,
   useNodesState,
@@ -234,6 +235,7 @@ import {
 } from './lib/ai';
 import { CanvasNavContext } from './canvas-nav';
 import { CanvasSwitcherPopover } from './CanvasSwitcher';
+import { findAlignment } from './lib/alignment';
 import { reattachGroupEdges } from './lib/group-edges';
 import { absolutePosition, computeNodeNumbers } from './lib/node-numbers';
 import {
@@ -1128,7 +1130,7 @@ function StatusBar({
       <span className="statusbar-spacer" />
       <span>
         {t(
-          'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · Ctrl/Cmd+Shift+E 导出 · 双击空白新建便签 · 拖资源上画布',
+          'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · Ctrl/Cmd+Shift+E 导出 · 拖资源上画布',
         )}
       </span>
     </footer>
@@ -1383,6 +1385,11 @@ export default function Workspace() {
   const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
   const [mindMenuOpen, setMindMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  // 拖动节点时的对齐辅助线（画布坐标）。
+  const [helperLines, setHelperLines] = useState<{
+    vertical: { x: number; from: number; to: number } | null;
+    horizontal: { y: number; from: number; to: number } | null;
+  } | null>(null);
   const [mindLayout, setMindLayout] = useState<MindLayout>(() => {
     const stored = localStorage.getItem('gamenote-studio.mind-layout');
     return stored === 'rl' || stored === 'tb' || stored === 'radial'
@@ -4799,19 +4806,6 @@ export default function Workspace() {
     setPointer(null);
   };
 
-  const handleCanvasDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
-    if (activeTool || activePack) return;
-    if (guardLayout()) return;
-    const target = event.target as HTMLElement;
-    // 节点里的双击有自己的含义（编辑、播放、打开子画布），不要再生成便签。
-    if (target.closest('.react-flow__node')) return;
-    if (!target.closest('.react-flow__pane')) return;
-    addNodeAt(
-      'note',
-      screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-    );
-  };
-
   /**
    * 把项目内引用解析成可以直接放进 <img>/canvas 的 data URL。
    * 解析失败时 node 会显示「资源缺失」，不会悄悄变成空白。
@@ -6653,6 +6647,78 @@ export default function Workspace() {
     showToast,
   ]);
 
+  /**
+   * 拖动节点时的对齐吸附。
+   *
+   * 和其它节点的左 / 中 / 右、上 / 中 / 下比较，
+   * 距离在阈值内就轻微磁吸，并画出虚线辅助线。
+   * 多选拖动和锁定布局不做吸附，避免与 React Flow 自己的拖动打架。
+   */
+  const handleNodeDrag = useCallback(
+    (_event: MouseEvent | TouchEvent, node: AppNode, dragged: AppNode[]) => {
+      if (layoutLocked || dragged.length !== 1) {
+        setHelperLines(null);
+        return;
+      }
+      const byId = new Map(nodes.map((item) => [item.id, item]));
+      const own = absolutePosition(node, byId);
+      const width = nodeWidth(node);
+      const height = nodeHeight(node);
+
+      const isDescendant = (item: AppNode) => {
+        let parentId = item.parentId;
+        let guard = 0;
+        while (parentId && guard < 12) {
+          if (parentId === node.id) return true;
+          parentId = byId.get(parentId)?.parentId;
+          guard += 1;
+        }
+        return false;
+      };
+
+      const others = nodes
+        .filter((item) => item.id !== node.id && !isDescendant(item))
+        .map((item) => {
+          const point = absolutePosition(item, byId);
+          return {
+            x: point.x,
+            y: point.y,
+            w: nodeWidth(item),
+            h: nodeHeight(item),
+          };
+        });
+
+      const alignment = findAlignment(
+        { x: own.x, y: own.y, w: width, h: height },
+        others,
+      );
+      if (!alignment) {
+        setHelperLines(null);
+        return;
+      }
+
+      // 轻微磁吸：把节点挪到对齐位置。
+      setNodes((current) =>
+        current.map((item) =>
+          item.id === node.id
+            ? {
+                ...item,
+                position: {
+                  x: item.position.x + alignment.dx,
+                  y: item.position.y + alignment.dy,
+                },
+              }
+            : item,
+        ),
+      );
+      setHelperLines({
+        vertical: alignment.vertical,
+        horizontal: alignment.horizontal,
+      });
+    },
+    [layoutLocked, nodes, setNodes],
+  );
+
   const onConnect = useCallback(
     (connection: Connection) => {
       setEdges((current) =>
@@ -7810,7 +7876,6 @@ export default function Workspace() {
             layoutLocked ? 'layout-locked' : ''
           }`}
           ref={canvasRef}
-          onDoubleClick={handleCanvasDoubleClick}
           onDragOver={handleCanvasDragOver}
           onDrop={handleCanvasDrop}
         >
@@ -7832,6 +7897,8 @@ export default function Workspace() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onNodeDrag={handleNodeDrag}
+            onNodeDragStop={() => setHelperLines(null)}
             onPaneContextMenu={(event) => {
               event.preventDefault();
               if (layoutLocked) {
@@ -7883,6 +7950,30 @@ export default function Workspace() {
                     : '#d9c3a2'
               }
             />
+            <ViewportPortal>
+              {helperLines?.vertical && (
+                <div
+                  className="helper-line vertical"
+                  style={{
+                    left: helperLines.vertical.x,
+                    top: helperLines.vertical.from,
+                    height:
+                      helperLines.vertical.to - helperLines.vertical.from,
+                  }}
+                />
+              )}
+              {helperLines?.horizontal && (
+                <div
+                  className="helper-line horizontal"
+                  style={{
+                    top: helperLines.horizontal.y,
+                    left: helperLines.horizontal.from,
+                    width:
+                      helperLines.horizontal.to - helperLines.horizontal.from,
+                  }}
+                />
+              )}
+            </ViewportPortal>
             <Controls showInteractive={false} />
             <MiniMap
               pannable

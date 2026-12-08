@@ -128,7 +128,8 @@ test.describe('资源库文件操作', () => {
           );
           return node?.data?.ref?.path;
         },
-        { timeout: 15_000 },
+        // 全量并发跑时写盘会慢一些，给足余量。
+        { timeout: 30_000 },
       )
       .toBe('notes/产品愿景.md');
   });

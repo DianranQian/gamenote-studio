@@ -771,8 +771,8 @@ const EN: Record<string, string> = {
   '已保存到本地': 'Saved locally',
   '正在保存…': 'Saving…',
   '本地缓存已满，大图可能未保存': 'Local storage is full; large canvases may not be saved',
-  'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · Ctrl/Cmd+Shift+E 导出 · 双击空白新建便签 · 拖资源上画布':
-    'V select · H pan · Ctrl/Cmd+G group · Ctrl/Cmd+Shift+E export · double-click empty space for a note · drag assets onto the canvas',
+  'V 选择 · H 平移 · Ctrl/Cmd+G 打组 · Ctrl/Cmd+Shift+E 导出 · 拖资源上画布':
+    'V select · H pan · Ctrl/Cmd+G group · Ctrl/Cmd+Shift+E export · drag assets onto the canvas',
   '已保存到浏览器缓存': 'Saved to browser storage',
   '保存失败：本地缓存空间不足': 'Save failed: local storage is full',
 
