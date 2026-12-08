@@ -37,6 +37,7 @@ import {
   Bot,
   BringToFront,
   Cable,
+  Check,
   ChevronDown,
   Copy,
   ClipboardPaste,
@@ -59,10 +60,13 @@ import {
   Spline,
   PanelRight,
   PanelsTopLeft,
+  Plus,
   Redo2,
   RefreshCw,
   Save,
   SendToBack,
+  Settings2,
+  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Trash2,
@@ -73,6 +77,7 @@ import {
 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import { AiAssistant } from './AiAssistant';
+import { AppMenu } from './AppMenu';
 import { AudioEditor } from './AudioEditor';
 import { BoardEditor } from './BoardEditor';
 import { DataTableEditor } from './DataTableEditor';
@@ -139,6 +144,7 @@ import {
   readProjectPath,
   removeProjectPath,
   moveProjectPath,
+  projectPathExists,
   copyDirectoryContents,
   readSnapshot,
   listHistorySnapshots,
@@ -183,7 +189,6 @@ import {
 } from './lib/desktop';
 import {
   SAMPLE_FOLDER,
-  buildSampleCanvas,
   displayProjectName,
   withSampleAlias,
 } from './lib/sample';
@@ -229,6 +234,8 @@ import {
 } from './lib/ai';
 import { CanvasNavContext } from './canvas-nav';
 import { CanvasSwitcherPopover } from './CanvasSwitcher';
+import { reattachGroupEdges } from './lib/group-edges';
+import { absolutePosition, computeNodeNumbers } from './lib/node-numbers';
 import {
   buildCanvasTree,
   collectCanvasFiles,
@@ -623,29 +630,72 @@ function nodeHeight(node: AppNode): number {
   );
 }
 
-function absolutePosition(
-  node: AppNode,
-  byId: Map<string, AppNode>,
-): { x: number; y: number } {
-  let x = node.position.x;
-  let y = node.position.y;
-  let parent = node.parentId ? byId.get(node.parentId) : undefined;
-  let guard = 0;
-  while (parent && guard < 12) {
-    x += parent.position.x;
-    y += parent.position.y;
-    parent = parent.parentId ? byId.get(parent.parentId) : undefined;
-    guard += 1;
-  }
-  return { x, y };
-}
-
 function parentOffset(
   node: AppNode,
   byId: Map<string, AppNode>,
 ): { x: number; y: number } {
   const abs = absolutePosition(node, byId);
   return { x: abs.x - node.position.x, y: abs.y - node.position.y };
+}
+
+/**
+ * 节点 data 的浅层值比较。
+ *
+ * 不能直接用引用比较：媒体节点从项目文件补回 src 时会生成新的 data 对象，
+ * 值却完全一样。引用比较会把它误判成用户改动，刚打开画布就显示未保存。
+ */
+/** 序列化前去掉 React Flow / 编辑器塞进来的临时字段，避免误判成改动。 */
+const TRANSIENT_DATA_KEYS = new Set([
+  'measured',
+  'dragging',
+  'resizing',
+  'selected',
+  'editing',
+]);
+
+function stableDataValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableDataValue);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (TRANSIENT_DATA_KEYS.has(key)) continue;
+      out[key] = stableDataValue(item);
+    }
+    return out;
+  }
+  return value;
+}
+
+function sameDataValue(left: unknown, right: unknown): boolean {
+  return (
+    JSON.stringify(stableDataValue(left)) ===
+    JSON.stringify(stableDataValue(right))
+  );
+}
+
+function sameNodeData(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): boolean {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    const left = a[key];
+    const right = b[key];
+    if (left === right) continue;
+    // 嵌套结构（ref、__content、clips…）按值比较；只有真变了才算改动。
+    if (
+      left &&
+      right &&
+      typeof left === 'object' &&
+      typeof right === 'object'
+    ) {
+      if (sameDataValue(left, right)) continue;
+    }
+    return false;
+  }
+  return true;
 }
 
 function sameNodeContent(a: AppNode, b: AppNode): boolean {
@@ -657,7 +707,10 @@ function sameNodeContent(a: AppNode, b: AppNode): boolean {
     a.parentId === b.parentId &&
     a.zIndex === b.zIndex &&
     Boolean(a.hidden) === Boolean(b.hidden) &&
-    a.data === b.data &&
+    sameNodeData(
+      a.data as Record<string, unknown>,
+      b.data as Record<string, unknown>,
+    ) &&
     Number(a.style?.width) === Number(b.style?.width) &&
     Number(a.style?.height) === Number(b.style?.height)
   );
@@ -680,7 +733,8 @@ function sameCanvasContent(previous: Snapshot, next: Snapshot): boolean {
       a.source !== b.source ||
       a.target !== b.target ||
       a.type !== b.type ||
-      a.data !== b.data
+      // 连线样式是按值比较的：重算样式会生成新对象，引用比较会误判成改动。
+      !sameDataValue(a.data, b.data)
     ) {
       return false;
     }
@@ -742,6 +796,160 @@ function nodeSourceFor(
     }
   }
   return null;
+}
+
+/**
+ * 收集「节点正文写回原文件」的写入计划。
+ *
+ * 拖入 / 关联进来的项目文件（data.ref）才是权威数据源：用户在节点里改了正文，
+ * 保存时必须写回那个文件。只写真正变化的文件，内容没变的节点不碰磁盘。
+ *
+ * 同一个文件可能被多个节点引用（比如同一份文档放了两张卡片）。
+ * 这时不能按「第一个遇到的节点」写盘 —— 第一个往往是没改过的旧卡片，
+ * 会把用户的改动吞掉。正确做法是挑「和磁盘内容不一致」的那个节点。
+ */
+async function buildSourceWrites(
+  project: GameProject,
+  nextNodes: AppNode[],
+  contentFilesEnabled: boolean,
+): Promise<{ path: string; text: string }[]> {
+  // 先按源文件分组，保留节点顺序（越靠后越可能是新放上去的）。
+  const candidates = new Map<
+    string,
+    { kind: 'text' | 'json' | 'media'; texts: string[] }[]
+  >();
+
+  for (const node of nextNodes) {
+    // 只处理引用项目文件的节点；自动生成的 nodes/ 内容文件另走一条路径。
+    if (!(node.data as { ref?: unknown }).ref) continue;
+    /*
+     * 只写「整个文件就是节点正文」的节点类型。
+     *
+     * 画布卡片（canvas）的 ref 指向 canvases/*.gnote.json，媒体节点的 ref 指向
+     * 二进制文件 —— 它们的内容不是节点数据，盲目写回会把画布/图片覆盖成一段
+     * 节点 JSON。这里用「内容文件化」的同一份白名单来判断。
+     */
+    if (!isFileCapableNode(node)) continue;
+    const source = nodeSourceFor(node, contentFilesEnabled);
+    if (!source || source.kind === 'media') continue;
+    const kind = source.kind;
+    const text = sourceTextFor(node, kind, source.path);
+    if (text === null) continue;
+    const list = candidates.get(source.path) ?? [];
+    const existingGroup = list.find((item) => item.kind === source.kind);
+    if (existingGroup) existingGroup.texts.push(text);
+    else list.push({ kind: source.kind, texts: [text] });
+    candidates.set(source.path, list);
+  }
+
+  const writes: { path: string; text: string }[] = [];
+
+  for (const [sourcePath, groups] of candidates) {
+    const entry = findProjectFile(project.entries, sourcePath);
+    if (!entry) continue;
+
+    let existing: string | null = null;
+    try {
+      existing = await readProjectText(entry);
+    } catch {
+      existing = null;
+    }
+
+    for (const group of groups) {
+      // 只比「有效内容」：首尾空白和多余空行不算改动。
+      const diskSignature =
+        existing === null ? null : contentSignature(existing);
+      const changed = group.texts.filter(
+        (text) => diskSignature === null || contentSignature(text) !== diskSignature,
+      );
+      // 都没改就一个字节都不碰磁盘。
+      if (!changed.length) continue;
+      // 多个节点内容不一致时，以最后一张卡片为准（用户最可能刚在这里改过）。
+      writes.push({ path: sourcePath, text: changed[changed.length - 1] });
+    }
+  }
+
+  return writes;
+}
+
+/**
+ * 内容指纹：忽略换行风格、行尾空白和多余空行。
+ * 只要有效文字没变，就不该重写文件。
+ */
+function contentSignature(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/, ''))
+    .filter((line, index, all) => {
+      // 折叠连续空行。
+      if (line !== '') return true;
+      return all[index - 1] !== '';
+    })
+    .join('\n')
+    .trim();
+}
+
+/**
+ * 节点正文写回源文件时的序列化。
+ *
+ * 必须按「文件格式」而不是「节点 data」来写：
+ * - 文本 / Markdown：正文 + 结尾换行；
+ * - .glevel.json：只保留 name/width/height/legend/rows(/layers)，把节点里的
+ *   label、ref 之类的 UI 字段挡在外面；
+ * - .g3d.json：只保留 format/version/name/objects；
+ * - 其他 JSON：去掉 ref 和内容标记后整份写回。
+ */
+function sourceTextFor(
+  node: AppNode,
+  kind: 'text' | 'json' | 'media',
+  path?: string,
+): string | null {
+  if (kind === 'media') return null;
+  const data = node.data as Record<string, unknown>;
+  if (kind === 'json') {
+    const lower = (path ?? '').toLowerCase();
+    if (lower.endsWith('.glevel.json')) {
+      const rows = Array.isArray(data.rows)
+        ? (data.rows as string[])
+        : [];
+      const layers = Array.isArray(data.layers) ? data.layers : undefined;
+      const payload: Record<string, unknown> = {
+        name: String(data.label ?? data.name ?? '关卡'),
+        width: typeof data.width === 'number' ? data.width : rows[0]?.length ?? 0,
+        height: typeof data.height === 'number' ? data.height : rows.length,
+        legend:
+          data.legend && typeof data.legend === 'object' ? data.legend : {},
+        rows,
+      };
+      if (layers && layers.length) {
+        payload.format = 'gamenote/level2d';
+        payload.version = 2;
+        payload.layers = layers;
+      }
+      return `${JSON.stringify(payload, null, 2)}\n`;
+    }
+    if (lower.endsWith('.g3d.json')) {
+      return `${JSON.stringify(
+        {
+          format: 'gamenote/level3d',
+          version: 1,
+          name: String(data.label ?? data.name ?? '3D 关卡'),
+          objects: Array.isArray(data.scene) ? data.scene : [],
+        },
+        null,
+        2,
+      )}\n`;
+    }
+    const copy = { ...data };
+    delete copy.ref;
+    delete copy.__content;
+    return `${JSON.stringify(copy, null, 2)}\n`;
+  }
+  const bodyKey = textBodyKeyFor(node);
+  const body = data[bodyKey];
+  if (typeof body !== 'string') return null;
+  return body.endsWith('\n') ? body : `${body}\n`;
 }
 
 function textBodyKeyFor(node: AppNode): string {
@@ -841,80 +1049,6 @@ function collectDescendants(
   return found;
 }
 
-// 思维导图式的层级编号：1、1.1、1.2、2……
-function computeNodeNumbers(
-  visibleNodes: AppNode[],
-  visibleEdges: Edge[],
-): Map<string, string> {
-  const byId = new Map(visibleNodes.map((node) => [node.id, node]));
-  const idSet = new Set(byId.keys());
-  /*
-   * 编号的父子关系有两种来源：
-   * - 连线：普通思维导图；
-   * - parentId：分组（group）里的节点，分组本身就是一个层级。
-   * parentId 优先，这样分组内的卡片不会和分组抢同一层的序号。
-   */
-  const owner = new Map<string, string>();
-  for (const edge of visibleEdges) {
-    if (!idSet.has(edge.source) || !idSet.has(edge.target)) continue;
-    if (edge.source === edge.target || owner.has(edge.target)) continue;
-    owner.set(edge.target, edge.source);
-  }
-  for (const node of visibleNodes) {
-    if (
-      node.parentId &&
-      node.parentId !== node.id &&
-      idSet.has(node.parentId)
-    ) {
-      owner.set(node.id, node.parentId);
-    }
-  }
-
-  const children = new Map<string, string[]>();
-  for (const [child, parent] of owner) {
-    const list = children.get(parent) ?? [];
-    list.push(child);
-    children.set(parent, list);
-  }
-
-  const sortByPosition = (a: AppNode, b: AppNode) => {
-    const ax = absolutePosition(a, byId);
-    const bx = absolutePosition(b, byId);
-    return ax.y - bx.y || ax.x - bx.x;
-  };
-  for (const list of children.values()) {
-    list.sort((a, b) => {
-      const nodeA = byId.get(a);
-      const nodeB = byId.get(b);
-      return nodeA && nodeB ? sortByPosition(nodeA, nodeB) : 0;
-    });
-  }
-
-  const roots = visibleNodes
-    .filter((node) => !owner.has(node.id))
-    .sort(sortByPosition);
-  const numbers = new Map<string, string>();
-  const visit = (id: string, prefix: string) => {
-    if (!idSet.has(id) || numbers.has(id)) return;
-    numbers.set(id, prefix);
-    const list = (children.get(id) ?? []).filter(
-      (child) => !numbers.has(child),
-    );
-    list.forEach((child, index) =>
-      visit(child, `${prefix}.${index + 1}`),
-    );
-  };
-  roots.forEach((root, index) => visit(root.id, String(index + 1)));
-
-  let extra = roots.length;
-  for (const node of visibleNodes) {
-    if (numbers.has(node.id)) continue;
-    extra += 1;
-    visit(node.id, String(extra));
-  }
-  return numbers;
-}
-
 function sortNodesByPosition(
   list: AppNode[],
   byId: Map<string, AppNode>,
@@ -933,6 +1067,10 @@ function StatusBar({
   saveError,
   saveTarget,
   canvasTitle,
+  canvasPath,
+  projectName,
+  canGoBack,
+  onBack,
 }: {
   nodeCount: number;
   edgeCount: number;
@@ -940,6 +1078,10 @@ function StatusBar({
   saveError: boolean;
   saveTarget: 'cache' | 'canvas' | 'content';
   canvasTitle: string;
+  canvasPath: string;
+  projectName: string;
+  canGoBack: boolean;
+  onBack: () => void;
 }) {
   const { zoom } = useViewport();
   const { t } = useI18n();
@@ -947,7 +1089,25 @@ function StatusBar({
   return (
     <footer className="statusbar">
       <span>{Math.round(zoom * 100)}%</span>
-      <span className="statusbar-canvas" title={canvasTitle}>
+      {canGoBack && (
+        <button
+          className="statusbar-back"
+          onClick={onBack}
+          title={t('返回上一张画布')}
+        >
+          ‹
+        </button>
+      )}
+      {/*
+       * 位置信息放底部：项目 › 当前画布。
+       * 顶部路径条已移除，它把「浏览历史」画成了父子层级，误导用户。
+       */}
+      <span
+        className="statusbar-canvas"
+        title={`${projectName}\n${canvasPath}`}
+      >
+        <span className="statusbar-project">{projectName}</span>
+        <span className="statusbar-sep">›</span>
         {canvasTitle}
       </span>
       <span>{t('{count} 个节点', { count: nodeCount })}</span>
@@ -1194,6 +1354,7 @@ export default function Workspace() {
     () => saved?.routes ?? [],
   );
   const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [canvasPrompt, setCanvasPrompt] = useState<{
     center: { x: number; y: number };
     open: boolean;
@@ -1303,7 +1464,6 @@ export default function Workspace() {
   const lastSavedSnapshotRef = useRef<Snapshot | null>(null);
   const restoringRef = useRef(false);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const switchingProjectRef = useRef(false);
   const suppressDirtyRef = useRef(false);
   const sourceCheckRef = useRef<(id: string) => Promise<boolean>>(
     async () => true,
@@ -1706,6 +1866,13 @@ export default function Workspace() {
     }
     const snapshot = { nodes, edges };
     const baseline = lastSavedSnapshotRef.current;
+    // 正在从项目文件补回媒体内容：这属于“载入”而不是用户改动，
+    // 顺便把基线对齐到当前内容，避免补载完成后一直显示未保存。
+    if (hydratingRef.current.size > 0) {
+      lastSavedSnapshotRef.current = snapshot;
+      setIsSaved(true);
+      return;
+    }
     if (baseline && sameCanvasContent(baseline, snapshot)) {
       // 只改了选中、测量等临时状态：保持“已保存”，不点亮未保存点。
       setIsSaved(true);
@@ -2132,8 +2299,25 @@ export default function Workspace() {
           }
         }
 
+        // 指向项目文件的节点要把正文写回原文件，否则修改只活在画布里。
+        // 只写真正变过的：没改的节点不碰磁盘，避免无谓的时间戳变动。
+        const sourceWrites = await buildSourceWrites(
+          target,
+          nextNodes,
+          contentFilesEnabled,
+        );
+        (window as unknown as Record<string, unknown>).__gnSrcWrites = sourceWrites.map((w) => w.path);
+        for (const write of sourceWrites) {
+          await writeProjectFileAt(
+            target.handle,
+            write.path,
+            write.text,
+          );
+        }
+
         const prepared = buildNodeContentFiles(nextNodes, contentFilesEnabled);
-        lastWriteHadContentRef.current = prepared.files.length > 0;
+        lastWriteHadContentRef.current =
+          prepared.files.length > 0 || sourceWrites.length > 0;
         for (const file of prepared.files) {
           await writeProjectFileAt(target.handle, file.path, file.text);
         }
@@ -3712,14 +3896,36 @@ export default function Workspace() {
           );
         }
 
-        // 2. 当前画布在内存里的引用（保存时会正常写盘）。
+        /*
+         * 2. 当前画布内存里的引用。
+         *
+         * 只改内存是不够的：用户移动完文件马上关窗口，磁盘上的
+         * canvas.gnote.json 还指着旧路径，下次打开就是断链。
+         * 这里同步写盘一次，并把新内容当作「已保存」基线。
+         */
         setNodes((current) => {
           const remapped = remapNodeReferences(
             current,
             entry.path,
             nextPath,
           );
-          return remapped.changed ? remapped.nodes : current;
+          if (!remapped.changed) return current;
+          const nextEdges = edges;
+          lastSavedSnapshotRef.current = {
+            nodes: remapped.nodes,
+            edges: nextEdges,
+          };
+          if (canvasEntry) {
+            void writeCanvasForProject(
+              project,
+              currentCanvasTitle,
+              remapped.nodes,
+              nextEdges,
+              canvasPath,
+              { snapshot: false },
+            );
+          }
+          return remapped.nodes;
         });
 
         // 3. 已经打开的其它画布标签。
@@ -3743,13 +3949,102 @@ export default function Workspace() {
     },
     [
       activeProjectId,
+      canvasEntry,
       canvasPath,
+      currentCanvasTitle,
+      edges,
       projects,
       rescanProject,
       setNodes,
       showToast,
       touchesCurrentCanvas,
+      writeCanvasForProject,
     ],
+  );
+
+  /**
+   * 资源库里的「改名」只给文件名，不带目录。
+   *
+   * 这样用户不用懂相对路径；目录部分沿用原位置，
+   * 真正的移动交给拖拽，两件事各干各的。
+   */
+  const renameProjectEntryByName = useCallback(
+    async (projectId: string, entry: ProjectEntry, name: string) => {
+      let clean = name.trim().replace(/[\\/:*?"<>|]/g, '-');
+      if (!clean) return;
+      /*
+       * 画布后缀由软件维护：界面上只显示、只编辑前缀，
+       * 用户输入「问题区」也会落成 问题区.gnote.json。
+       */
+      if (entry.kind === 'file' && /\.gnote\.json$/i.test(entry.name)) {
+        clean = clean.replace(/(\.gnote)?\.json$/i, '');
+        clean = `${clean}.gnote.json`;
+      }
+      const folder = entry.path.includes('/')
+        ? entry.path.slice(0, entry.path.lastIndexOf('/'))
+        : '';
+      const nextPath = folder ? `${folder}/${clean}` : clean;
+      await renameProjectEntry(projectId, entry, nextPath);
+    },
+    [renameProjectEntry],
+  );
+
+  /** 把一个文件 / 文件夹拖进另一个目录。 */
+  const moveProjectEntryInto = useCallback(
+    async (projectId: string, sourcePath: string, folderPath: string) => {
+      const project = projects.find((item) => item.id === projectId);
+      if (!project?.handle) {
+        showToast(t('这个项目没有可写入的文件夹句柄'));
+        return;
+      }
+      const name = sourcePath.split('/').pop() ?? '';
+      if (!name) return;
+      // 拖回原位或拖进自己里面：什么都不做，也不要报错烦人。
+      if (sourcePath === folderPath) return;
+      if (folderPath && isPathInside(folderPath, sourcePath)) return;
+      const nextPath = folderPath ? `${folderPath}/${name}` : name;
+      if (nextPath === sourcePath) return;
+      // renameProjectEntry 只读 entry.path，这里传一个最小对象即可。
+      await renameProjectEntry(
+        projectId,
+        { path: sourcePath } as ProjectEntry,
+        nextPath,
+      );
+    },
+    [projects, renameProjectEntry, showToast],
+  );
+
+  /** 在某个目录（空字符串表示项目根）下新建文件夹。 */
+  const createProjectFolder = useCallback(
+    async (projectId: string, folder: string, name: string) => {
+      const project = projects.find((item) => item.id === projectId);
+      if (!project?.handle) {
+        showToast(t('这个项目没有可写入的文件夹句柄'));
+        return;
+      }
+      const clean = name.trim().replace(/[\\/:*?"<>|]/g, '-');
+      if (!clean) return;
+      const path = folder ? `${folder}/${clean}` : clean;
+      try {
+        if (await projectPathExists(project.handle, path)) {
+          showToast(t('「{name}」已经存在', { name: clean }));
+          return;
+        }
+        let directory = project.handle;
+        for (const part of path.split('/').filter(Boolean)) {
+          directory = await directory.getDirectoryHandle(part, {
+            create: true,
+          });
+        }
+        await rescanProject(project);
+        showToast(t('已新建文件夹「{path}」', { path }));
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : t('新建文件夹失败'),
+        );
+      }
+    },
+    [projects, rescanProject, showToast],
   );
 
   const addNodeAt = useCallback(
@@ -4713,6 +5008,9 @@ export default function Workspace() {
         updateNodeMeta(id, { sourceStamp: stamp });
         return true;
       }
+      // 画布里没记内容摘要（旧画布 / 静态示例）时，只能用时间戳判断。
+      // 记了摘要就先比内容：换个环境打开、文件被重新拷贝但内容没变，
+      // 不该被当成「外部修改」拦下来。
       if (stamp === node.sourceStamp) return true;
 
       try {
@@ -5568,6 +5866,8 @@ export default function Workspace() {
           return;
         }
       }
+      // 分组要解散了：先把它外框上的线接回子节点，树关系才不会丢。
+      const layoutEdges = reattachGroupEdges(visibleNodes, visibleEdges, groupIds);
       // 分组里的节点按绝对坐标参与排版；分组外框本身不再是树节点。
       const layoutNodes = visibleNodes
         .filter((node) => !groupIds.has(node.id))
@@ -5587,7 +5887,7 @@ export default function Workspace() {
       const children = new Map<string, string[]>();
       const claimed = new Set<string>();
 
-      for (const edge of visibleEdges) {
+      for (const edge of layoutEdges) {
         if (!idSet.has(edge.source) || !idSet.has(edge.target)) continue;
         if (edge.source === edge.target || claimed.has(edge.target)) continue;
         claimed.add(edge.target);
@@ -5917,40 +6217,38 @@ export default function Workspace() {
     const origin = { x: left - pad, y: top - pad - header };
     const groupId = `group-${crypto.randomUUID()}`;
 
-    setNodes((current) => {
-      const ids = new Set(targets.map((node) => node.id));
-      const rest = current
-        .filter((node) => !ids.has(node.id))
-        .map((node) => ({ ...node, selected: false }));
-      const children = current
-        .filter((node) => ids.has(node.id))
-        .map(
-          (node) =>
-            ({
-              ...node,
-              parentId: groupId,
-              extent: 'parent',
-              selected: false,
-              position: {
-                x: node.position.x - origin.x,
-                y: node.position.y - origin.y,
-              },
-            }) as AppNode,
-        );
-      const group = {
-        id: groupId,
-        type: 'group',
-        position: origin,
-        style: {
-          width: right - left + pad * 2,
-          height: bottom - top + pad * 2 + header,
-        },
-        data: { label: t('分组 · {count}', { count: targets.length }) },
-        selected: true,
-        zIndex: 0,
-      } as AppNode;
-      return [...rest, group, ...children];
-    });
+    const ids = new Set(targets.map((node) => node.id));
+    const rest = nodes
+      .filter((node) => !ids.has(node.id))
+      .map((node) => ({ ...node, selected: false }));
+    const children = nodes
+      .filter((node) => ids.has(node.id))
+      .map(
+        (node) =>
+          ({
+            ...node,
+            parentId: groupId,
+            extent: 'parent',
+            selected: false,
+            position: {
+              x: node.position.x - origin.x,
+              y: node.position.y - origin.y,
+            },
+          }) as AppNode,
+      );
+    const group = {
+      id: groupId,
+      type: 'group',
+      position: origin,
+      style: {
+        width: right - left + pad * 2,
+        height: bottom - top + pad * 2 + header,
+      },
+      data: { label: t('分组') },
+      selected: true,
+      zIndex: 0,
+    } as AppNode;
+    setNodes([...rest, group, ...children]);
     showToast(t('已打组 · 拖动组内空白处可整体移动'));
   }, [nodes, setNodes, showToast, guardLayout]);
 
@@ -5964,6 +6262,8 @@ export default function Workspace() {
       return;
     }
     const groupIds = new Set(groups.map((group) => group.id));
+    // 分组没了，原来连在它外框上的线要接回某个子节点，不然会悬空。
+    setEdges((current) => reattachGroupEdges(nodes, current, groupIds));
     setNodes((current) => {
       const byId = new Map(current.map((node) => [node.id, node]));
       const next: AppNode[] = [];
@@ -5988,7 +6288,7 @@ export default function Workspace() {
       return next;
     });
     showToast(t('已解组，节点保留在原位'));
-  }, [nodes, setNodes, showToast, guardLayout]);
+  }, [nodes, setNodes, setEdges, showToast, guardLayout]);
 
   const alignSelected = useCallback(
     (mode: AlignMode) => {
@@ -6179,153 +6479,6 @@ export default function Workspace() {
     reloadCanvasFromDisk,
     showToast,
   ]);
-
-  const generateFromProject = useCallback(
-    async (projectId?: string) => {
-      const target = projects.find(
-        (entry) => entry.id === (projectId ?? activeProjectId),
-      );
-      if (!target) {
-        setManagerOpen(true);
-        showToast(t('先接入一个项目文件夹'));
-        return;
-      }
-      if (!target.authorized) {
-        setManagerOpen(true);
-        showToast(t('这个项目需要重新授权'));
-        return;
-      }
-      const hasOwnContent = nodes.some(
-        (node) => !['welcome', 'note-start', 'md-help'].includes(node.id),
-      );
-      if (
-        hasOwnContent &&
-        !window.confirm(
-          t('用「{name}」的资源重新生成画布？当前画布会被覆盖。', { name: displayProjectName(target) }),
-        )
-      ) {
-        return;
-      }
-
-      setProjectBusy(true);
-      try {
-        const canvas = await buildSampleCanvas(target);
-        if (!canvas) {
-          showToast(t('项目里没有可用的设计资源'));
-          return;
-        }
-        const nextEdges = canvas.edges.map((edge) =>
-          withEdgeVisual(edge, edgeVisual),
-        );
-        const nextRoutes: CanvasRoute[] = [
-          {
-            projectId: target.id,
-            path: CANVAS_FILE,
-            title: t('项目总览'),
-          },
-        ];
-        const crossProject = target.id !== activeProjectId;
-        if (crossProject) persistCurrentWorkspace();
-
-        switchingProjectRef.current = true;
-        suppressDirtyRef.current = true;
-        resetCanvasHistory(canvas.nodes, nextEdges);
-        setNodes(canvas.nodes);
-        setEdges(nextEdges);
-        setRouteStack(nextRoutes);
-        setActiveProjectId(target.id);
-        localStorage.setItem(ACTIVE_PROJECT_KEY, target.id);
-        try {
-          writeWorkspaceCache(canvas.nodes, nextEdges, nextRoutes, target.id);
-          setSaveError(false);
-        } catch {
-          setSaveError(true);
-        }
-        setSaveTarget('canvas');
-        setIsSaved(true);
-        switchingProjectRef.current = false;
-        showToast(t('已从「{name}」生成画布', { name: displayProjectName(target) }));
-        window.setTimeout(() => {
-          void fitView({ padding: '6%', duration: 320, maxZoom: 0.85 });
-        }, 120);
-
-        // 画布本身也要落成项目文件，而不是只留在内存里。
-        void (async () => {
-          // 先把源文件时间戳记进内存节点，之后外部改动才能被检测到。
-          const stampedNodes = await stampNodesFromProject(
-            target,
-            canvas.nodes,
-            contentFilesEnabled,
-            true,
-          );
-          const saved = await writeCanvasForProject(
-            target,
-            t('项目总览'),
-            stampedNodes,
-            canvas.edges,
-            CANVAS_FILE,
-          );
-          if (saved) {
-            showToast(t('已写入项目：{path}', { path: CANVAS_FILE }));
-            // 记下刚写出的时间戳，之后外部改动才能被当成冲突而不是旧值。
-            const writtenEntry = findProjectFile(
-              target.entries,
-              CANVAS_FILE,
-            );
-            if (writtenEntry) {
-              const stamp = await readDiskStamp(writtenEntry);
-              if (stamp) canvasStampRef.current = formatStamp(stamp);
-            }
-            // 时间戳也同步回内存，本机缓存重启后才能继续检测外部改动。
-            setNodes((current) =>
-              current.map((node) => {
-                const stamped = stampedNodes.find(
-                  (entry) => entry.id === node.id,
-                );
-                return stamped?.sourceStamp
-                  ? { ...node, sourceStamp: stamped.sourceStamp }
-                  : node;
-              }),
-            );
-            if (target.handle) {
-              try {
-                const refreshed = withSampleAlias(
-                  await scanProject(target.handle, target.id),
-                );
-                setProjects((current) =>
-                  current.map((entry) =>
-                    entry.id === target.id ? refreshed : entry,
-                  ),
-                );
-              } catch {
-                // 目录刷新失败不影响画布文件。
-              }
-            }
-          }
-        })();
-      } catch (error) {
-        showToast(
-          error instanceof Error ? error.message : t('生成画布失败'),
-        );
-      } finally {
-        setProjectBusy(false);
-      }
-    },
-    [
-      projects,
-      activeProjectId,
-      persistCurrentWorkspace,
-      nodes,
-      setNodes,
-      setEdges,
-      showToast,
-      fitView,
-      contentFilesEnabled,
-      resetCanvasHistory,
-      writeCanvasForProject,
-      edgeVisual,
-    ],
-  );
 
   const clearCanvas = useCallback(() => {
     if (guardLayout()) return;
@@ -6655,7 +6808,9 @@ export default function Workspace() {
     desktopMenuHandlerRef.current = (command) => {
       const editorOpen = Boolean(document.querySelector('.editor-backdrop'));
       // 菜单点击时先看焦点：输入框里做文本操作，画布上才做节点操作。
-      const editText = (action: 'cut' | 'copy' | 'paste' | 'select-all') => {
+      const editText = (
+        action: 'cut' | 'copy' | 'paste' | 'select-all' | 'undo' | 'redo',
+      ) => {
         const target = document.activeElement as HTMLElement | null;
         const editing =
           target?.tagName === 'INPUT' ||
@@ -6669,6 +6824,8 @@ export default function Workspace() {
               if (text) document.execCommand('insertText', false, text);
             })
             .catch(() => undefined);
+        } else if (action === 'undo' || action === 'redo') {
+          document.execCommand(action);
         } else {
           document.execCommand(action === 'select-all' ? 'selectAll' : action);
         }
@@ -6691,10 +6848,10 @@ export default function Workspace() {
           setExportOpen(true);
           break;
         case 'edit:undo':
-          if (!editorOpen) undo();
+          if (!editText('undo') && !editorOpen) undo();
           break;
         case 'edit:redo':
-          if (!editorOpen) redo();
+          if (!editText('redo') && !editorOpen) redo();
           break;
         case 'edit:cut':
           if (!editText('cut') && !editorOpen) {
@@ -6742,6 +6899,36 @@ export default function Workspace() {
       ),
     [],
   );
+
+  /*
+   * 原生菜单栏在 Windows / Linux 上已经移除，
+   * 原来由菜单注册的应用级快捷键改由页面处理（和菜单走同一套命令）。
+   * 单独一个监听器：即使焦点在输入框里，Ctrl+N / Ctrl+O 也应该有效。
+   */
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (document.querySelector('.editor-backdrop')) return;
+      const key = event.key.toLowerCase();
+      const command =
+        key === 'n'
+          ? 'file:new-project'
+          : key === 'o'
+            ? 'file:add-folder'
+            : key === ','
+              ? 'view:settings'
+              : key === '=' || key === '+'
+                ? 'view:zoom-in'
+                : key === '-'
+                  ? 'view:zoom-out'
+                  : null;
+      if (!command) return;
+      event.preventDefault();
+      desktopMenuHandlerRef.current(command);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   // 双击 canvas.gnote.json 时，系统只给绝对路径；用文件夹名匹配已接入的项目。
   const desktopOpenFileHandlerRef = useRef<
@@ -6818,27 +7005,134 @@ export default function Workspace() {
           </span>
           <span className="brand-name">{t('游戏手记')}</span>
         </div>
+        <AppMenu
+          onCommand={(command) => desktopMenuHandlerRef.current(command)}
+        />
         <span className="topbar-divider" />
         <div className="topbar-identity">
-          <button
-            className="ghost-button topbar-project-button"
-            onClick={() => setManagerOpen(true)}
-            title={
-              activeProject
-                ? t('项目管理：{name}', { name: displayProjectName(activeProject) })
-                : t('项目管理')
-            }
-          >
-            <FolderOpen size={14} />
-            <span className="button-label project-name">
-              {activeProject
-                ? displayProjectName(activeProject)
-                : t('未命名工作区')}
-            </span>
-            {projects.length > 1 && (
-              <em className="project-count">+{projects.length - 1}</em>
+          <div className="project-switcher">
+            <button
+              className={`ghost-button topbar-project-button ${
+                projectMenuOpen ? 'active' : ''
+              }`}
+              onClick={() => setProjectMenuOpen((value) => !value)}
+              title={
+                activeProject
+                  ? t('切换项目：{name}', {
+                      name: displayProjectName(activeProject),
+                    })
+                  : t('切换项目')
+              }
+            >
+              <FolderOpen size={14} />
+              <span className="button-label project-name">
+                {activeProject
+                  ? displayProjectName(activeProject)
+                  : t('未命名工作区')}
+              </span>
+              {projects.length > 1 && (
+                <em className="project-count">+{projects.length - 1}</em>
+              )}
+              <ChevronDown size={11} />
+            </button>
+            {projectMenuOpen && (
+              <>
+                <div
+                  className="canvas-menu-backdrop"
+                  onClick={() => setProjectMenuOpen(false)}
+                />
+                <div
+                  className="canvas-menu project-menu"
+                  role="menu"
+                  aria-label={t('切换项目')}
+                >
+                  <div className="canvas-menu-head">
+                    <div>
+                      <strong>{t('切换项目')}</strong>
+                      <span>
+                        {t('{count} 个文件夹 · 各自独立画布', {
+                          count: projects.length,
+                        })}
+                      </span>
+                    </div>
+                    <button
+                      className="icon-button slim"
+                      onClick={() => {
+                        setProjectMenuOpen(false);
+                        setManagerOpen(true);
+                      }}
+                      title={t('项目管理')}
+                    >
+                      <Settings2 size={13} />
+                    </button>
+                  </div>
+
+                  <div className="project-menu-list">
+                    {orderedProjects.map((project) => {
+                      const isActive = project.id === activeProjectId;
+                      return (
+                        <button
+                          key={project.id}
+                          className={`project-menu-item ${
+                            isActive ? 'active' : ''
+                          }`}
+                          onClick={() => {
+                            setProjectMenuOpen(false);
+                            if (isActive) return;
+                            if (project.authorized) void openProject(project);
+                            else void reauthorizeProject(project.id);
+                          }}
+                          title={
+                            project.authorized
+                              ? project.name
+                              : t('「{name}」需要重新授权读取', {
+                                  name: displayProjectName(project),
+                                })
+                          }
+                        >
+                          {project.authorized ? (
+                            <FolderOpen size={14} />
+                          ) : (
+                            <ShieldAlert size={14} />
+                          )}
+                          <span className="project-menu-name">
+                            {displayProjectName(project)}
+                          </span>
+                          {!project.authorized && <em>{t('待授权')}</em>}
+                          {isActive && (
+                            <Check size={13} className="project-menu-check" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="project-menu-actions">
+                    <button
+                      onClick={() => {
+                        setProjectMenuOpen(false);
+                        void addProject();
+                      }}
+                      disabled={projectBusy}
+                    >
+                      <FolderPlus size={13} />
+                      {t('接入文件夹…')}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setProjectMenuOpen(false);
+                        openCreateProject();
+                      }}
+                      disabled={projectBusy}
+                    >
+                      <Plus size={13} />
+                      {t('新建项目')}
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
-          </button>
+          </div>
           {activeProject && (
             <>
               <span className="topbar-crumb-sep" aria-hidden>
@@ -6880,36 +7174,6 @@ export default function Workspace() {
             </>
           )}
         </div>
-        {routeStack.length > 0 && (!activeProject || routeStack.length > 1) && (
-          <nav className="canvas-crumbs" aria-label={t('画布路径')}>
-            {routeStack.length > 1 && (
-              <button
-                className="crumb-back"
-                onClick={() => void goToRoute(routeStack.length - 2)}
-                title={t('返回上一张画布')}
-              >
-                ‹
-              </button>
-            )}
-            {routeStack.map((route, index) => (
-              <span
-                key={`${route.projectId}:${route.path}:${index}`}
-                className="crumb-wrap"
-              >
-                {index > 0 && <span className="crumb-sep">/</span>}
-                <button
-                  className={`crumb ${
-                    index === routeStack.length - 1 ? 'active' : ''
-                  }`}
-                  onClick={() => void goToRoute(index)}
-                  title={route.path}
-                >
-                  {route.title}
-                </button>
-              </span>
-            ))}
-          </nav>
-        )}
         <span className="topbar-spacer" />
         <span className={`save-dot ${isSaved ? 'saved' : 'dirty'}`} />
         <button
@@ -7269,15 +7533,6 @@ export default function Workspace() {
             {creatingCanvas ? t('创建中…') : t('新建画布')}
           </span>
         </button>
-        <button
-          className="ghost-button"
-          onClick={() => void generateFromProject()}
-          disabled={projectBusy}
-          title={t('用当前项目里的真实资源生成一张设计画布')}
-        >
-          <Sparkles size={14} />
-          <span className="button-label">{t('生成画布')}</span>
-        </button>
         <span className="topbar-divider" />
         <button className="ghost-button" onClick={saveNow} title={t('保存到项目文件夹')}>
           <Save size={14} />
@@ -7506,13 +7761,11 @@ export default function Workspace() {
             busy={projectBusy}
             onAddFolder={() => void addProject()}
             onCreateProject={openCreateProject}
-            onSelect={(id) => {
-              const target = projects.find((entry) => entry.id === id);
-              if (target) void openProject(target);
-            }}
             onReauthorize={(id) => void reauthorizeProject(id)}
-            onRemove={removeProject}
             onManage={() => setManagerOpen(true)}
+            onRefresh={() =>
+              activeProject ? rescanProject(activeProject) : undefined
+            }
             onOpenCanvas={(projectId, entry) =>
               openCanvasRef({ projectId, path: entry.path })
             }
@@ -7533,8 +7786,14 @@ export default function Workspace() {
             onDeleteEntry={(projectId, entry) =>
               void deleteProjectEntry(projectId, entry)
             }
-            onRenameEntry={(projectId, entry, nextPath) =>
-              void renameProjectEntry(projectId, entry, nextPath)
+            onRenameEntry={(projectId, entry, name) =>
+              void renameProjectEntryByName(projectId, entry, name)
+            }
+            onMoveEntry={(projectId, sourcePath, folder) =>
+              void moveProjectEntryInto(projectId, sourcePath, folder)
+            }
+            onCreateFolder={(projectId, folder, name) =>
+              void createProjectFolder(projectId, folder, name)
             }
             onImportFolder={() => void importFolderIntoProject()}
             onCleanupUnused={() => void scanUnusedContent()}
@@ -7959,6 +8218,12 @@ export default function Workspace() {
         saveError={saveError}
         saveTarget={saveTarget}
         canvasTitle={currentCanvasTitle}
+        canvasPath={canvasPath}
+        projectName={
+          activeProject ? displayProjectName(activeProject) : t('未命名工作区')
+        }
+        canGoBack={routeStack.length > 1}
+        onBack={() => void goToRoute(routeStack.length - 2)}
       />
 
       {sourcePrompt && (
@@ -8090,10 +8355,6 @@ export default function Workspace() {
           }}
           onReauthorize={(id) => void reauthorizeProject(id)}
           onRemove={removeProject}
-          onGenerate={(id) => {
-            setManagerOpen(false);
-            void generateFromProject(id);
-          }}
           onClose={() => setManagerOpen(false)}
         />
       )}

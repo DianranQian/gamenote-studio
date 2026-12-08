@@ -2,6 +2,22 @@
 
 [中文](README.zh-CN.md) · [English](README.md)
 
+> ⚠️ **Early alpha: heavy development in progress**
+>
+> The core is being reworked (canvas interaction, data safety, file management), so **there are no official prebuilt installers right now** and the Releases page is empty.
+>
+> To try it or help test, clone the source and build it locally (Node.js 22+):
+>
+> ```bash
+> git clone https://github.com/DianranQian/gamenote-studio.git
+> cd gamenote-studio
+> npm install
+> npm run dev          # web app
+> npm run desktop:dev  # desktop app (Electron)
+> ```
+>
+> Known issues can still damage project files: back up your project folder first.
+
 A local-first design workspace for games and software. One infinite canvas holds characters, quests, systems, numbers, architecture, UI and reference assets together — and every file stays in your own project folder.
 
 **GameNote Studio** turns a game or software project folder into an explorable design canvas. Characters, quests, systems, levels, UI, docs and real assets sit on one canvas, wired together and previewed in place. It is local-first: files are read where they are, never copied into a database. Open source under MIT, with Windows and Linux desktop builds. The interface switches between Chinese and English from Settings.
@@ -36,8 +52,8 @@ _A short loop: pan the canvas, select a node, drop a new one from the library, t
 - **Two-way connections**: independent edges in each direction, each with its own label, plus a shared relation name in the middle.
 - **Full-screen editor windows**: the canvas handles preview and placement; click Edit to open a full-screen editor. The window bar switches between the canvas and open editors without losing drafts.
 - **Inspector**: edit properties for nodes, groups, edges and edge segments separately.
-- **Content files**: when enabled, node bodies are written to `nodes/<title>_<short-id>.md` / `.json` using the node's own title (illegal filename characters are replaced), while the canvas file keeps only layout, connections and references. Renaming a node renames its file and removes the old one. The canvas file is written atomically, and the previous 5 versions are kept in `.gamenote/history/`; restore the last one from Settings → Version history. Deleting a node keeps its content file (renaming still moves it), so nothing is lost silently: the resource panel's eraser button scans `nodes/` against every canvas, marks unreferenced files as unused and lets you delete them after confirmation. Toggle content files globally or per node.
-- **Groups**: contained nodes are numbered under the group (1, 1.1, 1.2); connections to nodes outside a group are clipped at the group frame so they leave from the border instead of piercing it; “Mind map layout” can run on a selection that contains groups and will auto-ungroup (after confirmation) while keeping internal connections.
+- **Content files**: when enabled, node bodies are written to `nodes/<title>.md` / `.json` using the node's own title (illegal filename characters are replaced; duplicate titles get `-2` / `-3`, never hashes), while the canvas file keeps only layout, connections and references. Renaming a node renames its file and removes the old one. The canvas file is written atomically, and the previous 5 versions are kept in `.gamenote/history/`; restore the last one from Settings → Version history. Deleting a node keeps its content file (renaming still moves it), so nothing is lost silently: the resource panel's eraser button scans `nodes/` against every canvas, marks unreferenced files as unused and lets you delete them after confirmation. Toggle content files globally or per node.
+- **Groups**: the group frame takes a main number of its own (1, 2 …); members don't compete for main numbers, and a node connected from inside the group inherits its prefix (1.1) no matter where it sits on the canvas. Connections crossing the group border are clipped at the frame; “Mind map layout” can run on a selection that contains groups and will auto-ungroup (after confirmation) while keeping internal connections.
 - **External-change protection**: compare source timestamps before opening an editor. If a file changed, choose Reload / Keep current / Export as a new file; the inspector can also re-read the source at any time. Save status distinguishes “saved to canvas”, “written to content file” and “local cache only”, and never silently overwrites external edits.
 - **Crash recovery**: changes land in the local cache with a recovery marker. After a refresh or unexpected exit, the next launch offers “Recovered unsaved canvas changes” with Save to project / Keep locally / Discard and reload from disk. A previous cache version is also kept every minute.
 - **Export and share**: export the whole canvas or a selection as PNG / PDF / SVG / Markdown / canvas JSON / ZIP. “Native node format” writes each node in its own shape (`.md`, `.glevel.json`, `.g3d.json`, `.json`) with a manifest. Exports are generated locally and never uploaded or written back to the project; the desktop build uses a native save dialog and remembers the last folder.
@@ -236,8 +252,8 @@ project/
 ├── canvases/*.gnote.json # extra canvases
 ├── .gamenote/history/    # last 5 canvas snapshots
 └── nodes/
-    ├── <title>_<short-id>.md   # text / notes / Markdown
-    └── <title>_<short-id>.json # structured design nodes
+    ├── <title>.md        # text / notes / Markdown
+    └── <title>.json      # structured design nodes
 ```
 
 Each node can choose “store content as a separate file” or “follow global” in the inspector's Storage section. Media nodes always reference the original file in the project.

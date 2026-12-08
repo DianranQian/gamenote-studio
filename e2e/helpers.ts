@@ -18,7 +18,19 @@ export async function expectCanvasSaved(page: Page): Promise<void> {
   );
 }
 
-/** 打开应用、接入 fixture 工程、从真实资源生成一张画布。 */
+/** 用顶栏画布切换器打开指定标题的画布（替代已移除的顶部面包屑）。 */
+export async function openCanvasFromSwitcher(
+  page: Page,
+  title: string,
+): Promise<void> {
+  await page.locator('.topbar-canvas-button').click();
+  const menu = page.getByRole('dialog', { name: '切换画布' });
+  await expect(menu).toBeVisible();
+  await menu.locator('.canvas-tree-row', { hasText: title }).first().click();
+  await expect(menu).toHaveCount(0);
+}
+
+/** 打开应用、接入 fixture 工程，直接打开示例文件夹里的静态画布。 */
 export async function openSampleProject(page: Page): Promise<void> {
   await stubDirectoryPicker(page);
   await page.addInitScript(() => {
@@ -28,18 +40,16 @@ export async function openSampleProject(page: Page): Promise<void> {
   await seedFixture(page);
   await page.reload();
 
-  // 顶栏项目按钮：窄窗口下文字会隐藏，按 title 找最稳。
-  await page.getByRole('banner').getByTitle(/^项目管理/).click();
-  await page.getByRole('button', { name: '接入示例文件夹' }).click();
-  await expect(page.locator('.manager-backdrop')).toHaveCount(0);
+  // 顶栏项目切换菜单：窄窗口下文字会隐藏，按 title 找最稳。
+  await page.getByRole('banner').getByTitle(/^切换项目/).click();
+  await page.getByRole('button', { name: /接入文件夹/ }).click();
+  await expect(page.locator('.project-menu')).toHaveCount(0);
 
-  await page.getByTitle('用当前项目里的真实资源生成一张设计画布').click();
+  // 画布来自 examples/gamenote-design/canvas.gnote.json，接进来就会被读出来。
   await expect(page.locator('.react-flow__node')).toHaveCount(16, {
     timeout: 30_000,
   });
   await expect(page.locator('.statusbar')).toContainText('16 个节点');
-  // 画布文件是后台异步写盘的，等文件真的落盘再继续。
-  await waitForFixtureFile(page, 'canvas.gnote.json', 30_000);
 }
 
 type CanvasNode = {

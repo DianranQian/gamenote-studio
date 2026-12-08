@@ -30,7 +30,6 @@ type ProjectManagerProps = {
   onSelect: (id: string) => void;
   onReauthorize: (id: string) => void;
   onRemove: (id: string) => void;
-  onGenerate: (id: string) => void;
   onClose: () => void;
 };
 
@@ -44,7 +43,6 @@ export function ProjectManager({
   onSelect,
   onReauthorize,
   onRemove,
-  onGenerate,
   onClose,
 }: ProjectManagerProps) {
   const { lang, t } = useI18n();
@@ -136,15 +134,11 @@ export function ProjectManager({
               ) : (
                 <button
                   className="primary-button"
-                  onClick={() => onGenerate(sample.id)}
+                  onClick={() => onSelect(sample.id)}
                   disabled={busy}
                 >
-                  {busy ? (
-                    <Loader2 size={14} className="spin" />
-                  ) : (
-                    <Sparkles size={14} />
-                  )}
-                  {t('生成示例画布')}
+                  <FolderOpen size={14} />
+                  {t('打开示例画布')}
                 </button>
               )}
               {!sample && (
@@ -240,14 +234,6 @@ export function ProjectManager({
                             {t('切换到此项目')}
                           </button>
                         )}
-                        <button
-                          className="mini-button accent"
-                          onClick={() => onGenerate(project.id)}
-                          disabled={busy}
-                        >
-                          <Sparkles size={11} />
-                          {t('生成画布')}
-                        </button>
                       </>
                     ) : (
                       <button

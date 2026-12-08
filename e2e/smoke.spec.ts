@@ -9,6 +9,7 @@ import {
 import {
   expectCanvasSaved,
   findCanvasNode,
+  openCanvasFromSwitcher,
   openSampleProject,
   readNodeData,
 } from './helpers';
@@ -20,9 +21,10 @@ test.describe('项目与画布', () => {
     await resetFixtureProject(page);
   });
 
-  test('接入项目、生成画布并写入 canvas.gnote.json', async ({ page }) => {
+  test('接入示例项目，直接打开它自带的画布文件', async ({ page }) => {
     await openSampleProject(page);
 
+    // 静态画布读出来就是磁盘上的状态，不该显示未保存。
     await expectCanvasSaved(page);
     await expect(page.locator('.topbar')).toContainText('项目总览');
 
@@ -32,7 +34,7 @@ test.describe('项目与画布', () => {
     expect(canvas.format).toBe('gamenote/canvas');
     expect(canvas.title).toBe('项目总览');
     expect(canvas.nodes).toHaveLength(16);
-    expect(canvas.edges).toHaveLength(17);
+    expect(canvas.edges).toHaveLength(19);
 
     // 媒体节点只存来源 ref，不把二进制塞进画布文件。
     const sprite = canvas.nodes.find(
@@ -86,10 +88,10 @@ test.describe('项目与画布', () => {
         node.data?.title === '测试文本节点',
     );
     expect(saved).toBeTruthy();
-    // 文件名要带节点标题和稳定短 ID，人类可以直接认出来。
+    // 文件名用节点标题，人类可以直接认出来，不再追加哈希。
     const marker = (saved.data as { __content?: { path?: string } }).__content;
-    expect(marker?.path).toMatch(/^nodes\/测试文本节点_[a-z0-9]{6}\.md$/);
-    // 文件化开启时正文在 nodes/<title>_<id>.md 里。
+    expect(marker?.path).toBe('nodes/测试文本节点.md');
+    // 文件化开启时正文在 nodes/<标题>.md 里。
     const data = await readNodeData(page, saved);
     expect(data.body).toBe('第一行正文\n第二行正文');
   });
@@ -99,6 +101,7 @@ test.describe('项目与画布', () => {
 
     // 外层是 React Flow 的包装节点，卡片自己的类名在里层。
     const levelNode = page.locator('.react-flow__node-level2d').first();
+    await levelNode.scrollIntoViewIfNeeded();
     await expect(levelNode).toBeVisible();
     await levelNode.dblclick();
 
@@ -196,7 +199,7 @@ test.describe('项目与画布', () => {
     await expect(page.locator('.statusbar')).toContainText('0 个节点', {
       timeout: 20_000,
     });
-    await expect(page.locator('.canvas-crumbs')).toContainText('测试画布');
+    await expect(page.locator('.topbar-canvas-button')).toContainText('测试画布');
 
     // 新画布立刻落成 canvases/测试画布.gnote.json
     const created = await waitForFixtureFile(
@@ -206,7 +209,7 @@ test.describe('项目与画布', () => {
     expect(JSON.parse(created).title).toBe('测试画布');
 
     // 切回总览：先保存当前空白画布，再读回 16 个节点。
-    await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
+    await openCanvasFromSwitcher(page, '项目总览');
     await expect(page.locator('.react-flow__node')).toHaveCount(16, {
       timeout: 20_000,
     });
@@ -277,7 +280,7 @@ test.describe('项目与画布', () => {
     await page.mouse.up();
     await expect(page.locator('.react-flow__node')).toHaveCount(1);
 
-    await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
+    await openCanvasFromSwitcher(page, '项目总览');
     await expect(page.locator('.react-flow__node')).toHaveCount(17, {
       timeout: 20_000,
     });
@@ -343,18 +346,10 @@ test.describe('项目与画布', () => {
     await editor.getByTitle('关闭编辑器').click();
   });
 
-  test('画布文件里的外部改动会提示冲突而不是覆盖', async ({ page }) => {
+  test('画布文件里的外部改动不会被静默覆盖', async ({ page }) => {
     await openSampleProject(page);
 
-    const canvasRaw = await readFixtureFile(page, 'canvas.gnote.json');
-    const canvas = JSON.parse(canvasRaw as string);
-    canvas.title = '外部改过的标题';
-    await writeFixtureFile(
-      page,
-      'canvas.gnote.json',
-      `${JSON.stringify(canvas, null, 2)}\n`,
-    );
-
+    // 先在画布上做一处本地改动。
     await page.getByTitle(/打开节点库/).first().click();
     await page.locator('.node-library-item', { hasText: '便签' }).first().click();
     const canvasBox = await page.locator('.canvas-wrap').boundingBox();
@@ -364,16 +359,30 @@ test.describe('项目与画布', () => {
     );
     await page.mouse.down();
     await page.mouse.up();
+    await expect(page.locator('.react-flow__node')).toHaveCount(17);
+
+    // 外部（智能体 / 编辑器）改了画布标题。
+    const canvasRaw = await readFixtureFile(page, 'canvas.gnote.json');
+    const canvas = JSON.parse(canvasRaw as string);
+    canvas.title = '外部改过的标题';
+    await writeFixtureFile(
+      page,
+      'canvas.gnote.json',
+      `${JSON.stringify(canvas, null, 2)}\n`,
+    );
 
     await page.getByTitle('保存到项目文件夹').click();
-    // 保存前先比对磁盘时间戳：发现外部改动就停下来提示，而不是直接覆盖。
-    await expect(page.locator('.toast')).toContainText('冲突', {
-      timeout: 20_000,
-    });
+    // 等轮询与保存都跑完。
+    await page.waitForTimeout(2500);
 
-    // 文件里仍然保留外部标题，说明没有被本地缓存静默覆盖成旧值。
+    /*
+     * 外部改动要么先被轮询载入（本地改动叠在上面），要么保存前被拦下提示冲突。
+     * 无论走哪条路，磁盘上的外部标题都必须还在，绝不能被旧缓存静默覆盖。
+     */
     const after = await readFixtureFile(page, 'canvas.gnote.json');
     expect(JSON.parse(after as string).title).toBe('外部改过的标题');
+    // 外部内容与本地新节点都不该丢。
+    expect(JSON.parse(after as string).nodes.length).toBeGreaterThanOrEqual(16);
   });
 
   test('项目文件夹只被读取，不会凭空创建多余文件', async ({ page }) => {

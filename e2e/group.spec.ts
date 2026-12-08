@@ -49,18 +49,22 @@ test('分组对外连线从外框出发', async ({ page }) => {
   await page.reload();
   await page
     .getByRole('banner')
-    .getByTitle(/^项目管理/)
+    .getByTitle(/^切换项目/)
     .click();
-  await page.getByRole('button', { name: '接入示例文件夹' }).click();
-  await expect(page.locator('.manager-backdrop')).toHaveCount(0);
+  await page.getByRole('button', { name: /接入文件夹/ }).click();
+  await expect(page.locator('.project-menu')).toHaveCount(0);
 
-  // 分组编号是 1，子节点是 1.1。
+  /*
+   * 分组框本身占主序号 1；组内成员不占全局序号；
+   * 从组内连出去的组外节点继承为 1.1，不管它在画布哪个位置。
+   */
   await expect(
     page.locator('.react-flow__node-group .node-index'),
   ).toHaveText('1');
-  await expect(
-    page.locator('.react-flow__node-text .node-index').first(),
-  ).toHaveText('1.1');
+  const indexes = await page
+    .locator('.react-flow__node-text .node-index')
+    .allInnerTexts();
+  expect(indexes).toEqual(['1.1']);
 
   // 子卡片右边缘在 x≈550，分组外框右边缘在 x≈640。
   // 连线起点应越过外框，而不是从子卡片边界出发。

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFixtureFile } from './fixtures';
-import { openSampleProject } from './helpers';
+import { openCanvasFromSwitcher, openSampleProject } from './helpers';
 
 test.describe('画布文件管理', () => {
   test.beforeEach(async ({ page }) => {
@@ -22,8 +22,9 @@ test.describe('画布文件管理', () => {
     if (!(await page.locator('.project-panel').isVisible())) {
       await page.getByTitle('项目资源').click();
     }
+    // 画布行只显示前缀，后缀 .gnote.json 由软件维护。
     const row = page.locator('.asset-row.canvas-asset', {
-      hasText: '要删除的画布.gnote.json',
+      hasText: '要删除的画布',
     });
     await expect(row).toHaveCount(1);
 
@@ -35,7 +36,7 @@ test.describe('画布文件管理', () => {
     await expect(page.locator('.statusbar')).toContainText('要删除的画布');
 
     // 切回总览后再删，确认后真实文件也被删除。
-    await page.locator('.canvas-crumbs .crumb', { hasText: '项目总览' }).click();
+    await openCanvasFromSwitcher(page, '项目总览');
     await expect(page.locator('.react-flow__node')).toHaveCount(16, {
       timeout: 20_000,
     });

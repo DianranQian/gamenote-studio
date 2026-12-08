@@ -156,14 +156,24 @@ test.describe('3D 关卡', () => {
     }
     await page.mouse.up({ button: 'middle' });
 
+    /*
+     * 视口左下角是坐标原点、比例很小，平移后节点会跑出画布区域。
+     * 用节点矩形和画布矩形求交判断「完全看不见」，
+     * 只比 y 坐标在缩放后会误判。
+     */
+    const isOffscreen = async () => {
+      const rect = await node.boundingBox();
+      if (!rect) return true;
+      const overlapX =
+        Math.min(rect.x + rect.width, wrap!.x + wrap!.width) -
+        Math.max(rect.x, wrap!.x);
+      const overlapY =
+        Math.min(rect.y + rect.height, wrap!.y + wrap!.height) -
+        Math.max(rect.y, wrap!.y);
+      return overlapX <= 0 || overlapY <= 0;
+    };
     await expect
-      .poll(
-        async () => {
-          const rect = await node.boundingBox();
-          return !rect || rect.y > wrap!.y + wrap!.height;
-        },
-        { timeout: 15_000 },
-      )
+      .poll(isOffscreen, { timeout: 15_000 })
       .toBe(true);
 
     // 稳住几帧后，接着 1.5 秒内不应该再有新帧。

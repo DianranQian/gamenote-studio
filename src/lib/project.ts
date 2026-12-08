@@ -303,15 +303,17 @@ async function scanDirectory(
         depth + 1,
         state,
       );
-      if (children.length) {
-        entries.push({
-          kind: 'folder',
-          name: handle.name,
-          path,
-          handle: handle as FileSystemDirectoryHandle,
-          children,
-        });
-      }
+      /*
+       * 空文件夹也要显示：用户刚点「新建文件夹」时它就是空的，
+       * 如果不列出来，会误以为操作没成功。只过滤整棵都是编译产物的目录。
+       */
+      entries.push({
+        kind: 'folder',
+        name: handle.name,
+        path,
+        handle: handle as FileSystemDirectoryHandle,
+        children,
+      });
       continue;
     }
 

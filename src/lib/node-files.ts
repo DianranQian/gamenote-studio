@@ -53,8 +53,17 @@ export function isFileCapableNode(node: AppNode): boolean {
   return type in MARKDOWN_BODY_KEY || JSON_CONTENT_KINDS.has(type);
 }
 
+/** 节点引用的项目文件路径（拖入 / 关联的项目文件）。 */
+export function refPathFor(node: AppNode): string | null {
+  const ref = (node.data as { ref?: { path?: unknown } }).ref;
+  return ref && typeof ref.path === 'string' ? ref.path : null;
+}
+
 /**
  * 单个节点最终是否写入独立文件。
+ *
+ * 已经指向项目文件的节点（`data.ref`）永远不写内容副本：原文件才是权威数据源，
+ * 再抄一份只会制造重复文件和「改了画布原文不更新」的假象。
  * 节点自己明确设置过 fileBacked 时优先；否则跟随全局开关。
  */
 export function isFileBackedNode(
@@ -62,18 +71,41 @@ export function isFileBackedNode(
   globalEnabled = true,
 ): boolean {
   if (!isFileCapableNode(node)) return false;
+  if (refPathFor(node)) return false;
   if (node.fileBacked === true) return true;
   if (node.fileBacked === false) return false;
   return globalEnabled;
 }
 
+/**
+ * 内容文件路径。
+ *
+ * 已经写过盘的节点沿用画布里记下的路径（改标题不会让文件漂移），
+ * 其余按标题生成可读文件名；重名时追加 -2、-3，而不是哈希。
+ *
+ * `taken` 是本次写盘已经占用的路径集合。两个同名节点（两个「物品卡」）
+ * 必须落到不同文件，否则后写的会把先写的覆盖掉。
+ */
 export function contentPathFor(
   node: AppNode,
   format: NodeContentFormat,
+  taken?: Set<string>,
 ): string {
-  const title = safeFileBase(titleForNode(node));
-  const short = shortNodeId(node.id);
-  return `nodes/${title}_${short}.${format}`;
+  const marker = readContentMarker(node);
+  if (marker && marker.format === format && !taken?.has(marker.path)) {
+    return marker.path;
+  }
+
+  const base = safeFileBase(titleForNode(node));
+  let candidate = `nodes/${base}.${format}`;
+  if (!taken) return candidate;
+
+  let index = 2;
+  while (taken.has(candidate)) {
+    candidate = `nodes/${base}-${index}.${format}`;
+    index += 1;
+  }
+  return candidate;
 }
 
 function firstLine(value: unknown): string {
@@ -108,16 +140,6 @@ function titleForNode(node: AppNode): string {
   return safeFileBase(raw, NODE_LABELS[type] || 'node');
 }
 
-/** 稳定短 ID：同一个节点每次保存都得到同一段后缀，重名也不互相覆盖。 */
-function shortNodeId(id: string): string {
-  let hash = 2166136261;
-  for (let index = 0; index < id.length; index += 1) {
-    hash ^= id.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(36).padStart(6, '0').slice(0, 6);
-}
-
 function ensureTrailingNewline(text: string): string {
   return text.endsWith('\n') ? text : `${text}\n`;
 }
@@ -134,6 +156,11 @@ export function buildNodeContentFiles(
   files: NodeContentFile[];
 } {
   const files: NodeContentFile[] = [];
+  /*
+   * 本次写盘已占用的路径。同名节点（两个「物品卡」）必须分开存，
+   * 否则后写的文件会把先写的覆盖，前一个节点就静默丢数据。
+   */
+  const taken = new Set<string>();
   const canvasNodes = nodes.map((node) => {
     if (!isFileBackedNode(node, globalEnabled)) return node;
     const type = (node.type ?? 'text') as NodeKind;
@@ -142,7 +169,8 @@ export function buildNodeContentFiles(
     const bodyKey = MARKDOWN_BODY_KEY[type];
     if (bodyKey) {
       const body = typeof data[bodyKey] === 'string' ? data[bodyKey] : '';
-      const path = contentPathFor(node, 'md');
+      const path = contentPathFor(node, 'md', taken);
+      taken.add(path);
       files.push({ path, text: ensureTrailingNewline(body) });
       const metadata: Record<string, unknown> = { ...data };
       delete metadata[bodyKey];
@@ -156,7 +184,8 @@ export function buildNodeContentFiles(
     }
 
     if (JSON_CONTENT_KINDS.has(type)) {
-      const path = contentPathFor(node, 'json');
+      const path = contentPathFor(node, 'json', taken);
+      taken.add(path);
       files.push({
         path,
         text: `${JSON.stringify(data, null, 2)}\n`,

@@ -64,12 +64,17 @@ export async function readCanvasMeta(
       edges?: unknown;
     };
     if (!parsed || typeof parsed !== 'object') return null;
+    /*
+     * 画布名以磁盘上的文件名为准：在资源库里改了文件名，
+     * 左侧画布列表必须立刻跟着变，不能再显示文件里的旧标题。
+     * 只有入口画布 canvas.gnote.json 的文件名是固定的，才用文件里的标题。
+     */
+    const embedded =
+      typeof parsed.title === 'string' ? parsed.title.trim() : '';
     return {
       path: entry.path,
       title:
-        typeof parsed.title === 'string' && parsed.title.trim()
-          ? parsed.title.trim()
-          : fileNameToTitle(entry.name),
+        entry.path === CANVAS_FILE ? embedded : fileNameToTitle(entry.name),
       nodeCount: Array.isArray(parsed.nodes) ? parsed.nodes.length : 0,
       edgeCount: Array.isArray(parsed.edges) ? parsed.edges.length : 0,
       updatedAt:

@@ -93,10 +93,10 @@ async function openStressProject(
 
   await page
     .getByRole('banner')
-    .getByTitle(/^项目管理/)
+    .getByTitle(/^切换项目/)
     .click();
-  await page.getByRole('button', { name: '接入示例文件夹' }).click();
-  await expect(page.locator('.manager-backdrop')).toHaveCount(0);
+  await page.getByRole('button', { name: /接入文件夹/ }).click();
+  await expect(page.locator('.project-menu')).toHaveCount(0);
 }
 
 /** 统计 canvas 2d 的 drawImage 调用次数；精灵每画一帧都会走这里。 */

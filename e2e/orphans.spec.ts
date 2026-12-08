@@ -57,10 +57,17 @@ test.describe('资源库：清理未使用文件', () => {
     );
     expect(target).toBeTruthy();
     const orphanPath = target!.data.__content?.path;
-    expect(orphanPath).toMatch(/^nodes\/孤儿测试_[a-z0-9]{6}\.md$/);
+    // 内容文件用可读名（重名时加 -2/-3），不再追哈希后缀。
+    expect(orphanPath).toMatch(/^nodes\/孤儿测试(-\d+)?\.md$/);
+    // 示例画布里的节点用 ref 指向项目文件，新节点用 __content 存正文，
+    // 两种都算「引用了某个路径」。
     const referenced = canvas.nodes
       .filter((node) => node.id !== target!.id)
-      .map((node) => node.data.__content?.path)
+      .map(
+        (node) =>
+          node.data.__content?.path ??
+          (node.data.ref as { path?: string } | undefined)?.path,
+      )
       .find((path): path is string => Boolean(path));
     expect(referenced).toBeTruthy();
     expect(await readFixtureFile(page, orphanPath!)).toContain(

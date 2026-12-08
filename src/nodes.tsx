@@ -2076,18 +2076,26 @@ export const GroupNodeView = memo(function GroupNodeView({
   selected,
 }: NodeProps<GroupNode>) {
   const { updateNodeData } = useReactFlow();
+  const { t } = useI18n();
   const [renaming, setRenaming] = useState(false);
-  const [name, setName] = useState(data.label);
+
+  /*
+   * 旧版本把成员数写进了标签（「分组 · 2」），和左上角的主序号徽章打架。
+   * 显示时去掉这个数字，不重写用户文件；用户自己起的名字原样保留。
+   */
+  const autoLabel = /^(分组|Group) · \d+$/.test(data.label);
+  const shownLabel = autoLabel ? t('分组') : data.label;
+  const [name, setName] = useState(shownLabel);
 
   const startRename = () => {
-    setName(data.label);
+    setName(shownLabel);
     setRenaming(true);
   };
 
   const commit = () => {
     const next = name.trim();
-    if (next && next !== data.label) updateNodeData(id, { label: next });
-    else setName(data.label);
+    if (next && next !== shownLabel) updateNodeData(id, { label: next });
+    else setName(shownLabel);
     setRenaming(false);
   };
 
@@ -2127,7 +2135,7 @@ export const GroupNodeView = memo(function GroupNodeView({
             }}
           />
         ) : (
-          <span>{data.label}</span>
+          <span>{shownLabel}</span>
         )}
       </div>
       <div className="group-body" />

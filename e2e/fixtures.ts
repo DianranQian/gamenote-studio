@@ -21,6 +21,8 @@ type FixtureFile =
   | { base64: string };
 
 const TEXT_FILES = [
+  // 示例画布本身也一起 seed：接入文件夹后直接打开它，不再动态生成。
+  'canvas.gnote.json',
   'docs/产品愿景.md',
   'docs/交互设计.md',
   'docs/视觉语言.md',

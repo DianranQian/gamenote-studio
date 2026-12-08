@@ -253,6 +253,14 @@ function saveExportHandlers() {
 }
 
 function buildApplicationMenu() {
+  /*
+   * 只有 macOS 需要原生菜单：系统的复制 / 粘贴 / 退出等快捷键靠它注册。
+   * Windows / Linux 上改成页面内的应用菜单，去掉那条和界面风格不搭的白底菜单栏。
+   */
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null);
+    return;
+  }
   const template = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     {
