@@ -526,7 +526,7 @@ export function StructuredEditor({
             }
             onClose={() => setAiOpen(false)}
             onApply={(proposal) => {
-              if (proposal.format === 'md') return;
+              if (proposal.format !== 'json') return;
               if (proposal.data) replace(proposal.data);
             }}
             onApplyItems={(data) => replace(data)}

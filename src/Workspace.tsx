@@ -42,10 +42,11 @@ import {
   ChevronDown,
   Copy,
   ClipboardPaste,
+  Database,
+  Download,
   Eraser,
   EyeOff,
-  FileDown,
-  FileJson,
+  Files,
   FolderOpen,
   FolderPlus,
   GitBranch,
@@ -57,7 +58,11 @@ import {
   Lock,
   LayoutTemplate,
   MousePointer2,
+  MoveDown,
+  MoveLeft,
+  MoveRight,
   Network,
+  Orbit,
   PanelRight,
   PanelsTopLeft,
   Plus,
@@ -120,6 +125,7 @@ import { PackIcon } from './pack-icons';
 import { McpPanel, type McpSyncStatus } from './McpPanel';
 import { ProjectManager } from './ProjectManager';
 import { SideNav, type NavTab } from './SideNav';
+import { MenuItem } from './MenuItem';
 import { LevelEditor } from './LevelEditor';
 import { Scene3DEditor } from './Scene3DEditor';
 import { StructuredEditor } from './StructuredEditor';
@@ -396,11 +402,16 @@ const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
   { id: 'straight', label: '直线', path: 'M2 14 L30 4' },
 ];
 
-const MIND_LAYOUTS: { id: MindLayout; label: string; hint: string }[] = [
-  { id: 'lr', label: '右向树', hint: '根在左，向右展开' },
-  { id: 'rl', label: '左向树', hint: '根在右，向左展开' },
-  { id: 'tb', label: '纵向树', hint: '根在上，向下展开' },
-  { id: 'radial', label: '放射状', hint: '根在中心，向四周扩散' },
+const MIND_LAYOUTS: {
+  id: MindLayout;
+  label: string;
+  hint: string;
+  icon: ComponentType<{ size?: number }>;
+}[] = [
+  { id: 'lr', label: '右向树', hint: '根在左，向右展开', icon: MoveRight },
+  { id: 'rl', label: '左向树', hint: '根在右，向左展开', icon: MoveLeft },
+  { id: 'tb', label: '纵向树', hint: '根在上，向下展开', icon: MoveDown },
+  { id: 'radial', label: '放射状', hint: '根在中心，向四周扩散', icon: Orbit },
 ];
 
 function serializeWorkspace(
@@ -785,7 +796,7 @@ function nodeSourceFor(
     if (format) {
       return {
         path: contentPathFor(node, format),
-        kind: format === 'md' ? 'text' : 'json',
+        kind: format === 'json' ? 'json' : 'text',
       };
     }
   }
@@ -1009,7 +1020,7 @@ function collectContentFiles(
       collectContentFiles(entry.children, out);
     } else if (
       entry.path.startsWith('nodes/') &&
-      /\.(md|json)$/i.test(entry.name)
+      /\.(md|txt|json)$/i.test(entry.name)
     ) {
       out.push(entry);
     }
@@ -1537,19 +1548,26 @@ export default function Workspace() {
 
   // 点画布或点顶栏以外的地方时，收起顶栏浮层，不用再点一次按钮。
   useEffect(() => {
-    if (!topbarMenuOpen) {
-      return;
-    }
+    if (!topbarMenuOpen && !canvasMenuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('.topbar-more')) return;
-      setTopbarMenuOpen(false);
+      if (topbarMenuOpen && target?.closest('.topbar-more')) {
+        // 顶栏「更多」自己处理开关。
+      } else if (topbarMenuOpen) {
+        setTopbarMenuOpen(false);
+      }
+      if (
+        canvasMenuOpen &&
+        !target?.closest('.topbar-canvas-title')
+      ) {
+        setCanvasMenuOpen(false);
+      }
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true);
     };
-  }, [topbarMenuOpen]);
+  }, [topbarMenuOpen, canvasMenuOpen]);
 
   const activeProject =
     projects.find((entry) => entry.id === activeProjectId) ?? null;
@@ -2343,8 +2361,15 @@ export default function Workspace() {
             const snapshotText = previousDoc
               ? serializeCanvas(
                   previousDoc.title,
-                  await hydrateNodeContents(previousDoc.nodes, (contentPath) =>
-                    readProjectPath(target.handle!, contentPath),
+                  await hydrateNodeContents(
+                    previousDoc.nodes,
+                    (contentPath) =>
+                      readProjectPath(target.handle!, contentPath),
+                    (type, node) =>
+                      createNode(type, node.position).data as Record<
+                        string,
+                        unknown
+                      >,
                   ),
                   previousDoc.edges,
                 )
@@ -3909,7 +3934,12 @@ export default function Workspace() {
    * 磁盘移动成功后，同步所有画布里指向旧路径的引用，避免节点变成「资源缺失」。
    */
   const renameProjectEntry = useCallback(
-    async (projectId: string, entry: ProjectEntry, rawPath: string) => {
+    async (
+      projectId: string,
+      entry: ProjectEntry,
+      rawPath: string,
+      options?: { allowCurrent?: boolean },
+    ) => {
       const project = projects.find((item) => item.id === projectId);
       if (!project?.handle) {
         showToast(t('这个项目没有可写入的文件夹句柄'));
@@ -3921,9 +3951,21 @@ export default function Workspace() {
         showToast(t('入口画布不能改名或移动'));
         return;
       }
-      if (touchesCurrentCanvas(projectId, entry.path)) {
+      /*
+       * 重命名当前画布要先把内容落盘，否则改完文件名，
+       * 内存里的改动会跟着旧路径一起丢。
+       * 删除 / 移动文件夹仍然必须先切走。
+       */
+      if (
+        touchesCurrentCanvas(projectId, entry.path) &&
+        !(options?.allowCurrent && entry.path === canvasPath)
+      ) {
         showToast(t('先切换到别的画布，再移动当前画布或它所在的文件夹'));
         return;
+      }
+      if (options?.allowCurrent && entry.path === canvasPath) {
+        const flushed = await flushCurrentCanvas();
+        if (!flushed) return;
       }
       try {
         await moveProjectPath(project.handle, entry.path, nextPath);
@@ -3948,6 +3990,29 @@ export default function Workspace() {
             path,
             serializeCanvas(doc.title, remapped.nodes, doc.edges),
           );
+        }
+
+        /*
+         * 1.5 画布文件的内部标题跟着文件名走。
+         *
+         * 界面上画布名以文件名为准，但文件里的 title 会被 MCP 和外部工具读，
+         * 留着旧名字会让人以为改名没生效。
+         */
+        if (/\.gnote\.json$/i.test(nextPath)) {
+          const text = await readProjectPath(project.handle, nextPath);
+          const doc = text ? parseCanvas(text) : null;
+          if (doc && text) {
+            const newTitle =
+              nextPath.split('/').pop()?.replace(/\.gnote\.json$/i, '') ?? '';
+            if (newTitle && doc.title !== newTitle) {
+              await snapshotProjectFile(project.handle, nextPath, text);
+              await writeProjectFileAt(
+                project.handle,
+                nextPath,
+                serializeCanvas(newTitle, doc.nodes, doc.edges),
+              );
+            }
+          }
         }
 
         /*
@@ -3982,13 +4047,20 @@ export default function Workspace() {
           return remapped.nodes;
         });
 
-        // 3. 已经打开的其它画布标签。
+        // 3. 已经打开的画布标签：路径跟着改，正被重命名的那张同时换标题。
+        const renamedTitle =
+          nextPath.split('/').pop()?.replace(/\.gnote\.json$/i, '') ?? '';
         setRouteStack((current) =>
-          current.map((route) =>
-            route.projectId === project.id
-              ? { ...route, path: remapProjectPath(route.path, entry.path, nextPath) }
-              : route,
-          ),
+          current.map((route) => {
+            if (route.projectId !== project.id) return route;
+            const path = remapProjectPath(route.path, entry.path, nextPath);
+            return {
+              ...route,
+              path,
+              title:
+                path === nextPath && renamedTitle ? renamedTitle : route.title,
+            };
+          }),
         );
 
         await rescanProject(project);
@@ -4007,6 +4079,7 @@ export default function Workspace() {
       canvasPath,
       currentCanvasTitle,
       edges,
+      flushCurrentCanvas,
       projects,
       rescanProject,
       setNodes,
@@ -4023,7 +4096,12 @@ export default function Workspace() {
    * 真正的移动交给拖拽，两件事各干各的。
    */
   const renameProjectEntryByName = useCallback(
-    async (projectId: string, entry: ProjectEntry, name: string) => {
+    async (
+      projectId: string,
+      entry: ProjectEntry,
+      name: string,
+      options?: { allowCurrent?: boolean },
+    ) => {
       let clean = name.trim().replace(/[\\/:*?"<>|]/g, '-');
       if (!clean) return;
       /*
@@ -4038,7 +4116,7 @@ export default function Workspace() {
         ? entry.path.slice(0, entry.path.lastIndexOf('/'))
         : '';
       const nextPath = folder ? `${folder}/${clean}` : clean;
-      await renameProjectEntry(projectId, entry, nextPath);
+      await renameProjectEntry(projectId, entry, nextPath, options);
     },
     [renameProjectEntry],
   );
@@ -4087,7 +4165,9 @@ export default function Workspace() {
       showToast(t('找不到这张画布的文件'));
       return;
     }
-    void renameProjectEntryByName(activeProjectId, entry, next);
+    void renameProjectEntryByName(activeProjectId, entry, next, {
+      allowCurrent: true,
+    });
   }, [
     canvasTitleDraft,
     currentCanvasTitle,
@@ -5056,7 +5136,7 @@ export default function Workspace() {
       setNodes((current) =>
         current.map((node) => {
           if (node.id !== id) return node;
-          if (proposal.format === 'md') {
+          if (proposal.format !== 'json') {
             const key = markdownBodyKeyFor(node) ?? 'body';
             return {
               ...node,
@@ -7260,6 +7340,7 @@ export default function Workspace() {
               onDoubleClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
+                setCanvasMenuOpen(false);
                 startCanvasTitleEdit();
               }}
               title={
@@ -7278,12 +7359,11 @@ export default function Workspace() {
             </button>
           )}
           {canvasMenuOpen && (
-            <>
-              <div
-                className="canvas-menu-backdrop"
-                onClick={() => setCanvasMenuOpen(false)}
-              />
-              <CanvasSwitcherPopover
+            /*
+             * 不用全屏遮罩：遮罩会吃掉第二次点击，
+             * 双击改名就永远触发不了。改成「点别处关闭」。
+             */
+            <CanvasSwitcherPopover
                 tree={canvasTree}
                 currentPath={canvasPath}
                 currentTitle={currentCanvasTitle}
@@ -7293,7 +7373,6 @@ export default function Workspace() {
                 onCreate={createCanvasFromList}
                 onClose={() => setCanvasMenuOpen(false)}
               />
-            </>
           )}
         </div>
         <span className="topbar-spacer" />
@@ -7312,7 +7391,6 @@ export default function Workspace() {
         >
           <Redo2 size={16} />
         </button>
-        <span className="topbar-divider" />
         <span className="topbar-divider" />
         {/*
          * 导航区只有两个入口：场景（画布 + 节点层级）与资源（物理文件）。
@@ -7381,122 +7459,118 @@ export default function Workspace() {
                 onClick={() => setTopbarMenuOpen(false)}
               />
               <div className="canvas-menu topbar-more-menu" role="menu">
-                <button
-                  className="more-item"
-                  role="menuitem"
+                <MenuItem
+                  icon={<PanelsTopLeft size={14} />}
+                  label={creatingCanvas ? t('创建中…') : t('新建画布')}
                   disabled={creatingCanvas}
                   onClick={() => {
                     setTopbarMenuOpen(false);
                     createCanvasAndOpen();
                   }}
-                >
-                  <PanelsTopLeft size={14} />
-                  {creatingCanvas ? t('创建中…') : t('新建画布')}
-                </button>
-                <button
-                  className={`more-item ${exportOpen ? 'active' : ''}`}
-                  role="menuitem"
+                />
+                <MenuItem
+                  icon={<Download size={14} />}
+                  label={t('导出画布')}
+                  isActive={exportOpen}
                   onClick={() => {
                     setTopbarMenuOpen(false);
                     setExportOpen(true);
                   }}
-                >
-                  <FileDown size={14} />
-                  {t('导出画布')}
-                </button>
+                />
 
-                <div className="more-section">
-                  <header>
-                    <GitBranch size={13} />
-                    <strong>{t('整理成思维导图')}</strong>
-                    <span>{t('按连线整理')}</span>
-                  </header>
-                  {MIND_LAYOUTS.map((item) => (
-                    <button
-                      key={item.id}
-                      className={`more-item ${
-                        mindLayout === item.id ? 'active' : ''
-                      }`}
-                      role="menuitem"
-                      onClick={() => {
-                        setTopbarMenuOpen(false);
-                        setMindLayout(item.id);
-                        layoutMindMap(item.id);
-                      }}
-                      title={t(item.hint)}
-                    >
-                      <i className={`mind-shape shape-${item.id}`} />
-                      {t(item.label)}
-                    </button>
-                  ))}
+                <div className="more-submenu-wrap">
+                  <MenuItem
+                    icon={<GitBranch size={14} />}
+                    label={t('整理成思维导图')}
+                    hasSubmenu
+                  />
+                  <div
+                    className="more-submenu"
+                    role="menu"
+                    aria-label={t('排版方向')}
+                  >
+                    {MIND_LAYOUTS.map((item) => {
+                      const LayoutIcon = item.icon;
+                      return (
+                        <MenuItem
+                          key={item.id}
+                          icon={<LayoutIcon size={14} />}
+                          label={t(item.label)}
+                          title={t(item.hint)}
+                          isActive={mindLayout === item.id}
+                          onClick={() => {
+                            setTopbarMenuOpen(false);
+                            setMindLayout(item.id);
+                            layoutMindMap(item.id);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
-                <button
-                  className={`more-item ${layoutLocked ? 'active' : ''}`}
-                  role="menuitem"
+
+                <MenuItem
+                  icon={
+                    layoutLocked ? <Lock size={14} /> : <Unlock size={14} />
+                  }
+                  label={layoutLocked ? t('解锁布局') : t('锁定布局')}
+                  isActive={layoutLocked}
                   onClick={() => {
                     setTopbarMenuOpen(false);
                     toggleLayoutLock();
                   }}
-                >
-                  {layoutLocked ? <Lock size={14} /> : <Unlock size={14} />}
-                  {layoutLocked ? t('解锁布局') : t('锁定布局')}
-                </button>
-                <button
-                  className={`more-item ${showIndex ? 'active' : ''}`}
-                  role="menuitem"
+                />
+                <MenuItem
+                  icon={<ListOrdered size={14} />}
+                  label={
+                    showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')
+                  }
+                  isActive={showIndex}
                   onClick={() => {
                     setTopbarMenuOpen(false);
                     setShowIndex((value) => !value);
                   }}
-                >
-                  <ListOrdered size={14} />
-                  {showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
-                </button>
+                />
+
                 <div className="more-section">
                   <header>
-                    <FileJson size={13} />
+                    <Database size={13} />
                     <strong>{t('数据')}</strong>
                   </header>
-                  <button
-                    className={`more-item ${contentFilesEnabled ? 'active' : ''}`}
-                    role="menuitem"
+                  <MenuItem
+                    icon={<Files size={14} />}
+                    label={t('节点内容文件化')}
+                    isActive={contentFilesEnabled}
+                    state={contentFilesEnabled ? t('开') : t('关')}
                     onClick={toggleContentFiles}
-                  >
-                    <FileJson size={14} />
-                    {t('节点内容文件化')}
-                    <em className="more-item-state">
-                      {contentFilesEnabled ? t('开') : t('关')}
-                    </em>
-                  </button>
-                  <button
-                    className="more-item is-danger"
-                    role="menuitem"
+                  />
+                  <MenuItem
+                    icon={<Trash2 size={14} />}
+                    label={t('清空当前画布')}
+                    isDanger
                     onClick={() => {
                       setTopbarMenuOpen(false);
                       clearCanvas();
                     }}
-                  >
-                    <Trash2 size={14} />
-                    {t('清空当前画布')}
-                  </button>
+                  />
                 </div>
+
                 <div className="more-section">
                   <header>
                     <Cable size={13} />
                     <strong>{t('协作')}</strong>
                   </header>
-                  <button
-                    className={`more-item ${mcpOpen ? 'active' : ''}`}
-                    role="menuitem"
+                  <MenuItem
+                    icon={<Cable size={14} />}
+                    label={t('MCP 协作')}
+                    isActive={mcpOpen}
                     onClick={() => {
                       setTopbarMenuOpen(false);
                       setMcpOpen((value) => !value);
                     }}
-                  >
-                    <Cable size={14} />
-                    {t('MCP 协作')}
-                  </button>
+                  />
                 </div>
+
                 <div className="more-section">
                   <header>
                     <EyeOff size={13} />
@@ -7528,39 +7602,32 @@ export default function Workspace() {
                 </div>
 
                 <div className="more-section">
-                  <button
-                    className={`more-item ${aiOpen ? 'active' : ''}`}
-                    role="menuitem"
+                  <MenuItem
+                    icon={<Bot size={14} />}
+                    label={t('AI 助手')}
+                    isActive={aiOpen}
                     onClick={() => {
                       setTopbarMenuOpen(false);
                       setAiOpen((value) => !value);
                     }}
-                  >
-                    <Bot size={14} />
-                    {t('AI 助手')}
-                  </button>
-                  <button
-                    className={`more-item ${graphOpen ? 'active' : ''}`}
-                    role="menuitem"
+                  />
+                  <MenuItem
+                    icon={<Network size={14} />}
+                    label={t('关系图谱')}
+                    isActive={graphOpen}
                     onClick={() => {
                       setTopbarMenuOpen(false);
                       setGraphOpen((value) => !value);
                     }}
-                  >
-                    <Network size={14} />
-                    {t('关系图谱')}
-                  </button>
-                  <button
-                    className="more-item"
-                    role="menuitem"
+                  />
+                  <MenuItem
+                    icon={<SlidersHorizontal size={14} />}
+                    label={t('设置')}
                     onClick={() => {
                       setTopbarMenuOpen(false);
                       openSettings();
                     }}
-                  >
-                    <SlidersHorizontal size={14} />
-                    {t('设置')}
-                  </button>
+                  />
                 </div>
               </div>
             </>

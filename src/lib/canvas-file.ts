@@ -7,6 +7,7 @@
 import type { Edge } from '@xyflow/react';
 import type { AppNode } from '../types';
 import { hydrateNodeContents } from './node-files';
+import { createNode } from '../types';
 import {
   MISSING_NODE_TYPE,
   isKnownNodeType,
@@ -315,7 +316,10 @@ export async function readCanvasFile(
   const document = parseCanvas(await readProjectText(entry));
   if (!document) return null;
   const nodes = readContent
-    ? await hydrateNodeContents(document.nodes, readContent)
+    ? await hydrateNodeContents(document.nodes, readContent, (type, node) => {
+        // 内容文件丢了也要让节点能打开：用该类型的默认数据补齐字段。
+        return createNode(type, node.position).data as Record<string, unknown>;
+      })
     : document.nodes;
   return {
     ...document,

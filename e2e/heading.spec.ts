@@ -94,7 +94,7 @@ test.describe('标题文字', () => {
       (node: { type?: string }) => node.type === 'heading',
     );
     expect(saved).toBeTruthy();
-    // 标题正文和其它文本节点一样可以被文件化到 nodes/<id>.md。
+    // 标题文字单独文件化到 nodes/heading/<标题>.txt。
     const data = await readNodeData(page, saved, 'text');
     expect(data.text).toBe('第一章 · 资源与引用\n第二行说明');
     expect(data.size).toBe('l');
@@ -179,7 +179,7 @@ test.describe('标题文字', () => {
     ).toHaveText('刷新后还在');
   });
 
-  test('标题文字单独存成 nodes/<id>.md', async ({ page }) => {
+  test('标题文字单独存成 nodes/heading/<标题>.txt', async ({ page }) => {
     await openSampleProject(page);
     await placeHeading(page);
     await typeHeading(page, '章节 · 文件化');
@@ -192,8 +192,11 @@ test.describe('标题文字', () => {
     const saved = canvas.nodes.find(
       (node: { type?: string }) => node.type === 'heading',
     );
-    // 文件化后正文搬进 nodes/<id>.md，画布只留引用。
-    expect(saved.data.__content).toMatchObject({ format: 'md' });
+    // 标题文字是短文本，搬进 nodes/heading/<标题>.txt，画布只留引用。
+    expect(saved.data.__content).toMatchObject({ format: 'txt' });
+    expect(saved.data.__content.path).toMatch(
+      /^nodes\/heading\/.+\.txt$/,
+    );
     expect(saved.data.text).toBeUndefined();
     const body = await readFixtureFile(
       page,

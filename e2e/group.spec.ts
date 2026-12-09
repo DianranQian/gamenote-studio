@@ -77,6 +77,8 @@ test('分组对外连线从外框出发', async ({ page }) => {
   page.once('dialog', (dialog) => void dialog.accept());
   // 思维导图整理是低频动作，收在顶栏「更多操作」菜单里。
   await page.getByTitle(/^更多操作/).click();
+  // 排版方向收在二级菜单里：先悬停父项，再点具体方向。
+  await page.getByRole('menuitem', { name: /整理成思维导图/ }).hover();
   await page.getByRole('menuitem', { name: /右向树/ }).click();
   await expect(page.locator('.react-flow__node-group')).toHaveCount(0);
   await expect(page.locator('.react-flow__node')).toHaveCount(2);

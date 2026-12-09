@@ -84,8 +84,8 @@ test.describe('项目与画布', () => {
     expect(saved).toBeTruthy();
     // 文件名用节点标题，人类可以直接认出来，不再追加哈希。
     const marker = (saved.data as { __content?: { path?: string } }).__content;
-    expect(marker?.path).toBe('nodes/测试文本节点.md');
-    // 文件化开启时正文在 nodes/<标题>.md 里。
+    expect(marker?.path).toBe('nodes/text/测试文本节点.md');
+    // 文件化开启时正文在 nodes/text/<标题>.md 里。
     const data = await readNodeData(page, saved);
     expect(data.body).toBe('第一行正文\n第二行正文');
   });
@@ -119,7 +119,7 @@ test.describe('项目与画布', () => {
     const canvas = JSON.parse(raw as string);
     const level = findCanvasNode(canvas, 'level2d');
     expect(level).toBeTruthy();
-    // 结构化节点文件化后整份数据在 nodes/<id>.json。
+    // 结构化节点文件化后整份数据在 nodes/<类型>/<标题>.json。
     const data = await readNodeData(page, level!);
     const layers = data.layers as { tiles: Record<string, string> }[];
     const painted = layers.flatMap((layer) => Object.values(layer.tiles));

@@ -107,14 +107,14 @@ type CanvasNode = {
   id: string;
   type?: string;
   data: Record<string, unknown> & {
-    __content?: { path: string; format: 'md' | 'json' };
+    __content?: { path: string; format: 'md' | 'txt' | 'json' };
   };
 };
 
 /**
  * 读节点的完整内容。
  *
- * 开启「节点内容文件化」后，正文或结构化数据搬进 nodes/<id>.md|.json，
+ * 开启「节点内容文件化」后，正文或结构化数据搬进 nodes/<类型>/<标题>.<ext>，
  * 画布里只剩 `__content` 引用；关闭时直接内联在画布 JSON。
  */
 export async function readNodeData(
@@ -125,8 +125,8 @@ export async function readNodeData(
   const marker = node.data.__content;
   if (!marker) return node.data;
   const raw = await waitForFixtureFile(page, marker.path);
-  if (marker.format === 'md') {
-    // .md 文件末尾统一补一个换行，比较时去掉。
+  if (marker.format !== 'json') {
+    // 文本文件末尾统一补一个换行，比较时去掉。
     return { ...node.data, [bodyKey]: raw.replace(/\n$/, '') };
   }
   return { ...node.data, ...(JSON.parse(raw) as Record<string, unknown>) };

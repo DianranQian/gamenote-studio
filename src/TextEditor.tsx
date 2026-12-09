@@ -438,7 +438,7 @@ export function TextEditor({
             config={aiConfig}
             onClose={() => setAiOpen(false)}
             onApply={(proposal) => {
-              if (proposal.format !== 'md') return;
+              if (proposal.format === 'json') return;
               if (isNote) update({ text: proposal.text });
               else if (isMarkdown) update({ source: proposal.text });
               else update({ body: proposal.text });

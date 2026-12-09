@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFixtureFile } from './fixtures';
 import { clickTopbarMenu, findCanvasNode, openSampleProject } from './helpers';
 
-/** 开启内容文件化后，结构化节点的数据在 nodes/*.json 里。 */
+/** 开启内容文件化后，结构化节点的数据在 nodes/<类型>/*.json 里。 */
 async function savedNodeData(page: import('@playwright/test').Page, type: string) {
   const raw = await readFixtureFile(page, 'canvas.gnote.json');
   const parsed = JSON.parse(raw as string);

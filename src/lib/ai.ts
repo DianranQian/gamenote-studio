@@ -193,9 +193,9 @@ function nodeContentForPrompt(node: AppNode): {
   const format = contentFormatForNode(node);
   if (!format) throw new Error('AI_UNSUPPORTED_NODE');
   const data = node.data as Record<string, unknown>;
-  const bodyKey = format === 'md' ? markdownBodyKeyFor(node) : null;
+  const bodyKey = format !== 'json' ? markdownBodyKeyFor(node) : null;
   const content =
-    format === 'md'
+    format !== 'json'
       ? typeof data[bodyKey ?? 'body'] === 'string'
         ? String(data[bodyKey ?? 'body'])
         : ''
@@ -211,7 +211,7 @@ function buildMessages(
 ): { system: string; user: string; format: NodeContentFormat } {
   const { format, content, title } = nodeContentForPrompt(node);
 
-  if (format === 'md') {
+  if (format !== 'json') {
     return {
       format,
       system:

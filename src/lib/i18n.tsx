@@ -1062,6 +1062,7 @@ const EN: Record<string, string> = {
   '保存失败': 'Save failed',
 
   /* ---------- 思维导图 ---------- */
+  排版方向: 'Layout direction',
   右向树: 'Right tree',
   左向树: 'Left tree',
   纵向树: 'Vertical tree',

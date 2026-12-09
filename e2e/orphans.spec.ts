@@ -58,7 +58,7 @@ test.describe('资源库：清理未使用文件', () => {
     expect(target).toBeTruthy();
     const orphanPath = target!.data.__content?.path;
     // 内容文件用可读名（重名时加 -2/-3），不再追哈希后缀。
-    expect(orphanPath).toMatch(/^nodes\/孤儿测试(-\d+)?\.md$/);
+    expect(orphanPath).toMatch(/^nodes\/text\/孤儿测试(-\d+)?\.md$/);
     // 示例画布里的节点用 ref 指向项目文件，新节点用 __content 存正文，
     // 两种都算「引用了某个路径」。
     const referenced = canvas.nodes
@@ -102,8 +102,9 @@ test.describe('资源库：清理未使用文件', () => {
       referenced!,
     );
 
-    // 取消后资源库里会把未使用文件标灰。
+    // 取消后资源库里会把未使用文件标灰。nodes/text 是二级目录，默认折叠。
     await dialog.getByRole('button', { name: '取消' }).click();
+    await page.locator('.asset-row.folder', { hasText: 'text' }).click();
     await expect(
       page.locator('.asset-row.is-unused', {
         hasText: orphanPath!.split('/').pop()!,

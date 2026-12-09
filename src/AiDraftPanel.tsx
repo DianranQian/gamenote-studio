@@ -46,7 +46,7 @@ type AiDraftPanelProps = {
 
 function contentText(node: AppNode): string {
   const format = contentFormatForNode(node);
-  if (format === 'md') {
+  if (format !== 'json') {
     const key = markdownBodyKeyFor(node) ?? 'body';
     const value = (node.data as Record<string, unknown>)[key];
     return typeof value === 'string' ? value : '';

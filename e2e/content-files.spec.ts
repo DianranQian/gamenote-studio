@@ -32,7 +32,7 @@ test.describe('节点内容文件命名', () => {
     await expectCanvasSaved(page);
 
     let files = await listFixtureFiles(page);
-    const first = files.find((path) => path === 'nodes/世界生成设计.md');
+    const first = files.find((path) => path === 'nodes/text/世界生成设计.md');
     expect(first, files.join('\n')).toBeTruthy();
     expect(files.some((path) => /^nodes\/text-.*\.md$/.test(path))).toBe(false);
 
@@ -46,7 +46,7 @@ test.describe('节点内容文件命名', () => {
     await expectCanvasSaved(page);
 
     files = await listFixtureFiles(page);
-    expect(files).toContain('nodes/星球世界生成.md');
+    expect(files).toContain('nodes/text/星球世界生成.md');
     expect(first && files.includes(first)).toBe(false);
     expect(
       files.some((path) => path.startsWith('.gamenote/history/')),
@@ -74,9 +74,12 @@ test.describe('引用项目文件', () => {
     const before = await readFixtureFile(page, 'docs/产品愿景.md');
     expect(before).toContain('# 产品愿景');
 
-    // 从资源库双击把文件放到画布中央。
+    // 从资源库双击类型图标把文件放到画布中央。
+    // 双击文件名是「就地改名」，窄导航区里行中心很容易落在文件名上。
     await page
       .locator('.asset-row.file', { hasText: '产品愿景.md' })
+      .first()
+      .locator('svg')
       .first()
       .dblclick();
     await expect(page.locator('.react-flow__node')).toHaveCount(17);
