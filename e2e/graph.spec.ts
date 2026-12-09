@@ -87,6 +87,79 @@ test.describe('关系图谱', () => {
     await expect(panel).toHaveCount(0);
   });
 
+  test('窗口能放大，滚轮能缩放图谱', async ({ page }) => {
+    await clickTopbarMenu(page, '关系图谱');
+    const panel = page.getByRole('dialog', { name: '关系图谱' });
+    await expect(panel).toBeVisible();
+
+    const before = (await panel.boundingBox())!;
+    await panel.getByTitle('放大窗口').click();
+    await expect
+      .poll(async () => (await panel.boundingBox())!.width)
+      .toBeGreaterThan(before.width);
+    const after = (await panel.boundingBox())!;
+    expect(after.height).toBeGreaterThan(before.height);
+
+    // 滚轮缩放舞台，百分比跟着变。
+    const value = panel.locator('.graph-zoom-value');
+    const zoomBefore = (await value.innerText()).trim();
+    await panel.locator('.graph-stage').hover();
+    await page.mouse.wheel(0, -240);
+    await expect(value).not.toHaveText(zoomBefore);
+
+    // 再点一次回到原来的窗口大小。
+    await panel.getByTitle('还原窗口').click();
+    await expect
+      .poll(async () => (await panel.boundingBox())!.width)
+      .toBe(before.width);
+  });
+
+  test('鼠标中键拖动平移画布，点百分比回正', async ({ page }) => {
+    await clickTopbarMenu(page, '关系图谱');
+    const panel = page.getByRole('dialog', { name: '关系图谱' });
+    await expect(panel).toBeVisible();
+
+    const world = panel.locator('.graph-world');
+    const before = (await world.boundingBox())!;
+
+    // 找一个离所有节点都远的空白点，避免开始拖节点。
+    const spot = await panel.locator('.graph-stage').evaluate((stage) => {
+      const rect = stage.getBoundingClientRect();
+      const nodes = [...stage.querySelectorAll('.graph-node')].map((node) =>
+        node.getBoundingClientRect(),
+      );
+      for (let y = rect.top + 20; y < rect.bottom - 20; y += 20) {
+        for (let x = rect.left + 20; x < rect.right - 20; x += 20) {
+          const clear = nodes.every(
+            (node) =>
+              x < node.left - 30 ||
+              x > node.right + 30 ||
+              y < node.top - 30 ||
+              y > node.bottom + 30,
+          );
+          if (clear) return { x, y };
+        }
+      }
+      return null;
+    });
+    expect(spot).not.toBeNull();
+
+    await page.mouse.move(spot!.x, spot!.y);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(spot!.x + 90, spot!.y + 60, { steps: 8 });
+    await page.mouse.up({ button: 'middle' });
+
+    const after = (await world.boundingBox())!;
+    expect(after.x).toBeGreaterThan(before.x + 50);
+    expect(after.y).toBeGreaterThan(before.y + 30);
+
+    // 百分比按钮同时回正平移和缩放。
+    await panel.locator('.graph-zoom-value').click();
+    const reset = (await world.boundingBox())!;
+    expect(Math.abs(reset.x - before.x)).toBeLessThan(2);
+    expect(Math.abs(reset.y - before.y)).toBeLessThan(2);
+  });
+
   test('按模块筛选图谱节点', async ({ page }) => {
     await clickTopbarMenu(page, '关系图谱');
     const panel = page.getByRole('dialog', { name: '关系图谱' });

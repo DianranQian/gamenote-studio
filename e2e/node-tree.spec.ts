@@ -37,7 +37,7 @@ const canvas = {
       data: { title: '散落的卡片', body: '' },
     },
   ],
-  edges: [],
+  edges: [{ id: 'edge-1', source: 'group-1', target: 'loose-1' }],
 };
 
 const indentOf = (locator: ReturnType<typeof test.info> extends never ? never : any) =>
@@ -82,6 +82,59 @@ test.describe('节点树', () => {
     expect(text).not.toContain('.md');
     expect(text).not.toContain('.json');
     expect(text).not.toContain('canvases/');
+  });
+
+  test('父节点可折叠，子节点带树形辅助线且高亮不撑满全宽', async ({
+    page,
+  }) => {
+    const tree = page.locator('.side-nav .node-tree-panel');
+    const groupRow = tree.locator('.node-tree-row', { hasText: '第一章' });
+    const childRow = tree.locator('.node-tree-row', { hasText: '开场白' });
+
+    // 分组后面还有根节点，所以成员用 ├ 贯穿线；没有 └ 收口。
+    await expect(tree.locator('.node-tree-guide.is-elbow')).toHaveCount(1);
+    await expect(tree.locator('.node-tree-guide.is-last')).toHaveCount(0);
+
+    // 箭头折叠 / 展开整棵子树。
+    await groupRow.locator('.node-tree-toggle').click();
+    await expect(childRow).toHaveCount(0);
+    await groupRow.locator('.node-tree-toggle').click();
+    await expect(childRow).toHaveCount(1);
+
+    // 选中高亮只画在缩进后的内容块里，不撑满整行。
+    const rowBox = await childRow.boundingBox();
+    const itemBox = await tree
+      .locator('.node-tree-item', { hasText: '开场白' })
+      .boundingBox();
+    expect(itemBox!.x).toBeGreaterThan(rowBox!.x + 8);
+  });
+
+  test('连线在树里显示为关联行，并能打开关系图谱', async ({ page }) => {
+    const tree = page.locator('.side-nav .node-tree-panel');
+    // 一条连线两个方向各一行：分组里是 →，目标里是 ←。
+    await expect(tree.locator('.node-tree-related-row')).toHaveCount(2);
+    const outgoing = tree.locator('.node-tree-related-row', {
+      hasText: '散落的卡片',
+    });
+    await expect(outgoing).toContainText('→');
+    await expect(
+      tree.locator('.node-tree-related-row', { hasText: '第一章' }),
+    ).toContainText('←');
+
+    // 关联行同样能选中画布里的目标节点。
+    await outgoing.click();
+    await expect(
+      page
+        .locator('.react-flow__node')
+        .filter({ hasText: '散落的卡片' })
+        .first(),
+    ).toHaveClass(/selected/);
+
+    // 面板头的图谱入口打开完整关系图谱。
+    await tree.getByTitle('关系图谱').click();
+    await expect(
+      page.getByRole('dialog', { name: '关系图谱' }),
+    ).toBeVisible();
   });
 
   test('点画布节点高亮树节点，点树选中画布元素', async ({ page }) => {

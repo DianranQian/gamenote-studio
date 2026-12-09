@@ -7837,6 +7837,8 @@ export default function Workspace() {
             onSelectNode={selectNodeFromTree}
             onFocusNode={revealNode}
             onReparentNode={reparentNodeInTree}
+            edges={graphEdges}
+            onOpenGraph={() => setGraphOpen(true)}
             projects={orderedProjects}
             activeProjectId={activeProjectId}
             busy={projectBusy}

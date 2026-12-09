@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Network, X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Maximize2,
+  Minimize2,
+  Network,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { useI18n } from './lib/i18n';
 import {
   layoutGraph,
@@ -21,6 +28,16 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
   const { t } = useI18n();
   // null 表示「自动贴合面板」，用户按过缩放键后才变成固定倍数。
   const [zoomOverride, setZoomOverride] = useState<number | null>(null);
+  const [maximized, setMaximized] = useState(false);
+  // 画布平移：拖空白处移动整张图，滚轮围绕指针缩放。
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
+  const panStartRef = useRef<{
+    pointerX: number;
+    pointerY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('all');
   // 用户拖过的节点位置；没拖过就跟随自动布局。
@@ -119,6 +136,33 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
 
   const zoom = zoomOverride ?? fitZoom;
 
+  /** 按比例缩放，保留用户手动缩放的倍数。 */
+  const zoomBy = (factor: number) => {
+    setZoomOverride((current) => {
+      const base = current ?? fitZoom;
+      return Math.max(0.25, Math.min(2.5, base * factor));
+    });
+  };
+
+  /**
+   * 围绕指针缩放：指针下的那个点保持不动。
+   * 屏幕坐标 = 舞台中心 + 平移 + 缩放 × 图坐标，解出新的平移量。
+   */
+  const zoomAt = (factor: number, clientX: number, clientY: number) => {
+    const rect = frameRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    const base = zoomOverride ?? fitZoom;
+    const next = Math.max(0.25, Math.min(2.5, base * factor));
+    const ratio = next / base;
+    setZoomOverride(next);
+    setPan((current) => ({
+      x: dx * (1 - ratio) + ratio * current.x,
+      y: dy * (1 - ratio) + ratio * current.y,
+    }));
+  };
+
   const startDrag = (
     event: React.PointerEvent<HTMLButtonElement>,
     node: { id: string; x: number; y: number },
@@ -179,7 +223,9 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
       }}
     >
       <section
-        className="settings-panel graph-panel"
+        className={`settings-panel graph-panel ${
+          maximized ? 'is-maximized' : ''
+        }`}
         role="dialog"
         aria-label={t('关系图谱')}
       >
@@ -193,9 +239,19 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
               {t('当前画布的引用与连线，孤立节点也会显示出来。')}
             </span>
           </div>
-          <button className="icon-button" onClick={onClose} title={t('关闭关系图谱')}>
-            <X size={16} />
-          </button>
+          <div className="graph-head-actions">
+            <button
+              className="icon-button"
+              onClick={() => setMaximized((value) => !value)}
+              title={maximized ? t('还原窗口') : t('放大窗口')}
+              aria-label={maximized ? t('还原窗口') : t('放大窗口')}
+            >
+              {maximized ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            </button>
+            <button className="icon-button" onClick={onClose} title={t('关闭关系图谱')}>
+              <X size={16} />
+            </button>
+          </div>
         </header>
 
         <div className="graph-toolbar">
@@ -229,32 +285,84 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
             <button
               className="icon-button"
               title={t('缩小')}
-              onClick={() =>
-                setZoomOverride(Math.max(0.25, zoom - 0.15))
-              }
+              onClick={() => zoomBy(0.85)}
             >
               <ZoomOut size={14} />
             </button>
             <button
               className="graph-zoom-value"
               title={t('恢复到自适应大小')}
-              onClick={() => setZoomOverride(null)}
+              onClick={() => {
+                setZoomOverride(null);
+                setPan({ x: 0, y: 0 });
+              }}
             >
               {Math.round(zoom * 100)}%
             </button>
             <button
               className="icon-button"
               title={t('放大')}
-              onClick={() =>
-                setZoomOverride(Math.min(2, zoom + 0.15))
-              }
+              onClick={() => zoomBy(1.15)}
             >
               <ZoomIn size={14} />
             </button>
           </div>
         </div>
 
-        <div className="graph-stage" ref={frameRef}>
+        <div
+          className={`graph-stage ${panning ? 'is-panning' : ''}`}
+          ref={frameRef}
+          title={t('滚轮缩放 · 中键拖动平移 · 拖动节点调整位置')}
+          onWheel={(event) => {
+            // 画布本身不滚动，滚轮直接缩放；节点再多也能看清。
+            zoomAt(event.deltaY < 0 ? 1.1 : 0.9, event.clientX, event.clientY);
+          }}
+          onPointerDown={(event) => {
+            // 中键随时平移；左键只在空白处平移，落在节点上交给节点拖动。
+            if (event.button !== 0 && event.button !== 1) return;
+            if (
+              event.button === 0 &&
+              (event.target as HTMLElement).closest('.graph-node')
+            ) {
+              return;
+            }
+            // 阻止中键的自动滚动 / 粘贴默认行为。
+            if (event.button === 1) event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            panStartRef.current = {
+              pointerX: event.clientX,
+              pointerY: event.clientY,
+              panX: pan.x,
+              panY: pan.y,
+            };
+            setPanning(true);
+          }}
+          onPointerMove={(event) => {
+            const start = panStartRef.current;
+            if (!start) return;
+            setPan({
+              x: start.panX + event.clientX - start.pointerX,
+              y: start.panY + event.clientY - start.pointerY,
+            });
+          }}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            panStartRef.current = null;
+            setPanning(false);
+          }}
+          onPointerCancel={() => {
+            panStartRef.current = null;
+            setPanning(false);
+          }}
+          onMouseDown={(event) => {
+            if (event.button === 1) event.preventDefault();
+          }}
+          onAuxClick={(event) => {
+            if (event.button === 1) event.preventDefault();
+          }}
+        >
           {layout.nodes.length === 0 ? (
             <p className="graph-empty">
               {t('这张画布还没有节点。先在画布上放几个，再回来看关系。')}
@@ -265,7 +373,7 @@ export function GraphPanel({ nodes, edges, onOpenNode, onClose }: GraphPanelProp
               style={{
                 width: stage.width,
                 height: stage.height,
-                transform: `translate(-50%, -50%) scale(${zoom})`,
+                transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${zoom})`,
               }}
             >
               <svg

@@ -33,6 +33,10 @@ type SideNavProps = {
   onSelectNode: (id: string) => void;
   onFocusNode: (id: string) => void;
   onReparentNode: (id: string, groupId: string | null) => void;
+  /** 节点之间的关系（画布连线 + 引用），在树里以「关联」子行显示。 */
+  edges: { source: string; target: string }[];
+  /** 打开完整的关系图谱。 */
+  onOpenGraph: () => void;
   /** 资源页：物理文件。 */
   projects: GameProject[];
   activeProjectId: string | null;
@@ -79,6 +83,8 @@ export function SideNav({
   onSelectNode,
   onFocusNode,
   onReparentNode,
+  edges,
+  onOpenGraph,
   projects,
   activeProjectId,
   busy,
@@ -166,6 +172,8 @@ export function SideNav({
               onSelect={onSelectNode}
               onFocus={onFocusNode}
               onReparent={onReparentNode}
+              edges={edges}
+              onOpenGraph={onOpenGraph}
             />
           </div>
         </div>

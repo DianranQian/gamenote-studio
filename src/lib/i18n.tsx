@@ -539,6 +539,10 @@ const EN: Record<string, string> = {
     'Summary, decisions and follow-ups for each session.',
   关系图谱: 'Relationship graph',
   关闭关系图谱: 'Close relationship graph',
+  放大窗口: 'Enlarge window',
+  还原窗口: 'Restore window',
+  '滚轮缩放 · 中键拖动平移 · 拖动节点调整位置':
+    'Scroll to zoom · middle-drag to pan · drag nodes to reposition',
   恢复到自适应大小: 'Fit to panel',
   '当前画布的引用与连线，孤立节点也会显示出来。':
     'References and connections in this canvas, including orphan nodes.',
