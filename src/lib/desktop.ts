@@ -14,6 +14,8 @@ export type DesktopMenuCommand =
   | 'edit:paste'
   | 'edit:select-all'
   | 'view:project-panel'
+  | 'view:canvas-panel'
+  | 'view:node-tree'
   | 'view:inspector'
   | 'view:settings'
   | 'view:zoom-in'

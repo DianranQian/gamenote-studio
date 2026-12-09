@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFixtureFile } from './fixtures';
-import { findCanvasNode, openSampleProject } from './helpers';
+import { clickTopbarMenu, findCanvasNode, openSampleProject } from './helpers';
 
 /** 开启内容文件化后，结构化节点的数据在 nodes/*.json 里。 */
 async function savedNodeData(page: import('@playwright/test').Page, type: string) {
@@ -218,7 +218,7 @@ test.describe('领域模块', () => {
     const before = page.locator('.react-flow__node');
     const count = await before.count();
 
-    await page.getByTitle('打开设置').click();
+    await clickTopbarMenu(page, '设置');
     const moduleRow = page
       .locator('.setting-module')
       .filter({ hasText: '游戏研发' });
@@ -245,7 +245,7 @@ test.describe('领域模块', () => {
   });
 
   test('全部启用后节点库恢复完整', async ({ page }) => {
-    await page.getByTitle('打开设置').click();
+    await clickTopbarMenu(page, '设置');
     for (const name of ['游戏研发', '产品设计', '媒体预览', '自定义模组']) {
       await page
         .locator('.setting-module')

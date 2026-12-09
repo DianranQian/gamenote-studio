@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFixtureFile } from './fixtures';
-import { openCanvasFromSwitcher, openSampleProject } from './helpers';
+import { createCanvasAndOpen, openCanvasFromSwitcher, openSampleProject, openSideNav } from './helpers';
 
 test.describe('画布文件管理', () => {
   test.beforeEach(async ({ page }) => {
@@ -10,7 +10,7 @@ test.describe('画布文件管理', () => {
 
   test('删除画布文件前先切走，并需要二次确认', async ({ page }) => {
     // 新建一张画布并打开。
-    await page.getByTitle('新建一张独立画布并立即打开').click();
+    await createCanvasAndOpen(page);
     const prompt = page.getByRole('dialog', { name: '新建画布' });
     await prompt.getByPlaceholder('画布名称').fill('要删除的画布');
     await prompt.getByRole('button', { name: '创建' }).click();
@@ -19,9 +19,7 @@ test.describe('画布文件管理', () => {
     expect(await readFixtureFile(page, path)).toBeTruthy();
 
     // 打开资源库，找到这张画布。
-    if (!(await page.locator('.project-panel').isVisible())) {
-      await page.getByTitle('项目资源').click();
-    }
+    await openSideNav(page, '资源');
     // 画布行只显示前缀，后缀 .gnote.json 由软件维护。
     const row = page.locator('.asset-row.canvas-asset', {
       hasText: '要删除的画布',

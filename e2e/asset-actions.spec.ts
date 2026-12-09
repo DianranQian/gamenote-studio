@@ -4,16 +4,14 @@ import {
   removeFixtureFile,
   writeFixtureFile,
 } from './fixtures';
-import { openCanvasFromSwitcher, openSampleProject } from './helpers';
+import { createCanvasAndOpen, openCanvasFromSwitcher, openProjectMenu, openSampleProject, openSideNav } from './helpers';
 
 /** 资源库里的改名、移动、新建文件夹，以及磁盘上真的跟着变。 */
 test.describe('资源库文件操作', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await openSampleProject(page);
-    if (!(await page.locator('.project-panel').isVisible())) {
-      await page.getByTitle('项目资源').click();
-    }
+    await openSideNav(page, '资源');
   });
 
   test('点铅笔改名：弹应用内输入框，磁盘路径跟着变', async ({ page }) => {
@@ -166,9 +164,7 @@ test.describe('资源库文件操作', () => {
     await expect(page.locator('.project-panel .folder-tabs')).toHaveCount(0);
     await expect(page.locator('.project-panel .project-meta')).toHaveCount(0);
 
-    await page.getByRole('banner').getByTitle(/^切换项目/).click();
-    const menu = page.getByRole('menu', { name: '切换项目' });
-    await expect(menu).toBeVisible();
+    const menu = await openProjectMenu(page);
     await expect(menu.locator('.project-menu-item').first()).toBeVisible();
     await page.locator('.canvas-menu-backdrop').click();
     await expect(menu).toHaveCount(0);
@@ -176,11 +172,11 @@ test.describe('资源库文件操作', () => {
 
   test('资源库改名画布：左侧画布列表同步，后缀自动保留', async ({ page }) => {
     // 新建一张画布并打开，再切回总览（当前画布不允许改名）。
-    await page.getByTitle('新建一张独立画布并立即打开').click();
+    await createCanvasAndOpen(page);
     const create = page.getByRole('dialog', { name: '新建画布' });
     await create.getByPlaceholder('画布名称').fill('旧名字');
     await create.getByRole('button', { name: '创建' }).click();
-    await expect(page.locator('.topbar-canvas-button')).toContainText('旧名字');
+    await expect(page.locator('.topbar-title-text')).toContainText('旧名字');
     await openCanvasFromSwitcher(page, '项目总览');
 
     // 资源库里改名：行上只显示前缀。
@@ -204,13 +200,9 @@ test.describe('资源库文件操作', () => {
       .toBeTruthy();
     expect(await readFixtureFile(page, 'canvases/旧名字.gnote.json')).toBeNull();
 
-    // 左侧画布列表跟着变，不留下旧名字。
-    const panel = page.locator('.canvas-panel');
-    if (!(await panel.isVisible())) {
-      await page
-        .getByTitle('画布面板：在总览、平级画布和子画布之间切换')
-        .click();
-    }
+    // 左侧画布树跟着变，不留下旧名字。
+    await openSideNav(page, '场景');
+    const panel = page.locator('.side-nav .canvas-panel');
     await expect(panel).toContainText('新名字');
     await expect(panel).not.toContainText('旧名字');
   });

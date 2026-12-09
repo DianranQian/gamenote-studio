@@ -3,16 +3,53 @@
 > 这是给下一次会话（或下一位开发者 / AI）的长期记忆：先读这里，再动手。
 > 短期记忆是当前画布和对话；长期记忆就是这个文件加仓库里的其它文档。
 
-最后更新：2026-12-08
+最后更新：2026-12-09
 
 ## 现在是什么状态
 
-- 版本：`package.json` 是 **0.1.7**，只在本机打了 AppImage 做测试，**没有发布**。
+- 版本：`package.json` 是 **0.2.0**（左侧三栏重构 + 顶栏极简），尚未提交 / 发布。
 - GitHub 上的 Release 和 Tag 已全部清空，README 改为「Early Alpha，自行构建」。
-- 已提交并推送：`6fd8f7d feat: rework asset library, canvas naming, grouping and top bar`。
-- 本机安装：`~/.local/opt/gamenote-studio/GameNote-Studio-0.1.7-x86_64.AppImage`，
+- 上一次已推送：`ad37f7b feat: edge label editing, drag alignment guides, drop empty-canvas dblclick`；
+  本轮 0.2.0 的重构改动**尚未提交**。
+- 本机安装（仍是上一版）：`~/.local/opt/gamenote-studio/GameNote-Studio-0.1.7-x86_64.AppImage`，
   入口 `~/.local/bin/gamenote-studio`，桌面菜单项在 `~/.local/share/applications/gamenote-studio.desktop`。
   改完代码要重新打包安装，**重启应用**才生效。
+
+## 0.2.0 架构重构（2026-12-09）
+
+按「左导航 / 中画布 / 右属性」的 IDE 范式重排了信息架构，**这不是打补丁，是换骨架**：
+
+### 三栏工作台
+
+- **左侧 = 导航区**（`src/SideNav.tsx`），两个页签：
+  - **场景**：上半 `CanvasPanel`（画布树，折叠、当前画布、双击改名），下半 `NodeTreePanel`（当前画布节点层级）。两块各自可折叠。
+  - **资源**：`ProjectPanel`（真实物理文件：`docs/*.md`、`assets/`、`nodes/`），新建文件夹 / 拖拽移动 / 改名照旧。
+- **中间 = 画布**，不变。
+- **右侧 = 检查器**，不变。
+
+三者的边界（改代码前先确认自己在哪一层）：
+
+| 模块 | 管什么 | 数据来源 | 绝不出现 |
+| --- | --- | --- | --- |
+| 画布树 | 有哪些画布、谁是谁的子画布 | `canvases/*.gnote.json` 文件列表 | 节点、`.md` |
+| 节点树 | 当前画布内部的层级 | 节点 `parentId`（`group` 是容器） | 路径、任何文件后缀 |
+| 资源库 | 磁盘上的真实文件 | 项目文件夹扫描结果 | 节点层级 |
+
+### 顶栏极简
+
+从左到右只有：Logo → `≡` 应用菜单 → **当前画布名（双击改名）** → 留白 → 撤销 / 重做 → 场景 / 资源 → 保存 → `⋯` → 检查器。
+
+- 项目切换、完整路径全部在**底部状态栏**：点项目名弹项目菜单，点画布名去资源库定位文件。
+- `⋯` 收着低频动作：新建画布、导出、思维导图整理、锁定布局、序号开关、内容文件化、清空画布、MCP、隐藏节点、AI 助手、关系图谱、设置。
+- 连线样式从顶栏移除：它是选中连线后的属性，归检查器与设置。
+
+### 节点树
+
+- 只按 `parentId` 建树；父级丢失的节点当根节点显示，不会整棵树丢节点。
+- 同层排序先按 y 再按 x，读树时能和画布位置对上。
+- 双向联动：点画布高亮树行，点树选中画布节点，双击定位并打开检查器。
+- 树内拖拽改层级：拖到分组行 → 成为成员（坐标换算成相对父级、夹进边框内、分组太小才长大）；拖到空白处 → 回到根层。
+- 节点名走 `nodeDisplayName()` 再剥掉后缀，所以 Markdown 显示一级标题、媒体显示文件名。
 
 ## 本轮已完成（按主题）
 
@@ -37,13 +74,14 @@
 
 - `npx tsc -b`：0 错误。
 - `npx oxlint`：28 条 warning（既有基线，不要增加）。
-- `npm test`：71 条单元测试全过（新增 `group-edges` / `node-numbers` / `alignment`）。
-- 全量 E2E（117 条）：116 通过；唯一失败的资源库拖拽用例在满载下写盘超时，单独复跑通过，超时已放宽到 30 秒。
-- 关键 E2E：`group.spec.ts`（分组编号 / 连线裁剪）、`smoke.spec.ts`（连线标签编辑、拖拽吸附、画布保存）、`asset-actions.spec.ts`（资源库改名 / 移动 / 刷新）。
+- `npm test`：94 条单元测试全过（新增 `tests/node-tree.test.ts` 10 条）。
+- 全量 E2E（122 条）：**全部通过**。
+- 关键 E2E：`node-tree.spec.ts`（层级缩进、双向选中、拖拽改层级）、`app-menu.spec.ts`（视图菜单切页签）、`smoke.spec.ts`、`asset-actions.spec.ts`。
 
 ## 待办（v0.2.0 之前）
 
-- [ ] 用户验收画布交互（双击不新建、连线标签编辑、拖拽吸附）。
+- [ ] 用户验收新三栏布局（左侧场景/资源页签、节点树联动、顶栏极简）。
+- [ ] 验收画布交互（双击不新建、连线标签编辑、拖拽吸附）。
 - [ ] 真实项目 `/home/dianran/Documents/我的设计项目` 还留着旧的重复哈希文件：先预演
       `node scripts/cleanup-node-duplicates.mjs <项目>`，确认后再 `--apply`（会整目录备份）。
 - [ ] 全平台安装包：Linux 可出；Windows 未签名（SmartScreen 提示可接受）；macOS 需要一台 Mac。

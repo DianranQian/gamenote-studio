@@ -18,16 +18,67 @@ export async function expectCanvasSaved(page: Page): Promise<void> {
   );
 }
 
-/** 用顶栏画布切换器打开指定标题的画布（替代已移除的顶部面包屑）。 */
+/** 用顶栏画布名弹出切换器，打开指定标题的画布。 */
 export async function openCanvasFromSwitcher(
   page: Page,
   title: string,
 ): Promise<void> {
-  await page.locator('.topbar-canvas-button').click();
+  await page.locator('.topbar-title-button').click();
   const menu = page.getByRole('dialog', { name: '切换画布' });
   await expect(menu).toBeVisible();
   await menu.locator('.canvas-tree-row', { hasText: title }).first().click();
   await expect(menu).toHaveCount(0);
+}
+
+/**
+ * 点顶栏「更多操作」菜单里的条目。
+ *
+ * 低频动作都收在这个菜单里（新建画布、导出、设置、AI、图谱…），
+ * 测试不该关心菜单长什么样，只关心条目能不能点到。
+ */
+export async function clickTopbarMenu(
+  page: Page,
+  name: string | RegExp,
+): Promise<void> {
+  const menu = page.getByRole('menu');
+  if ((await menu.count()) === 0) {
+    await page.getByTitle(/^更多操作/).click();
+  }
+  await page.getByRole('menuitem', { name }).click();
+}
+
+/** 点底部状态栏的项目名，弹出项目切换 / 项目管理菜单。 */
+export async function openProjectMenu(page: Page) {
+  await page.locator('.statusbar-project').click();
+  const menu = page.getByRole('menu', { name: '切换项目' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** 新建一张独立画布并打开（入口在顶栏「更多操作」菜单里）。 */
+export async function createCanvasAndOpen(page: Page): Promise<void> {
+  await page.getByTitle(/^更多操作/).click();
+  await page
+    .getByRole('menuitem', { name: /^新建画布$/ })
+    .click();
+  await expect(
+    page.getByRole('dialog', { name: '新建画布' }),
+  ).toBeVisible();
+}
+
+/** 打开左侧导航的某个页签（'scene' 场景 / 'files' 资源）。 */
+export async function openSideNav(
+  page: Page,
+  tab: '场景' | '资源',
+): Promise<void> {
+  const nav = page.locator('.side-nav');
+  if (!(await nav.isVisible())) {
+    await page
+      .locator('.topbar-nav-switch')
+      .getByTitle(tab === '场景' ? /^场景/ : /^资源库/)
+      .click();
+  }
+  await nav.getByRole('tab', { name: tab }).click();
 }
 
 /** 打开应用、接入 fixture 工程，直接打开示例文件夹里的静态画布。 */
@@ -40,8 +91,8 @@ export async function openSampleProject(page: Page): Promise<void> {
   await seedFixture(page);
   await page.reload();
 
-  // 顶栏项目切换菜单：窄窗口下文字会隐藏，按 title 找最稳。
-  await page.getByRole('banner').getByTitle(/^切换项目/).click();
+  // 项目切换在底部状态栏：点项目名弹出菜单，再接入文件夹。
+  await page.locator('.statusbar-project').click();
   await page.getByRole('button', { name: /接入文件夹/ }).click();
   await expect(page.locator('.project-menu')).toHaveCount(0);
 

@@ -41,11 +41,16 @@ test.describe('应用菜单', () => {
     await about.getByRole('button', { name: '关闭' }).click();
     await expect(about).toHaveCount(0);
 
-    // 视图 → 项目面板：切换资源面板的显示。
-    const panel = page.locator('.project-panel');
-    const before = await panel.count();
+    // 视图 → 资源库：把左侧导航切到资源页签。
     menu = await openMenu();
-    await menu.getByRole('menuitem', { name: '项目面板' }).click();
-    await expect(panel).toHaveCount(before ? 0 : 1);
+    await menu.getByRole('menuitem', { name: '资源库' }).click();
+    await expect(page.locator('.side-nav-tab.active')).toContainText('资源');
+    await expect(page.locator('.side-nav .project-panel')).toBeVisible();
+
+    // 视图 → 画布面板：切回场景页签。
+    menu = await openMenu();
+    await menu.getByRole('menuitem', { name: '画布面板' }).click();
+    await expect(page.locator('.side-nav-tab.active')).toContainText('场景');
+    await expect(page.locator('.side-nav .canvas-panel')).toBeVisible();
   });
 });

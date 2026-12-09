@@ -3,8 +3,13 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { openSampleProject, readFixtureFile, readNodeData } from './helpers';
-import { findCanvasNode } from './helpers';
+import {
+  clickTopbarMenu,
+  findCanvasNode,
+  openSampleProject,
+  readFixtureFile,
+  readNodeData,
+} from './helpers';
 
 /**
  * 导出与分享（P2-3）。
@@ -46,7 +51,7 @@ function unzipStored(bytes: Buffer): Map<string, string> {
 }
 
 async function openExport(page: Page): Promise<void> {
-  await page.getByTitle(/导出画布/).click();
+  await clickTopbarMenu(page, /^导出画布$/);
   await expect(page.locator('.export-panel')).toBeVisible();
 }
 

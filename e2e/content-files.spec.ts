@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectCanvasSaved, openSampleProject } from './helpers';
+import { clickTopbarMenu, expectCanvasSaved, openSampleProject } from './helpers';
 import { listFixtureFiles, readFixtureFile } from './fixtures';
 
 test.describe('节点内容文件命名', () => {
@@ -54,7 +54,7 @@ test.describe('节点内容文件命名', () => {
 
     // 从设置里恢复上一版：应回到改名前的标题。
     page.on('dialog', (dialog) => void dialog.accept());
-    await page.getByTitle('打开设置').click();
+    await clickTopbarMenu(page, '设置');
     const settings = page.getByRole('dialog', { name: '设置' });
     const historyRow = settings.locator('.history-row').first();
     await expect(historyRow).toBeVisible();

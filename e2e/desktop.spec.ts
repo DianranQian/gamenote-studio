@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSampleProject } from './helpers';
+import { clickTopbarMenu, openSampleProject } from './helpers';
 
 /**
  * 用假的桌面桥接模拟 Electron 原生菜单和文件唤起。
@@ -101,7 +101,7 @@ test.describe('桌面菜单与文件关联', () => {
 
   test('更新偏好持久化', async ({ page }) => {
     await openSampleProject(page);
-    await page.getByTitle('打开设置').click();
+    await clickTopbarMenu(page, '设置');
     await expect(page.locator('.settings-panel')).toBeVisible();
 
     const toggle = page
@@ -115,7 +115,7 @@ test.describe('桌面菜单与文件关联', () => {
 
     await page.getByTitle('关闭设置').click();
     await page.reload();
-    await page.getByTitle('打开设置').click();
+    await clickTopbarMenu(page, '设置');
     await expect(
       page
         .locator('.setting-row')
@@ -129,7 +129,7 @@ test.describe('桌面菜单与文件关联', () => {
 
   test('桌面端导出走原生保存对话框', async ({ page }) => {
     await openSampleProject(page);
-    await page.getByTitle(/导出画布/).click();
+    await clickTopbarMenu(page, /^导出画布$/);
     await expect(page.locator('.export-panel')).toBeVisible();
     await page.locator('.export-format', { hasText: 'PNG' }).click();
     await page.locator('.export-actions .primary-button').click();
@@ -146,19 +146,23 @@ test.describe('桌面菜单与文件关联', () => {
     expect(saved.some((name) => name.endsWith('.png'))).toBe(true);
   });
 
-  test('窄屏顶栏保留项目名和分组间隔', async ({ page }) => {
+  test('顶栏在宽屏下不溢出，项目名完整显示在状态栏', async ({ page }) => {
     await openSampleProject(page);
 
-    for (const width of [1680, 1920]) {
+    for (const width of [1280, 1680, 1920]) {
       await page.setViewportSize({ width, height: 900 });
-      const nameBox = await page.locator('.project-name').boundingBox();
-      expect(nameBox?.width ?? 0).toBeGreaterThanOrEqual(80);
 
+      // 顶栏极简后任何宽度都不该出现横向溢出。
       const bar = await page.locator('.topbar').evaluate((element) => ({
         scrollWidth: element.scrollWidth,
         clientWidth: element.clientWidth,
       }));
       expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth + 1);
+
+      // 项目名和画布名在底部状态栏，宽度够读。
+      const nameBox = await page.locator('.statusbar-project').boundingBox();
+      expect(nameBox?.width ?? 0).toBeGreaterThanOrEqual(40);
+      await expect(page.locator('.statusbar-project')).not.toHaveText('');
     }
   });
 

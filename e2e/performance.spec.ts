@@ -1,3 +1,4 @@
+import { clickTopbarMenu } from './helpers';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -91,10 +92,7 @@ async function openStressProject(
   await resetFixtureProject(page);
   await writeFixtureFile(page, 'canvas.gnote.json', stressCanvas(total, sprites));
 
-  await page
-    .getByRole('banner')
-    .getByTitle(/^切换项目/)
-    .click();
+  await page.locator('.statusbar-project').click();
   await page.getByRole('button', { name: /接入文件夹/ }).click();
   await expect(page.locator('.project-menu')).toHaveCount(0);
 }
@@ -115,7 +113,7 @@ test.describe('大画布与渲染开销', () => {
 
     // 预览要同步拼一整张 SVG：这里主要防「点开面板就卡死」。
     const started = Date.now();
-    await page.getByTitle(/导出画布/).click();
+    await clickTopbarMenu(page, /^导出画布$/);
     await expect(page.locator('.export-panel')).toBeVisible();
     await expect(page.locator('.export-preview img')).toBeVisible({
       timeout: 20_000,

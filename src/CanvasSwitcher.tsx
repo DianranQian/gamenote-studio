@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -21,6 +21,8 @@ type TreeProps = {
   currentPath: string;
   dirtyPaths: Record<string, boolean>;
   onOpen: (path: string) => void;
+  /** 传了才允许就地改名；只改文件名，不含后缀。 */
+  onRename?: (path: string, name: string) => void;
   depth?: number;
   compact?: boolean;
 };
@@ -30,11 +32,26 @@ export function CanvasTreeRows({
   currentPath,
   dirtyPaths,
   onOpen,
+  onRename,
   depth = 0,
   compact = false,
 }: TreeProps) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // 就地改名：同一时间只有一行在编辑；seq 让重复双击也能重新聚焦。
+  const [renaming, setRenaming] = useState<{
+    path: string;
+    seq: number;
+  } | null>(null);
+  const [draft, setDraft] = useState<{ seq: number; name: string } | null>(
+    null,
+  );
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // Esc 取消后输入框卸载会触发 blur，不能把「取消」当成「确认改名」。
+  const cancelledRef = useRef(false);
+  useEffect(() => {
+    if (renaming) inputRef.current?.select();
+  }, [renaming]);
 
   if (!items.length) {
     return (
@@ -93,6 +110,27 @@ export function CanvasTreeRows({
           );
         }
 
+        const isRenaming = renaming?.path === item.path;
+        const draftName =
+          draft && draft.seq === renaming?.seq ? draft.name : item.title;
+        const commitRename = () => {
+          // Esc 之后的失焦不能当成确认。
+          if (cancelledRef.current) {
+            cancelledRef.current = false;
+            return;
+          }
+          setRenaming(null);
+          setDraft(null);
+          const next = draftName.trim();
+          if (!next || next === item.title || !item.path) return;
+          onRename?.(item.path, next);
+        };
+        const cancelRename = () => {
+          cancelledRef.current = true;
+          setRenaming(null);
+          setDraft(null);
+        };
+
         return (
           <div key={item.key} className="canvas-tree-node">
             <div
@@ -125,10 +163,48 @@ export function CanvasTreeRows({
               <button
                 className="canvas-tree-main"
                 onClick={() => item.path && onOpen(item.path)}
-                title={`${item.title}\n${item.path}`}
+                onDoubleClick={(event) => {
+                  if (!onRename || !item.path || item.isEntry) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const seq = renaming ? renaming.seq + 1 : 1;
+                  setDraft({ seq, name: item.title });
+                  setRenaming({ path: item.path, seq });
+                }}
+                title={
+                  onRename && !item.isEntry
+                    ? `${item.title}\n${item.path}\n${t('双击改名')}`
+                    : `${item.title}\n${item.path}`
+                }
               >
                 <LayoutTemplate size={13} className="canvas-tree-icon" />
-                <span className="canvas-tree-title">{item.title}</span>
+                {isRenaming ? (
+                  <input
+                    ref={inputRef}
+                    className="canvas-tree-rename"
+                    value={draftName}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) =>
+                      setDraft({
+                        seq: renaming?.seq ?? 0,
+                        name: event.target.value,
+                      })
+                    }
+                    onBlur={commitRename}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        commitRename();
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        cancelRename();
+                      }
+                    }}
+                  />
+                ) : (
+                  <span className="canvas-tree-title">{item.title}</span>
+                )}
                 {item.isEntry && (
                   <em className="canvas-tree-badge">{t('总览')}</em>
                 )}
@@ -154,6 +230,7 @@ export function CanvasTreeRows({
                 currentPath={currentPath}
                 dirtyPaths={dirtyPaths}
                 onOpen={onOpen}
+                onRename={onRename}
                 depth={depth + 1}
                 compact={compact}
               />

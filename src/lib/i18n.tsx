@@ -90,6 +90,36 @@ const EN: Record<string, string> = {
   '收起画布面板': 'Collapse canvas panel',
   '画布面板：在总览、平级画布和子画布之间切换':
     'Canvas panel: switch between the overview, peer canvases and child canvases',
+  '导航区': 'Navigator',
+  '资源': 'Assets',
+  '收起导航区': 'Collapse navigator',
+  '场景：画布与节点层级': 'Scene: canvases and node hierarchy',
+  '场景：画布树与当前画布的节点层级':
+    'Scene: canvas tree and the current canvas hierarchy',
+  '资源：项目文件夹里的真实文件': 'Assets: real files in the project folder',
+  '资源库：项目文件夹里的真实文件':
+    'Assets: real files in the project folder',
+  '单击选中 · 双击定位 · 拖进分组改层级':
+    'Click to select · double-click to focus · drag into a group to reparent',
+  '当前画布还没有节点': 'This canvas has no nodes yet',
+  '展开子节点': 'Expand children',
+  '收起子节点': 'Collapse children',
+  '展开画布': 'Expand canvases',
+  '收起画布': 'Collapse canvases',
+  '展开节点': 'Expand nodes',
+  '收起节点': 'Collapse nodes',
+  '不能放进这个分组': 'Cannot move into that group',
+  '这个节点本来就在顶层': 'This node is already at the top level',
+  '更多操作：新建画布、导出、设置、AI':
+    'More: new canvas, export, settings, AI',
+  '在资源库里定位这个文件': 'Locate this file in the assets panel',
+  '切换项目（{count} 个）': 'Switch project ({count})',
+  '项目：接入文件夹 / 新建项目': 'Project: connect a folder / new project',
+  '画布名改为「{name}」，保存后写进文件':
+    'Canvas renamed to "{name}"; it is written on save',
+  '找不到这张画布的文件': 'Cannot find the file for this canvas',
+  '双击画布名可改名；切换画布前会先保存当前内容。':
+    'Double-click a canvas name to rename; the current canvas is saved before switching.',
   '切换前会先保存当前画布；未保存点会显示在画布名旁边。':
     'The current canvas is saved before switching; unsaved dots appear beside its name.',
   画布名称: 'Canvas name',

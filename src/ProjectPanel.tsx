@@ -71,6 +71,8 @@ type ProjectPanelProps = {
   onCleanupUnused?: () => void;
   onImportFolder?: () => void;
   unusedPaths?: Set<string>;
+  /** 嵌在左侧导航区时不再画自己的外框，只保留内容。 */
+  embedded?: boolean;
 };
 
 /**
@@ -530,6 +532,7 @@ export function ProjectPanel({
   onCleanupUnused,
   onImportFolder,
   unusedPaths,
+  embedded = false,
 }: ProjectPanelProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
@@ -556,9 +559,13 @@ export function ProjectPanel({
   );
 
   return (
-    <aside className="project-panel">
-      <div className="project-head">
-        <strong>{t('资源库')}</strong>
+    <aside className={`project-panel ${embedded ? 'is-embedded' : ''}`}>
+      {/*
+       * 嵌在导航区时，页签本身已经写了「资源」，
+       * 这里不再重复标题和外框，只留一排文件操作。
+       */}
+      <div className={`project-head ${embedded ? 'is-embedded' : ''}`}>
+        {!embedded && <strong>{t('资源库')}</strong>}
         <div className="project-head-actions">
           <button
             className="icon-button slim"
@@ -579,13 +586,15 @@ export function ProjectPanel({
               <Plus size={15} />
             )}
           </button>
-          <button
-            className="icon-button slim"
-            onClick={onClose}
-            title={t('收起资源面板')}
-          >
-            <X size={15} />
-          </button>
+          {!embedded && (
+            <button
+              className="icon-button slim"
+              onClick={onClose}
+              title={t('收起资源面板')}
+            >
+              <X size={15} />
+            </button>
+          )}
         </div>
       </div>
 

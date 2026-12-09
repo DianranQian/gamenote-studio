@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFixtureFile } from './fixtures';
-import { openSampleProject } from './helpers';
+import { openSampleProject, openSideNav } from './helpers';
 
 test.describe('导入真实代码文件夹', () => {
   test.beforeEach(async ({ page }) => {
@@ -39,9 +39,7 @@ test.describe('导入真实代码文件夹', () => {
       });
     });
 
-    if (!(await page.locator('.project-panel').isVisible())) {
-      await page.getByTitle('项目资源').click();
-    }
+    await openSideNav(page, '资源');
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByTitle('导入文件夹到项目').click();
 

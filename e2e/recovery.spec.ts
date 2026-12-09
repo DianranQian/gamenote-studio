@@ -29,7 +29,9 @@ test.describe('崩溃恢复', () => {
       '已恢复上次未保存的画布改动',
     );
 
-    await expect(page.locator('.project-name')).not.toHaveText('未命名工作区');
+    await expect(page.locator('.statusbar-project')).not.toHaveText(
+      '未命名工作区',
+    );
     await page
       .locator('.recovery-banner')
       .getByRole('button', { name: '保存到项目', exact: true })

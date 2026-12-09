@@ -6,13 +6,7 @@ import {
   waitForFixtureFile,
   writeFixtureFile,
 } from './fixtures';
-import {
-  expectCanvasSaved,
-  findCanvasNode,
-  openCanvasFromSwitcher,
-  openSampleProject,
-  readNodeData,
-} from './helpers';
+import { createCanvasAndOpen, expectCanvasSaved, findCanvasNode, openCanvasFromSwitcher, openSampleProject, openSideNav, readNodeData } from './helpers';
 
 test.describe('项目与画布', () => {
   test.beforeEach(async ({ page }) => {
@@ -190,16 +184,15 @@ test.describe('项目与画布', () => {
   test('新建平级画布并在画布面板之间切换', async ({ page }) => {
     await openSampleProject(page);
 
-    await page.getByTitle('新建一张独立画布并立即打开').click();
+    await createCanvasAndOpen(page);
     const prompt = page.getByRole('dialog', { name: '新建画布' });
-    await expect(prompt).toBeVisible();
     await prompt.getByPlaceholder('画布名称').fill('测试画布');
     await prompt.getByRole('button', { name: '创建' }).click();
 
     await expect(page.locator('.statusbar')).toContainText('0 个节点', {
       timeout: 20_000,
     });
-    await expect(page.locator('.topbar-canvas-button')).toContainText('测试画布');
+    await expect(page.locator('.topbar-title-text')).toContainText('测试画布');
 
     // 新画布立刻落成 canvases/测试画布.gnote.json
     const created = await waitForFixtureFile(
@@ -214,12 +207,9 @@ test.describe('项目与画布', () => {
       timeout: 20_000,
     });
 
-    // 画布面板列出两张画布，并标出当前画布。
-    // 宽屏下面板默认就是打开的，这时再点一次反而是收起。
-    const panel = page.locator('.canvas-panel');
-    if (!(await panel.isVisible())) {
-      await page.getByTitle('画布面板：在总览、平级画布和子画布之间切换').click();
-    }
+    // 画布树列出两张画布，并标出当前画布。
+    await openSideNav(page, '场景');
+    const panel = page.locator('.side-nav .canvas-panel');
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('项目总览');
     await expect(panel).toContainText('测试画布');
@@ -233,9 +223,8 @@ test.describe('项目与画布', () => {
     await openSampleProject(page);
 
     // 取消命名框：不应产生新节点或画布文件。
-    await page.getByTitle('新建一张独立画布并立即打开').click();
+    await createCanvasAndOpen(page);
     const prompt = page.getByRole('dialog', { name: '新建画布' });
-    await expect(prompt).toBeVisible();
     await prompt.getByRole('button', { name: '取消' }).click();
     await expect(prompt).toHaveCount(0);
     await expect(page.locator('.react-flow__node')).toHaveCount(16);

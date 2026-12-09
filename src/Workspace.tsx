@@ -58,7 +58,6 @@ import {
   LayoutTemplate,
   MousePointer2,
   Network,
-  Spline,
   PanelRight,
   PanelsTopLeft,
   Plus,
@@ -120,8 +119,7 @@ import { NodePackProvider } from './node-pack-context';
 import { PackIcon } from './pack-icons';
 import { McpPanel, type McpSyncStatus } from './McpPanel';
 import { ProjectManager } from './ProjectManager';
-import { ProjectPanel } from './ProjectPanel';
-import { CanvasPanel } from './CanvasPanel';
+import { SideNav, type NavTab } from './SideNav';
 import { LevelEditor } from './LevelEditor';
 import { Scene3DEditor } from './Scene3DEditor';
 import { StructuredEditor } from './StructuredEditor';
@@ -236,6 +234,7 @@ import {
 import { CanvasNavContext } from './canvas-nav';
 import { CanvasSwitcherPopover } from './CanvasSwitcher';
 import { findAlignment } from './lib/alignment';
+import { reparentNode } from './lib/node-tree';
 import { reattachGroupEdges } from './lib/group-edges';
 import { absolutePosition, computeNodeNumbers } from './lib/node-numbers';
 import {
@@ -256,7 +255,6 @@ import {
   readEdgeVisual,
   withEdgeVisual,
   writeEdgePair,
-  type EdgeArrow,
   type EdgeShape,
   type EdgeVisual,
 } from './edge-style';
@@ -396,12 +394,6 @@ const EDGE_SHAPES: { id: EdgeShape; label: string; path: string }[] = [
   { id: 'curve', label: '曲线', path: 'M2 14 C 10 2, 22 2, 30 14' },
   { id: 'step', label: '折线', path: 'M2 14 L12 14 L12 4 L30 4' },
   { id: 'straight', label: '直线', path: 'M2 14 L30 4' },
-];
-
-const EDGE_ARROWS: { id: EdgeArrow; label: string }[] = [
-  { id: 'none', label: '无' },
-  { id: 'end', label: '单向' },
-  { id: 'both', label: '两端箭头' },
 ];
 
 const MIND_LAYOUTS: { id: MindLayout; label: string; hint: string }[] = [
@@ -1071,8 +1063,11 @@ function StatusBar({
   canvasTitle,
   canvasPath,
   projectName,
+  projectCount,
   canGoBack,
   onBack,
+  onPickProject,
+  onOpenResources,
 }: {
   nodeCount: number;
   edgeCount: number;
@@ -1082,8 +1077,11 @@ function StatusBar({
   canvasTitle: string;
   canvasPath: string;
   projectName: string;
+  projectCount: number;
   canGoBack: boolean;
   onBack: () => void;
+  onPickProject: () => void;
+  onOpenResources: () => void;
 }) {
   const { zoom } = useViewport();
   const { t } = useI18n();
@@ -1104,13 +1102,30 @@ function StatusBar({
        * 位置信息放底部：项目 › 当前画布。
        * 顶部路径条已移除，它把「浏览历史」画成了父子层级，误导用户。
        */}
-      <span
-        className="statusbar-canvas"
-        title={`${projectName}\n${canvasPath}`}
-      >
-        <span className="statusbar-project">{projectName}</span>
+      {/*
+       * 位置信息全部在底部：项目 › 画布，tooltip 给完整文件路径。
+       * 点项目名是切换项目 / 接入文件夹的入口，点画布名去资源库找这个文件。
+       */}
+      <span className="statusbar-canvas">
+        <button
+          className="statusbar-project"
+          onClick={onPickProject}
+          title={
+            projectCount > 1
+              ? t('切换项目（{count} 个）', { count: projectCount })
+              : t('项目：接入文件夹 / 新建项目')
+          }
+        >
+          {projectName}
+        </button>
         <span className="statusbar-sep">›</span>
-        {canvasTitle}
+        <button
+          className="statusbar-canvas-name"
+          onClick={onOpenResources}
+          title={`${canvasPath}\n${t('在资源库里定位这个文件')}`}
+        >
+          {canvasTitle}
+        </button>
       </span>
       <span>{t('{count} 个节点', { count: nodeCount })}</span>
       <span>{t('{count} 条连线', { count: edgeCount })}</span>
@@ -1310,12 +1325,38 @@ export default function Workspace() {
     const id = localStorage.getItem(ACTIVE_PROJECT_KEY);
     return id ? readRecovery(id) : null;
   });
-  const [projectOpen, setProjectOpen] = useState(
-    () => window.innerWidth >= 1180,
+  /*
+   * 左侧拆成三个独立面板，各自记住开关，互不牵连：
+   * 画布面板（画布树）· 节点树（当前画布的层级）· 资源库（物理文件）。
+   * 默认值按窗口宽度给，用户手动开关后以本机记忆为准。
+   */
+  const panelDefault = (key: string, fallback: boolean) => {
+    const stored = localStorage.getItem(`gamenote-studio.panel.${key}`);
+    if (stored === '1') return true;
+    if (stored === '0') return false;
+    return fallback;
+  };
+  /*
+   * 左侧是一个导航区，两个页签：场景（画布 + 节点层级）/ 资源（物理文件）。
+   * 页签和开关都记忆在本机，下次打开还是上次的样子。
+   */
+  const [navOpen, setNavOpen] = useState(() =>
+    panelDefault('nav-open', window.innerWidth >= 1180),
   );
-  const [canvasPanelOpen, setCanvasPanelOpen] = useState(
-    () => window.innerWidth >= 1360,
+  const [navTab, setNavTab] = useState<NavTab>(() =>
+    localStorage.getItem('gamenote-studio.nav-tab') === 'files'
+      ? 'files'
+      : 'scene',
   );
+  const rememberPanel = (key: string, open: boolean) => {
+    localStorage.setItem(`gamenote-studio.panel.${key}`, open ? '1' : '0');
+  };
+  const openNav = (tab: NavTab) => {
+    setNavTab(tab);
+    setNavOpen(true);
+    rememberPanel('nav-open', true);
+    localStorage.setItem('gamenote-studio.nav-tab', tab);
+  };
   const [managerOpen, setManagerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [historySnapshots, setHistorySnapshots] = useState<
@@ -1356,7 +1397,11 @@ export default function Workspace() {
     () => saved?.routes ?? [],
   );
   const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
+  // 项目切换挂在底部状态栏，不再占顶栏。
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  // 顶栏画布名就地改名：标题栏只显示名字，双击进入编辑。
+  const [canvasTitleEditing, setCanvasTitleEditing] = useState(false);
+  const [canvasTitleDraft, setCanvasTitleDraft] = useState('');
   const [canvasPrompt, setCanvasPrompt] = useState<{
     center: { x: number; y: number };
     open: boolean;
@@ -1383,8 +1428,8 @@ export default function Workspace() {
   const [openEditorIds, setOpenEditorIds] = useState<string[]>([]);
   const [activeEditorId, setActiveEditorId] = useState<string | null>(null);
   const [viewerNodeId, setViewerNodeId] = useState<string | null>(null);
-  const [mindMenuOpen, setMindMenuOpen] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  // 顶栏「更多」：新建画布 / 保存 / 导出 / 设置等低频动作。
+  const [topbarMenuOpen, setTopbarMenuOpen] = useState(false);
   // 拖动节点时的对齐辅助线（画布坐标）。
   const [helperLines, setHelperLines] = useState<{
     vertical: { x: number; from: number; to: number } | null;
@@ -1396,7 +1441,6 @@ export default function Workspace() {
       ? stored
       : 'lr';
   });
-  const [edgeMenuOpen, setEdgeMenuOpen] = useState(false);
   const [edgeVisual, setEdgeVisual] = useState<EdgeVisual>(() => {
     try {
       const raw = localStorage.getItem('gamenote-studio.edge-visual');
@@ -1493,21 +1537,19 @@ export default function Workspace() {
 
   // 点画布或点顶栏以外的地方时，收起顶栏浮层，不用再点一次按钮。
   useEffect(() => {
-    if (!mindMenuOpen && !edgeMenuOpen && !moreMenuOpen) return;
+    if (!topbarMenuOpen) {
+      return;
+    }
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('.mind-menu')) return;
-      if (target?.closest('.edge-menu')) return;
-      if (target?.closest('.more-menu')) return;
-      setMindMenuOpen(false);
-      setEdgeMenuOpen(false);
-      setMoreMenuOpen(false);
+      if (target?.closest('.topbar-more')) return;
+      setTopbarMenuOpen(false);
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true);
     };
-  }, [mindMenuOpen, edgeMenuOpen, moreMenuOpen]);
+  }, [topbarMenuOpen]);
 
   const activeProject =
     projects.find((entry) => entry.id === activeProjectId) ?? null;
@@ -1744,6 +1786,11 @@ export default function Workspace() {
   const selectedNodes = useMemo(
     () => visibleNodes.filter((node) => node.selected),
     [visibleNodes],
+  );
+  // 节点树只关心 id，单独算一份，避免树跟着节点内容重渲染。
+  const selectedNodeIds = useMemo(
+    () => new Set(selectedNodes.map((node) => node.id)),
+    [selectedNodes],
   );
   const selectedEdges = useMemo(
     () => visibleEdges.filter((edge) => edge.selected),
@@ -3335,7 +3382,7 @@ export default function Workspace() {
       const closeManager = options?.closeManager !== false;
       if (!options?.force && project.id === activeProjectId) {
         if (project.authorized) setRecentProjects(markProjectOpened(project.id));
-        setProjectOpen(true);
+        openNav('files');
         if (closeManager) setManagerOpen(false);
         return;
       }
@@ -3347,7 +3394,7 @@ export default function Workspace() {
         persistCurrentWorkspace();
       }
 
-      setProjectOpen(true);
+      openNav('files');
       if (closeManager) setManagerOpen(false);
 
       if (!project.authorized) {
@@ -3996,6 +4043,64 @@ export default function Workspace() {
     [renameProjectEntry],
   );
 
+  /*
+   * 顶栏画布名改名。
+   *
+   * 普通画布：改的是磁盘文件名（后缀由软件维护）。
+   * 入口画布 canvas.gnote.json 的文件名固定，改的是文件里的标题，
+   * 只影响显示，不动磁盘结构。
+   */
+  const startCanvasTitleEdit = useCallback(() => {
+    setCanvasTitleDraft(currentCanvasTitle);
+    setCanvasTitleEditing(true);
+  }, [currentCanvasTitle]);
+
+  const cancelCanvasTitle = useCallback(() => {
+    setCanvasTitleEditing(false);
+  }, []);
+
+  const commitCanvasTitle = useCallback(() => {
+    const next = canvasTitleDraft.trim();
+    setCanvasTitleEditing(false);
+    if (!next || next === currentCanvasTitle) return;
+    if (canvasPath === CANVAS_FILE) {
+      setRouteStack((current) => {
+        if (!current.length) return current;
+        const last = current[current.length - 1];
+        return [...current.slice(0, -1), { ...last, title: next }];
+      });
+      rememberCanvasMeta({
+        path: canvasPath,
+        title: next,
+        nodeCount: nodes.length,
+        edgeCount: edges.length,
+        updatedAt: new Date().toISOString(),
+      });
+      setIsSaved(false);
+      showToast(t('画布名改为「{name}」，保存后写进文件', { name: next }));
+      return;
+    }
+    const entry = activeProject
+      ? findProjectFile(activeProject.entries, canvasPath)
+      : null;
+    if (!entry || !activeProjectId) {
+      showToast(t('找不到这张画布的文件'));
+      return;
+    }
+    void renameProjectEntryByName(activeProjectId, entry, next);
+  }, [
+    canvasTitleDraft,
+    currentCanvasTitle,
+    canvasPath,
+    nodes.length,
+    edges.length,
+    activeProject,
+    activeProjectId,
+    rememberCanvasMeta,
+    renameProjectEntryByName,
+    showToast,
+  ]);
+
   /** 把一个文件 / 文件夹拖进另一个目录。 */
   const moveProjectEntryInto = useCallback(
     async (projectId: string, sourcePath: string, folderPath: string) => {
@@ -4221,6 +4326,48 @@ export default function Workspace() {
   }, [linkIndex, edges]);
 
   /** 从检查器的引用跳到目标节点：选中并把它移到视口中间。 */
+  /**
+   * 节点树 → 画布：单击选中（不移动视口），双击定位。
+   * 多选用 Ctrl / Shift 在这里不展开，保持和树里一行一个的状态一致。
+   */
+  const selectNodeFromTree = useCallback(
+    (id: string) => {
+      setNodes((current) =>
+        current.map((node) => ({
+          ...node,
+          selected: node.id === id && !node.hidden,
+        })),
+      );
+      setEdges((current) =>
+        current.map((edge) => ({ ...edge, selected: false })),
+      );
+    },
+    [setNodes, setEdges],
+  );
+
+  /**
+   * 节点树里拖拽改层级：拖进分组成为成员，拖到空白处移出。
+   * 画布数据结构变（parentId / 坐标），分组不够大时顺带长大。
+   */
+  const reparentNodeInTree = useCallback(
+    (id: string, groupId: string | null) => {
+      if (guardLayout()) return;
+      let moved = false;
+      setNodes((current) => {
+        const next = reparentNode(current, id, groupId);
+        if (!next) return current;
+        moved = true;
+        return next;
+      });
+      if (!moved) {
+        showToast(
+          groupId ? t('不能放进这个分组') : t('这个节点本来就在顶层'),
+        );
+      }
+    },
+    [guardLayout, setNodes, showToast],
+  );
+
   const revealNode = useCallback(
     (id: string) => {
       const target = nodes.find((node) => node.id === id);
@@ -6935,7 +7082,13 @@ export default function Workspace() {
           if (!editText('select-all') && !editorOpen) selectAll();
           break;
         case 'view:project-panel':
-          setProjectOpen((value) => !value);
+          openNav('files');
+          break;
+        case 'view:canvas-panel':
+          openNav('scene');
+          break;
+        case 'view:node-tree':
+          openNav('scene');
           break;
         case 'view:inspector':
           setInspectorOpen((value) => !value);
@@ -7008,7 +7161,7 @@ export default function Workspace() {
           displayProjectName(project) === request.name,
       );
       if (!target) {
-        setProjectOpen(true);
+        openNav('files');
         setManagerOpen(true);
         showToast(
           t('未找到「{name}」对应的项目，请先接入这个文件夹', {
@@ -7075,173 +7228,76 @@ export default function Workspace() {
           onCommand={(command) => desktopMenuHandlerRef.current(command)}
         />
         <span className="topbar-divider" />
-        <div className="topbar-identity">
-          <div className="project-switcher">
+        {/*
+         * 顶部身份区只放当前画布名：干净、可双击改名。
+         * 项目与完整路径在底部状态栏；画布树、节点树、资源库都在左侧面板。
+         * 切换画布走左面板或「视图」菜单，不再占顶栏宽度。
+         */}
+        <div className="topbar-canvas-title">
+          {canvasTitleEditing ? (
+            <input
+              className="topbar-title-input"
+              autoFocus
+              value={canvasTitleDraft}
+              onChange={(event) => setCanvasTitleDraft(event.target.value)}
+              onBlur={commitCanvasTitle}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  commitCanvasTitle();
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  cancelCanvasTitle();
+                }
+              }}
+              aria-label={t('画布名称')}
+            />
+          ) : (
             <button
-              className={`ghost-button topbar-project-button ${
-                projectMenuOpen ? 'active' : ''
-              }`}
-              onClick={() => setProjectMenuOpen((value) => !value)}
+              className="topbar-title-button"
+              onClick={() => setCanvasMenuOpen((value) => !value)}
+              onDoubleClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                startCanvasTitleEdit();
+              }}
               title={
-                activeProject
-                  ? t('切换项目：{name}', {
-                      name: displayProjectName(activeProject),
+                canvasPath === CANVAS_FILE
+                  ? t('{title}\n双击改名', { title: currentCanvasTitle })
+                  : t('{title}\n{path}\n双击改名', {
+                      title: currentCanvasTitle,
+                      path: canvasPath,
                     })
-                  : t('切换项目')
               }
             >
-              <FolderOpen size={14} />
-              <span className="button-label project-name">
-                {activeProject
-                  ? displayProjectName(activeProject)
-                  : t('未命名工作区')}
-              </span>
-              {projects.length > 1 && (
-                <em className="project-count">+{projects.length - 1}</em>
-              )}
+              <LayoutTemplate size={14} />
+              <span className="topbar-title-text">{currentCanvasTitle}</span>
+              {!isSaved && <i className="topbar-title-dirty" />}
               <ChevronDown size={11} />
             </button>
-            {projectMenuOpen && (
-              <>
-                <div
-                  className="canvas-menu-backdrop"
-                  onClick={() => setProjectMenuOpen(false)}
-                />
-                <div
-                  className="canvas-menu project-menu"
-                  role="menu"
-                  aria-label={t('切换项目')}
-                >
-                  <div className="canvas-menu-head">
-                    <div>
-                      <strong>{t('切换项目')}</strong>
-                      <span>
-                        {t('{count} 个文件夹 · 各自独立画布', {
-                          count: projects.length,
-                        })}
-                      </span>
-                    </div>
-                    <button
-                      className="icon-button slim"
-                      onClick={() => {
-                        setProjectMenuOpen(false);
-                        setManagerOpen(true);
-                      }}
-                      title={t('项目管理')}
-                    >
-                      <Settings2 size={13} />
-                    </button>
-                  </div>
-
-                  <div className="project-menu-list">
-                    {orderedProjects.map((project) => {
-                      const isActive = project.id === activeProjectId;
-                      return (
-                        <button
-                          key={project.id}
-                          className={`project-menu-item ${
-                            isActive ? 'active' : ''
-                          }`}
-                          onClick={() => {
-                            setProjectMenuOpen(false);
-                            if (isActive) return;
-                            if (project.authorized) void openProject(project);
-                            else void reauthorizeProject(project.id);
-                          }}
-                          title={
-                            project.authorized
-                              ? project.name
-                              : t('「{name}」需要重新授权读取', {
-                                  name: displayProjectName(project),
-                                })
-                          }
-                        >
-                          {project.authorized ? (
-                            <FolderOpen size={14} />
-                          ) : (
-                            <ShieldAlert size={14} />
-                          )}
-                          <span className="project-menu-name">
-                            {displayProjectName(project)}
-                          </span>
-                          {!project.authorized && <em>{t('待授权')}</em>}
-                          {isActive && (
-                            <Check size={13} className="project-menu-check" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="project-menu-actions">
-                    <button
-                      onClick={() => {
-                        setProjectMenuOpen(false);
-                        void addProject();
-                      }}
-                      disabled={projectBusy}
-                    >
-                      <FolderPlus size={13} />
-                      {t('接入文件夹…')}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setProjectMenuOpen(false);
-                        openCreateProject();
-                      }}
-                      disabled={projectBusy}
-                    >
-                      <Plus size={13} />
-                      {t('新建项目')}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-          {activeProject && (
+          )}
+          {canvasMenuOpen && (
             <>
-              <span className="topbar-crumb-sep" aria-hidden>
-                /
-              </span>
-              <div className="canvas-switcher">
-                <button
-                  className={`ghost-button topbar-canvas-button ${
-                    canvasMenuOpen ? 'active' : ''
-                  }`}
-                  onClick={() => setCanvasMenuOpen((value) => !value)}
-                  title={t('切换画布')}
-                >
-                  <LayoutTemplate size={14} />
-                  <span className="canvas-switcher-title">
-                    {currentCanvasTitle}
-                  </span>
-                  <ChevronDown size={11} />
-                </button>
-                {canvasMenuOpen && (
-                  <>
-                    <div
-                      className="canvas-menu-backdrop"
-                      onClick={() => setCanvasMenuOpen(false)}
-                    />
-                    <CanvasSwitcherPopover
-                      tree={canvasTree}
-                      currentPath={canvasPath}
-                      currentTitle={currentCanvasTitle}
-                      dirtyPaths={canvasDirty}
-                      loading={canvasMetaLoading}
-                      onOpen={openCanvasByPath}
-                      onCreate={createCanvasFromList}
-                      onClose={() => setCanvasMenuOpen(false)}
-                    />
-                  </>
-                )}
-              </div>
+              <div
+                className="canvas-menu-backdrop"
+                onClick={() => setCanvasMenuOpen(false)}
+              />
+              <CanvasSwitcherPopover
+                tree={canvasTree}
+                currentPath={canvasPath}
+                currentTitle={currentCanvasTitle}
+                dirtyPaths={canvasDirty}
+                loading={canvasMetaLoading}
+                onOpen={openCanvasByPath}
+                onCreate={createCanvasFromList}
+                onClose={() => setCanvasMenuOpen(false)}
+              />
             </>
           )}
         </div>
         <span className="topbar-spacer" />
-        <span className={`save-dot ${isSaved ? 'saved' : 'dirty'}`} />
+        {/* 全局撤销 / 重做：顶栏保留的三个高频动作之一。 */}
         <button
           className="icon-button"
           onClick={undo}
@@ -7258,383 +7314,259 @@ export default function Workspace() {
         </button>
         <span className="topbar-divider" />
         <span className="topbar-divider" />
-        <div className="mind-menu">
+        {/*
+         * 导航区只有两个入口：场景（画布 + 节点层级）与资源（物理文件）。
+         * 再点一次当前页签就收起，和 IDE 的侧栏行为一致。
+         */}
+        <div className="topbar-nav-switch">
           <button
-            className={`icon-button ${mindMenuOpen ? 'active' : ''}`}
-            onClick={() => setMindMenuOpen((value) => !value)}
-            title={t('整理成思维导图')}
+            className={`ghost-button ${navOpen && navTab === 'scene' ? 'active' : ''}`}
+            onClick={() => {
+              if (navOpen && navTab === 'scene') {
+                setNavOpen(false);
+                rememberPanel('nav-open', false);
+                return;
+              }
+              openNav('scene');
+            }}
+            title={t('场景：画布树与当前画布的节点层级')}
           >
-            <GitBranch size={16} />
-            <ChevronDown size={10} className="mind-caret" />
+            <LayoutTemplate size={15} />
+            <span className="button-label">{t('场景')}</span>
           </button>
-          {mindMenuOpen && (
-            <div className="mind-popover">
-              <header>
-                <strong>{t('思维导图形式')}</strong>
-                <span>{t('按连线整理')}</span>
-              </header>
-              {MIND_LAYOUTS.map((item) => (
-                <button
-                  key={item.id}
-                  className={`mind-option ${
-                    mindLayout === item.id ? 'active' : ''
-                  }`}
-                  onClick={() => {
-                    setMindLayout(item.id);
-                    setMindMenuOpen(false);
-                    layoutMindMap(item.id);
-                  }}
-                >
-                  <i className={`mind-shape shape-${item.id}`} />
-                  <span>
-                    <strong>{t(item.label)}</strong>
-                    <small>{t(item.hint)}</small>
-                  </span>
-                </button>
-              ))}
-              <p className="mind-hint">
-                {t(
-                  '整理只执行一次，之后仍可自由拖动；定稿后可用顶栏锁图标固定布局。',
-                )}
-              </p>
-            </div>
-          )}
-        </div>
-        <div className="edge-menu">
           <button
-            className={`icon-button ${edgeMenuOpen ? 'active' : ''}`}
-            onClick={() => setEdgeMenuOpen((value) => !value)}
-            title={t('连线样式')}
+            className={`ghost-button ${navOpen && navTab === 'files' ? 'active' : ''}`}
+            onClick={() => {
+              if (navOpen && navTab === 'files') {
+                setNavOpen(false);
+                rememberPanel('nav-open', false);
+                return;
+              }
+              openNav('files');
+            }}
+            title={t('资源库：项目文件夹里的真实文件')}
           >
-            <Spline size={16} />
+            <FolderOpen size={15} />
+            <span className="button-label">{t('资源')}</span>
           </button>
-          {edgeMenuOpen && (
-            <div className="edge-popover">
-              <header>
-                <strong>{t('连线样式')}</strong>
-                <span>
-                  {selectedEdges.length
-                    ? t('选中 {count} 条', { count: selectedEdges.length })
-                    : t('全部连线')}
-                </span>
-              </header>
-
-              <div className="edge-field">
-                <span>{t('线型')}</span>
-                <div className="edge-shape-row">
-                  {EDGE_SHAPES.map((shape) => (
-                    <button
-                      key={shape.id}
-                      className={`edge-shape ${
-                        activeEdgeVisual.shape === shape.id ? 'active' : ''
-                      }`}
-                      onClick={() => applyEdgeVisual({ shape: shape.id })}
-                      title={t(shape.label)}
-                    >
-                      <svg viewBox="0 0 32 18" aria-hidden>
-                        <path d={shape.path} />
-                      </svg>
-                      <small>{t(shape.label)}</small>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="edge-field">
-                <span>{t('箭头')}</span>
-                <div className="edge-segment">
-                  {EDGE_ARROWS.map((arrow) => (
-                    <button
-                      key={arrow.id}
-                      className={
-                        activeEdgeVisual.arrow === arrow.id ? 'active' : ''
-                      }
-                      onClick={() => applyEdgeVisual({ arrow: arrow.id })}
-                    >
-                      {t(arrow.label)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="edge-field-row">
-                <label className="edge-check">
-                  <input
-                    type="checkbox"
-                    checked={activeEdgeVisual.dashed}
-                    onChange={(event) =>
-                      applyEdgeVisual({ dashed: event.target.checked })
-                    }
-                  />
-                  {t('虚线')}
-                </label>
-                <label className="edge-width">
-                  {t('粗细')}
-                  <input
-                    type="range"
-                    min={1}
-                    max={5}
-                    step={1}
-                    value={activeEdgeVisual.width}
-                    onChange={(event) =>
-                      applyEdgeVisual({ width: Number(event.target.value) })
-                    }
-                  />
-                </label>
-              </div>
-
-              {selectedEdges.length === 1 && (
-                <label className="edge-label-field">
-                  <span>{t('连线文字')}</span>
-                  <input
-                    value={
-                      typeof selectedEdges[0].label === 'string'
-                        ? selectedEdges[0].label
-                        : ''
-                    }
-                    placeholder={t('例如：解锁、触发、依赖')}
-                    onChange={(event) =>
-                      updateSelectedEdgeLabel(event.target.value)
-                    }
-                  />
-                </label>
-              )}
-
-              {selectedEdges.length === 1 && (
-                <div className="edge-pair-block">
-                  <div className="edge-pair-head">
-                    <span>{t('双向成对')}</span>
-                    <button
-                      className={selectedPair.hasReverse ? 'active' : ''}
-                      onClick={toggleBidirectional}
-                    >
-                      <ArrowLeftRight size={13} />
-                      {selectedPair.hasReverse ? t('已双向') : t('生成反线')}
-                    </button>
-                  </div>
-                  {selectedPair.hasReverse ? (
-                    <label className="edge-label-field">
-                      <span>{t('中间关系名')}</span>
-                      <input
-                        value={selectedPair.label}
-                        placeholder={t('例如：盟友 / 敌对 / 依赖')}
-                        onChange={(event) =>
-                          updatePairLabel(event.target.value)
-                        }
-                      />
-                    </label>
-                  ) : (
-                    <p className="edge-pair-hint">
-                      {t(
-                        '生成后两条线会分开弯曲；中间写关系名，两条线上仍可各自写方向文字。',
-                      )}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <footer className="edge-popover-foot">
-                <span>
-                  {selectedEdges.length
-                    ? t('只改选中的连线')
-                    : t('也会成为新连线的默认样式')}
-                </span>
-                <button onClick={() => applyEdgeVisual({}, true)}>
-                  {t('应用到全部')}
-                </button>
-              </footer>
-            </div>
-          )}
         </div>
-        <div className="more-menu">
+        {/*
+         * 低频动作收进「更多」：新建画布、保存、导出、设置都在菜单里。
+         * 顶栏只留 Logo、画布名、撤销/重做、场景/资源，以及右侧区域的开关。
+         */}
+        <button
+          className={`icon-button save-button ${isSaved ? 'is-saved' : 'is-dirty'}`}
+          onClick={() => void saveNow()}
+          title={t('保存到项目文件夹')}
+        >
+          <Save size={16} />
+        </button>
+        <div className="topbar-more">
           <button
-            className={`icon-button ${moreMenuOpen ? 'active' : ''}`}
-            onClick={() => setMoreMenuOpen((value) => !value)}
-            title={t('更多')}
+            className={`icon-button ${topbarMenuOpen ? 'active' : ''}`}
+            onClick={() => setTopbarMenuOpen((value) => !value)}
+            title={t('更多操作：新建画布、导出、设置、AI')}
+            aria-haspopup="menu"
+            aria-expanded={topbarMenuOpen}
           >
             <Ellipsis size={16} />
             {hiddenNodes.length > 0 && (
               <em className="hidden-count">{hiddenNodes.length}</em>
             )}
           </button>
-          {moreMenuOpen && (
-            <div className="more-popover">
-              <button
-                className={`more-item ${layoutLocked ? 'active' : ''}`}
-                onClick={toggleLayoutLock}
-              >
-                {layoutLocked ? <Lock size={14} /> : <Unlock size={14} />}
-                {layoutLocked ? t('解锁布局') : t('锁定布局')}
-              </button>
-              <button
-                className={`more-item ${showIndex ? 'active' : ''}`}
-                onClick={() => setShowIndex((value) => !value)}
-              >
-                <ListOrdered size={14} />
-                {showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
-              </button>
-              <div className="more-section">
-                <header>
-                  <FileJson size={13} />
-                  <strong>{t('数据')}</strong>
-                </header>
+          {topbarMenuOpen && (
+            <>
+              <div
+                className="canvas-menu-backdrop"
+                onClick={() => setTopbarMenuOpen(false)}
+              />
+              <div className="canvas-menu topbar-more-menu" role="menu">
                 <button
-                  className={`more-item ${contentFilesEnabled ? 'active' : ''}`}
-                  onClick={toggleContentFiles}
-                >
-                  <FileJson size={14} />
-                  {t('节点内容文件化')}
-                  <em className="more-item-state">
-                    {contentFilesEnabled ? t('开') : t('关')}
-                  </em>
-                </button>
-                <button
-                  className="more-item is-danger"
+                  className="more-item"
+                  role="menuitem"
+                  disabled={creatingCanvas}
                   onClick={() => {
-                    setMoreMenuOpen(false);
-                    clearCanvas();
+                    setTopbarMenuOpen(false);
+                    createCanvasAndOpen();
                   }}
                 >
-                  <Trash2 size={14} />
-                  {t('清空当前画布')}
+                  <PanelsTopLeft size={14} />
+                  {creatingCanvas ? t('创建中…') : t('新建画布')}
                 </button>
-              </div>
-              <div className="more-section">
-                <header>
-                  <Cable size={13} />
-                  <strong>{t('协作')}</strong>
-                </header>
                 <button
-                  className={`more-item ${mcpOpen ? 'active' : ''}`}
+                  className={`more-item ${exportOpen ? 'active' : ''}`}
+                  role="menuitem"
                   onClick={() => {
-                    setMoreMenuOpen(false);
-                    setMcpOpen((value) => !value);
+                    setTopbarMenuOpen(false);
+                    setExportOpen(true);
                   }}
                 >
-                  <Cable size={14} />
-                  {t('MCP 协作')}
+                  <FileDown size={14} />
+                  {t('导出画布')}
                 </button>
-              </div>
-              <div className="more-section">
-                <header>
-                  <EyeOff size={13} />
-                  <strong>{t('隐藏的节点')}</strong>
-                  <span>{t('{count} 个', { count: hiddenNodes.length })}</span>
-                </header>
-                {hiddenNodes.length === 0 ? (
-                  <p className="hidden-empty">{t('还没有隐藏任何节点。')}</p>
-                ) : (
-                  <ul>
-                    {hiddenNodes.map((node) => (
-                      <li key={node.id}>
-                        <span>{displayNodeName(node)}</span>
-                        <button
-                          className="hidden-restore"
-                          onClick={() => unhideNode(node.id)}
-                        >
-                          {t('显示')}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {hiddenNodes.length > 0 && (
-                  <button className="hidden-restore-all" onClick={unhideAll}>
-                    {t('全部显示')}
+
+                <div className="more-section">
+                  <header>
+                    <GitBranch size={13} />
+                    <strong>{t('整理成思维导图')}</strong>
+                    <span>{t('按连线整理')}</span>
+                  </header>
+                  {MIND_LAYOUTS.map((item) => (
+                    <button
+                      key={item.id}
+                      className={`more-item ${
+                        mindLayout === item.id ? 'active' : ''
+                      }`}
+                      role="menuitem"
+                      onClick={() => {
+                        setTopbarMenuOpen(false);
+                        setMindLayout(item.id);
+                        layoutMindMap(item.id);
+                      }}
+                      title={t(item.hint)}
+                    >
+                      <i className={`mind-shape shape-${item.id}`} />
+                      {t(item.label)}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className={`more-item ${layoutLocked ? 'active' : ''}`}
+                  role="menuitem"
+                  onClick={() => {
+                    setTopbarMenuOpen(false);
+                    toggleLayoutLock();
+                  }}
+                >
+                  {layoutLocked ? <Lock size={14} /> : <Unlock size={14} />}
+                  {layoutLocked ? t('解锁布局') : t('锁定布局')}
+                </button>
+                <button
+                  className={`more-item ${showIndex ? 'active' : ''}`}
+                  role="menuitem"
+                  onClick={() => {
+                    setTopbarMenuOpen(false);
+                    setShowIndex((value) => !value);
+                  }}
+                >
+                  <ListOrdered size={14} />
+                  {showIndex ? t('隐藏思维导图序号') : t('显示思维导图序号')}
+                </button>
+                <div className="more-section">
+                  <header>
+                    <FileJson size={13} />
+                    <strong>{t('数据')}</strong>
+                  </header>
+                  <button
+                    className={`more-item ${contentFilesEnabled ? 'active' : ''}`}
+                    role="menuitem"
+                    onClick={toggleContentFiles}
+                  >
+                    <FileJson size={14} />
+                    {t('节点内容文件化')}
+                    <em className="more-item-state">
+                      {contentFilesEnabled ? t('开') : t('关')}
+                    </em>
                   </button>
-                )}
+                  <button
+                    className="more-item is-danger"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopbarMenuOpen(false);
+                      clearCanvas();
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    {t('清空当前画布')}
+                  </button>
+                </div>
+                <div className="more-section">
+                  <header>
+                    <Cable size={13} />
+                    <strong>{t('协作')}</strong>
+                  </header>
+                  <button
+                    className={`more-item ${mcpOpen ? 'active' : ''}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setTopbarMenuOpen(false);
+                      setMcpOpen((value) => !value);
+                    }}
+                  >
+                    <Cable size={14} />
+                    {t('MCP 协作')}
+                  </button>
+                </div>
+                <div className="more-section">
+                  <header>
+                    <EyeOff size={13} />
+                    <strong>{t('隐藏的节点')}</strong>
+                    <span>{t('{count} 个', { count: hiddenNodes.length })}</span>
+                  </header>
+                  {hiddenNodes.length === 0 ? (
+                    <p className="hidden-empty">{t('还没有隐藏任何节点。')}</p>
+                  ) : (
+                    <ul>
+                      {hiddenNodes.map((node) => (
+                        <li key={node.id}>
+                          <span>{displayNodeName(node)}</span>
+                          <button
+                            className="hidden-restore"
+                            onClick={() => unhideNode(node.id)}
+                          >
+                            {t('显示')}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {hiddenNodes.length > 0 && (
+                    <button className="hidden-restore-all" onClick={unhideAll}>
+                      {t('全部显示')}
+                    </button>
+                  )}
+                </div>
+
+                <div className="more-section">
+                  <button
+                    className={`more-item ${aiOpen ? 'active' : ''}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setTopbarMenuOpen(false);
+                      setAiOpen((value) => !value);
+                    }}
+                  >
+                    <Bot size={14} />
+                    {t('AI 助手')}
+                  </button>
+                  <button
+                    className={`more-item ${graphOpen ? 'active' : ''}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setTopbarMenuOpen(false);
+                      setGraphOpen((value) => !value);
+                    }}
+                  >
+                    <Network size={14} />
+                    {t('关系图谱')}
+                  </button>
+                  <button
+                    className="more-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopbarMenuOpen(false);
+                      openSettings();
+                    }}
+                  >
+                    <SlidersHorizontal size={14} />
+                    {t('设置')}
+                  </button>
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
         <span className="topbar-divider" />
-        <button
-          className={`ghost-button canvas-panel-button ${
-            canvasPanelOpen ? 'active' : ''
-          }`}
-          onClick={() => {
-            const next = !canvasPanelOpen;
-            setCanvasPanelOpen(next);
-            setCanvasMenuOpen(false);
-            if (next && window.innerWidth < 1280) {
-              setProjectOpen(false);
-              setInspectorOpen(false);
-            }
-          }}
-          title={t('画布面板：在总览、平级画布和子画布之间切换')}
-        >
-          <LayoutTemplate size={15} />
-          <span className="button-label">{t('画布')}</span>
-        </button>
-        <button
-          className={`ghost-button project-button ${
-            projectOpen ? 'active' : ''
-          }`}
-          onClick={() => {
-            const next = !projectOpen;
-            setProjectOpen(next);
-            if (next && window.innerWidth < 1280) {
-              setInspectorOpen(false);
-              setCanvasPanelOpen(false);
-            }
-          }}
-          title={t('项目资源')}
-        >
-          <FolderOpen size={15} />
-          <span className="button-label">{t('资源')}</span>
-        </button>
-        <span className="topbar-divider" />
-        <button
-          className="ghost-button new-canvas-button"
-          onClick={createCanvasAndOpen}
-          disabled={creatingCanvas}
-          title={t('新建一张独立画布并立即打开')}
-        >
-          {creatingCanvas ? (
-            <Loader2 size={14} className="spin" />
-          ) : (
-            <PanelsTopLeft size={14} />
-          )}
-          <span className="button-label">
-            {creatingCanvas ? t('创建中…') : t('新建画布')}
-          </span>
-        </button>
-        <span className="topbar-divider" />
-        <button className="ghost-button" onClick={saveNow} title={t('保存到项目文件夹')}>
-          <Save size={14} />
-          <span className="button-label">{t('保存')}</span>
-        </button>
-        <button
-          className={`ghost-button export-button ${exportOpen ? 'active' : ''}`}
-          onClick={() => setExportOpen(true)}
-          title={t('导出画布：PNG / PDF / SVG / Markdown / JSON / ZIP')}
-        >
-          <FileDown size={14} />
-          <span className="button-label">{t('导出')}</span>
-        </button>
-        <span className="topbar-divider" />
-        <button
-          className="ghost-button"
-          onClick={openSettings}
-          title={t('打开设置')}
-        >
-          <SlidersHorizontal size={14} />
-          <span className="button-label">{t('设置')}</span>
-        </button>
-        <button
-          className={`icon-button ${aiOpen ? 'active' : ''}`}
-          onClick={() => setAiOpen((value) => !value)}
-          title={t('AI 助手')}
-        >
-          <Bot size={16} />
-        </button>
-        <button
-          className={`icon-button ${graphOpen ? 'active' : ''}`}
-          onClick={() => setGraphOpen((value) => !value)}
-          title={t('关系图谱')}
-        >
-          <Network size={16} />
-        </button>
         <button
           className={`icon-button ${inspectorOpen ? 'active' : ''}`}
           onClick={() => setInspectorOpen((value) => !value)}
@@ -7808,22 +7740,38 @@ export default function Workspace() {
           enabledModules={enabledModules}
         />
 
-        {canvasPanelOpen && (
-          <CanvasPanel
-            tree={canvasTree}
-            currentPath={canvasPath}
-            dirtyPaths={canvasDirty}
-            loading={canvasMetaLoading}
-            onOpen={openCanvasByPath}
-            onCreate={createCanvasFromList}
-            onClose={() => setCanvasPanelOpen(false)}
-          />
-        )}
-
-        {projectOpen && (
-          <ProjectPanel
+        {navOpen && (
+          <SideNav
+            tab={navTab}
+            onTab={(tab) => {
+              setNavTab(tab);
+              localStorage.setItem('gamenote-studio.nav-tab', tab);
+            }}
+            onCollapse={() => {
+              setNavOpen(false);
+              rememberPanel('nav-open', false);
+            }}
+            canvasTree={canvasTree}
+            currentCanvasPath={canvasPath}
+            canvasDirty={canvasDirty}
+            canvasLoading={canvasMetaLoading}
+            onOpenCanvas={openCanvasByPath}
+            onCreateCanvas={createCanvasFromList}
+            onRenameCanvas={(path, name) => {
+              const entry = activeProject
+                ? findProjectFile(activeProject.entries, path)
+                : null;
+              if (!entry || !activeProjectId) return;
+              void renameProjectEntryByName(activeProjectId, entry, name);
+            }}
+            nodes={nodes}
+            hiddenIds={hiddenIds}
+            selectedIds={selectedNodeIds}
+            onSelectNode={selectNodeFromTree}
+            onFocusNode={revealNode}
+            onReparentNode={reparentNodeInTree}
             projects={orderedProjects}
-            activeId={activeProjectId}
+            activeProjectId={activeProjectId}
             busy={projectBusy}
             onAddFolder={() => void addProject()}
             onCreateProject={openCreateProject}
@@ -7832,10 +7780,7 @@ export default function Workspace() {
             onRefresh={() =>
               activeProject ? rescanProject(activeProject) : undefined
             }
-            onOpenCanvas={(projectId, entry) =>
-              openCanvasRef({ projectId, path: entry.path })
-            }
-            onAdd={(projectId, entry) => {
+            onAddFile={(projectId, entry) => {
               setActiveProjectId(projectId);
               const rect = canvasRef.current?.getBoundingClientRect();
               if (!rect) return;
@@ -7848,7 +7793,9 @@ export default function Workspace() {
                 }),
               );
             }}
-            onClose={() => setProjectOpen(false)}
+            onOpenCanvasFile={(projectId, entry) =>
+              openCanvasRef({ projectId, path: entry.path })
+            }
             onDeleteEntry={(projectId, entry) =>
               void deleteProjectEntry(projectId, entry)
             }
@@ -8313,9 +8260,112 @@ export default function Workspace() {
         projectName={
           activeProject ? displayProjectName(activeProject) : t('未命名工作区')
         }
+        projectCount={orderedProjects.length}
         canGoBack={routeStack.length > 1}
         onBack={() => void goToRoute(routeStack.length - 2)}
+        onPickProject={() => setProjectMenuOpen((value) => !value)}
+        onOpenResources={() => openNav('files')}
       />
+
+      {/*
+       * 项目切换浮层：从底部状态栏的项目名弹出。
+       * 位置信息本来就归底部，切换项目也在这里，顶栏不再有项目控件。
+       */}
+      {projectMenuOpen && (
+        <>
+          <div
+            className="canvas-menu-backdrop"
+            onClick={() => setProjectMenuOpen(false)}
+          />
+          <div
+            className="canvas-menu status-project-menu"
+            role="menu"
+            aria-label={t('切换项目')}
+          >
+            <div className="canvas-menu-head">
+              <div>
+                <strong>{t('切换项目')}</strong>
+                <span>
+                  {t('{count} 个文件夹 · 各自独立画布', {
+                    count: orderedProjects.length,
+                  })}
+                </span>
+              </div>
+              <button
+                className="icon-button slim"
+                onClick={() => {
+                  setProjectMenuOpen(false);
+                  setManagerOpen(true);
+                }}
+                title={t('项目管理')}
+              >
+                <Settings2 size={13} />
+              </button>
+            </div>
+
+            <div className="project-menu-list">
+              {orderedProjects.map((project) => {
+                const isActive = project.id === activeProjectId;
+                return (
+                  <button
+                    key={project.id}
+                    className={`project-menu-item ${isActive ? 'active' : ''}`}
+                    onClick={() => {
+                      setProjectMenuOpen(false);
+                      if (isActive) return;
+                      if (project.authorized) void openProject(project);
+                      else void reauthorizeProject(project.id);
+                    }}
+                    title={
+                      project.authorized
+                        ? project.name
+                        : t('「{name}」需要重新授权读取', {
+                            name: displayProjectName(project),
+                          })
+                    }
+                  >
+                    {project.authorized ? (
+                      <FolderOpen size={14} />
+                    ) : (
+                      <ShieldAlert size={14} />
+                    )}
+                    <span className="project-menu-name">
+                      {displayProjectName(project)}
+                    </span>
+                    {!project.authorized && <em>{t('待授权')}</em>}
+                    {isActive && (
+                      <Check size={13} className="project-menu-check" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="project-menu-actions">
+              <button
+                onClick={() => {
+                  setProjectMenuOpen(false);
+                  void addProject();
+                }}
+                disabled={projectBusy}
+              >
+                <FolderPlus size={13} />
+                {t('接入文件夹…')}
+              </button>
+              <button
+                onClick={() => {
+                  setProjectMenuOpen(false);
+                  openCreateProject();
+                }}
+                disabled={projectBusy}
+              >
+                <Plus size={13} />
+                {t('新建项目')}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
       {sourcePrompt && (
         <div

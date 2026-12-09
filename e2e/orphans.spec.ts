@@ -4,7 +4,7 @@ import {
   readFixtureFile,
   resetFixtureProject,
 } from './fixtures';
-import { openSampleProject } from './helpers';
+import { openSampleProject, openSideNav } from './helpers';
 
 test.describe('资源库：清理未使用文件', () => {
   test.beforeEach(async ({ page }) => {
@@ -91,9 +91,7 @@ test.describe('资源库：清理未使用文件', () => {
     );
 
     // 打开资源库，扫描未引用文件。
-    if (!(await page.locator('.project-panel').isVisible())) {
-      await page.getByTitle('项目资源').click();
-    }
+    await openSideNav(page, '资源');
     await expect(page.locator('.project-panel')).toBeVisible();
     await page.getByTitle('清理未使用资源').click();
     const dialog = page.getByRole('dialog', { name: '清理未使用资源' });

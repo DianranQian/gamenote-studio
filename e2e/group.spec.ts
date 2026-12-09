@@ -47,10 +47,7 @@ test('分组对外连线从外框出发', async ({ page }) => {
     'canvas.gnote.json': { text: JSON.stringify(canvas) },
   });
   await page.reload();
-  await page
-    .getByRole('banner')
-    .getByTitle(/^切换项目/)
-    .click();
+  await page.locator('.statusbar-project').click();
   await page.getByRole('button', { name: /接入文件夹/ }).click();
   await expect(page.locator('.project-menu')).toHaveCount(0);
 
@@ -78,8 +75,9 @@ test('分组对外连线从外框出发', async ({ page }) => {
 
   // 群组可以直接整理成思维导图：自动解组并按连线排版，不再要求先手动解组。
   page.once('dialog', (dialog) => void dialog.accept());
-  await page.getByTitle('整理成思维导图').click();
-  await page.getByRole('button', { name: /右向树/ }).click();
+  // 思维导图整理是低频动作，收在顶栏「更多操作」菜单里。
+  await page.getByTitle(/^更多操作/).click();
+  await page.getByRole('menuitem', { name: /右向树/ }).click();
   await expect(page.locator('.react-flow__node-group')).toHaveCount(0);
   await expect(page.locator('.react-flow__node')).toHaveCount(2);
 });

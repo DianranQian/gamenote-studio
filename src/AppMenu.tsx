@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   FolderOpen,
   FolderPlus,
+  Package,
   Info,
   Menu,
   RotateCcw,
@@ -17,6 +18,7 @@ import {
   CheckSquare,
   PanelRight,
   LayoutTemplate,
+  ListTree,
   ZoomIn,
   ZoomOut,
   Maximize,
@@ -167,8 +169,18 @@ export function AppMenu({
       title: t('视图'),
       items: [
         {
-          label: t('项目面板'),
+          label: t('画布面板'),
           icon: LayoutTemplate,
+          command: 'view:canvas-panel',
+        },
+        {
+          label: t('节点树'),
+          icon: ListTree,
+          command: 'view:node-tree',
+        },
+        {
+          label: t('资源库'),
+          icon: Package,
           command: 'view:project-panel',
         },
         {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSampleProject } from './helpers';
+import { clickTopbarMenu, openSampleProject } from './helpers';
 
 /**
  * 关系图谱：把当前画布的节点、[[引用]] 和画布连线画成一张图，
@@ -40,7 +40,7 @@ test.describe('关系图谱', () => {
     await addText(page, '图谱甲', '指向 [[图谱乙]]。', 0.35);
     await addText(page, '图谱乙', '被指向的节点。', 0.62);
 
-    await page.getByTitle('关系图谱').click();
+    await clickTopbarMenu(page, '关系图谱');
     const panel = page.getByRole('dialog', { name: '关系图谱' });
     await expect(panel).toBeVisible();
     await expect(panel.locator('.graph-node', { hasText: '图谱甲' })).toBeVisible();
@@ -56,7 +56,7 @@ test.describe('关系图谱', () => {
   });
 
   test('图谱节点可以拖动，拖动后不会误触发跳转', async ({ page }) => {
-    await page.getByTitle('关系图谱').click();
+    await clickTopbarMenu(page, '关系图谱');
     const panel = page.getByRole('dialog', { name: '关系图谱' });
     await expect(panel).toBeVisible();
 
@@ -88,7 +88,7 @@ test.describe('关系图谱', () => {
   });
 
   test('按模块筛选图谱节点', async ({ page }) => {
-    await page.getByTitle('关系图谱').click();
+    await clickTopbarMenu(page, '关系图谱');
     const panel = page.getByRole('dialog', { name: '关系图谱' });
     await expect(panel).toBeVisible();
 
